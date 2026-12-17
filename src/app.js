@@ -1298,5 +1298,23 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{type:
 window.addEventListener('framechange',resize);new ResizeObserver(resize).observe(canvas);refresh();
 const firstCircuit=lesson&&!lesson.skipped&&!lesson.banked;
 setView(lesson?.view??(firstCircuit||state.stage!=='construction'?'venture':'outfit'));
+// Open synchronously so neither lessons nor pending unlocks can precede the title.
+async function launch(){
+ const title=$('title-screen');
+ if(!fixture){
+  title.showModal();
+  renderMenuScreen();
+  if(!reducedMotion){
+   const art=[...title.querySelectorAll('img,image')];
+   // Slow or missing artwork must never block access to a save.
+   await Promise.race([
+    Promise.allSettled(art.map(image=>image.decode?.())),
+    new Promise(resolve=>setTimeout(resolve,1800))
+   ]);
+   if(title.open)title.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'});
+  }
+ }
+ document.body.classList.remove('launching');
+}
+launch();
 requestAnimationFrame(drawFrame);
-document.body.classList.replace('launching','launched');
