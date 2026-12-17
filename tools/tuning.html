@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LootLoops · Progression tuning</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101b20;color:#edf6f4;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}
+main{max-width:1080px;margin:auto;padding:clamp(12px,3vw,32px)}
+header,nav,label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{flex-wrap:wrap}
+h1,h2,p{margin:0}
+h1{font-size:25px}
+h2{font-size:18px}
+b{color:#a8e4c5}
+p,small,th{color:#acc2c4;font-size:13px}
+button,input{font:inherit;font-weight:650;color:inherit;border:1px solid #455f66;background:#112126;border-radius:7px;padding:7px 12px}
+button{cursor:pointer}
+button:last-child{background:#a8e4c5;color:#122525}
+button:hover,input:focus{border-color:#a8e4c5}
+section{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:24px 0}
+article{background:#192b31;border:1px solid #31474e;border-radius:12px;padding:18px;min-width:0}
+section article{border-top:3px solid currentColor}
+section article:nth-child(1){color:#ffab68}
+section article:nth-child(2){color:#ffdc83}
+section article:nth-child(3){color:#84e3c7}
+section article:nth-child(4){color:#ceadff;grid-area:1/2/4/3;display:flex;flex-direction:column;justify-content:space-between}
+label{color:#edf6f4;margin-top:12px;font-size:14px}
+label>span:first-child{min-width:0}
+label small{display:block;line-height:1.4;margin-top:3px}
+.rate{display:flex;align-items:center;gap:4px;flex:none}
+input{width:90px;text-align:right;padding:5px}
+input:invalid{border-color:#ff885e}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;margin:12px 0}
+td,th{text-align:right;padding:9px 8px;border-bottom:1px solid #31474e}
+td:first-child,th:first-child{text-align:left}
+td:nth-child(2),td:nth-child(3){color:#ffb77c}
+td:nth-child(4),td:nth-child(5){color:#ffdc83}
+td:nth-child(6),td:nth-child(7){color:#95e2c9}
+#fence-rows td:not(:first-child){color:#ceadff}
+tr:hover{background:#21393e}
+#status{margin-top:8px;color:#a8e4c5}
+@media(max-width:800px){section{grid-template-columns:1fr;gap:8px;margin:14px 0}article{padding:12px}section article{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}section article:nth-child(4){grid-area:auto;flex-direction:row}section h2{width:100%}label{flex:1 1 300px;margin:0}input{width:70px}}
+nav{flex-wrap:wrap}
+.embedded p:not(#status),.embedded #save{display:none}
+button:disabled{opacity:.45;cursor:default}
+</style>
+<main>
+<header>
+<div><h1><b>∞</b> LootLoops · Progression</h1></div>
+<nav>
+<button id="reset">Reset to Default</button>
+<button id="current" hidden>Reset to Current Save</button>
+<button id="save">Export settings</button>
+<button id="start" hidden>Start New Save</button>
+</nav>
+</header>
+<section>
+<article><h2>Challenge</h2>
+<label><span>Regular and boss targets<small><b id="difficulty-factor"></b> of the previous set’s targets</small></span><span class="rate"><input id="difficulty" type="number" min="0" max="50" step="1" inputmode="numeric" value="15" required>%</span></label>
+</article>
+<article><h2>Treasure</h2>
+<label><span>Set payout<small><b id="increase-factor"></b> of the previous set’s payout</small></span><span class="rate"><input id="increase" type="number" min="0" max="50" step="1" inputmode="numeric" value="20" required>%</span></label>
+</article>
+<article><h2>Packs</h2>
+<label><span>Sneak at equal power<small><b id="growth-factor"></b> of the previous pack level’s Sneak</small></span><span class="rate"><input id="growth" type="number" min="0" max="50" step="1" inputmode="numeric" value="15" required>%</span></label>
+</article>
+<article><h2>Fence</h2>
+<label><span>Base pack price<small><b id="packPercent-factor"></b> of cumulative treasure through the pack level</small></span><span class="rate"><input id="packPercent" type="number" min="1" max="1000" required>%</span></label>
+<label><span>Reroll cost<small><b id="rerollPercent-factor"></b> of cumulative treasure through the Fence level</small></span><span class="rate"><input id="rerollPercent" type="number" min="1" max="1000" required>%</span></label>
+<label><span><span id="goal-label">Fence investment</span><small><b id="goal-factor"></b> <span id="goal-basis"></span><br><span id="investment-series"></span></small></span><span class="rate"><input id="fencePercent" type="number" min="1" max="1000" step="1" inputmode="numeric" required>%</span></label>
+</article>
+</section>
+<article>
+<h2>One adventure from set 1</h2>
+<div class="scroll">
+<table>
+<thead><tr><th>Set</th><th id="regular-count">Regular</th><th>Boss</th><th>Set loot</th><th>Banked</th><th>Pack Lv</th><th>Sneak (10 / 20 power)</th><th>Hits to clear set</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
+<p id="status" role="status"></p>
+</article>
+<article style="margin-top:12px">
+<h2>Fence</h2>
+<div class="scroll">
+<table>
+<thead><tr><th>Fence level</th><th>Ordinary pack · 40 power</th><th>Reroll</th><th>Investment goal</th><th>Level Up from zero</th><th>Rarity on arrival</th><th>Band speed vs base</th></tr></thead>
+<tbody id="fence-rows"></tbody>
+</table>
+</div>
+</article>
+</main>
+<script type="module">
+import {DEFAULT_TUNING,loadTuning,challenge,cumulative,SET_SIZE,tuning} from '../src/progression.js';
+import {rewardAt,kitLevels,tickSpeed} from '../src/unlocks.js';
+import {packPrice,rerollPrice,levelGoal,levelUpPrice} from '../src/fence.js';
+if (window.parent !== window) document.documentElement.classList.add('embedded');
+const byId = id => document.getElementById(id);
+byId('regular-count').textContent = 'Regular × ' + (SET_SIZE - 1);
+const inputs = Array.from(document.querySelectorAll('input'));
+const goalInput=byId('fencePercent');
+let baseline = DEFAULT_TUNING;
+const settings = () => ({...baseline, ...Object.fromEntries(inputs.map(input => [input.id, input.valueAsNumber]))});
+const levels = [1,2,5,10,15,20,30,40,50];
+const milestones=Array.from({length:kitLevels.at(-1)},(_,i)=>i+1).filter(level=>rewardAt(level+1));
+const fenceLevels=[...new Set([...levels,...milestones])].sort((a,b)=>a-b);
+const format = n => n.toLocaleString('en-US');
+function calculate(level) {
+  const n = level - 1;
+  const regular = challenge(n * SET_SIZE).target;
+  const boss = challenge(level * SET_SIZE - 1).target;
+  const bank = Math.round(cumulative(level));
+  const power = tuning.base * (1 + tuning.growth / 100) ** n;
+  const sneak = Math.round(power);
+  const hits = (SET_SIZE - 1) * Math.ceil(regular / sneak) + Math.ceil(boss / sneak);
+  return [level, regular, boss, bank - Math.round(cumulative(n)), bank, n, [sneak, Math.round(power * 2)], hits];
+}
+function tableRows(row, samples=levels) {
+  return samples.map(level =>
+    '<tr>' + row(level).map(n => '<td>' + (Array.isArray(n) ? n.map(format).join(' / ') : format(n)) + '</td>').join('') + '</tr>'
+  ).join('');
+}
+function render() {
+  for (const input of inputs) {
+    const growth = ['difficulty','increase','growth','fenceGrowth'].includes(input.id);
+    const percent = (growth ? 100 : 0) + input.valueAsNumber;
+    byId(input === goalInput ? 'goal-factor' : input.id + '-factor').textContent = input.validity.valid
+      ? percent + '%' : '—';
+  }
+  const invalid = inputs.find(input => !input.validity.valid);
+  byId('start').disabled = byId('save').disabled = Boolean(invalid);
+  if (invalid) {
+    byId('investment-series').textContent = '';
+    byId('rows').innerHTML = byId('fence-rows').innerHTML = '';
+    byId('status').textContent = invalid.validationMessage;
+    return;
+  }
+  // The sheet has its own module instance, isolated from the active game.
+  loadTuning(settings());
+  byId('investment-series').textContent = 'Goals: ' + [1,2,3].map(levelGoal).join(' → ') + ' → …';
+  byId('rows').innerHTML = tableRows(calculate);
+  byId('fence-rows').innerHTML = tableRows(level => [
+    level + ' → ' + (level+1), packPrice({level}), rerollPrice({level}), levelGoal(level), levelUpPrice({level,progress:0}), rewardAt(level+1)?.rarity ?? '—', Math.round(tickSpeed(level+1)*100)+'%'
+  ], fenceLevels);
+  const repeated = 5 * Math.round(cumulative(10));
+  let equivalent = 1;
+  while (Math.round(cumulative(equivalent)) < repeated) equivalent++;
+  byId('status').textContent = 'Five runs through set 10 earn ' + format(repeated) +
+    ' treasure. One continuous run reaches that amount by the end of set ' + equivalent + '.';
+}
+document.addEventListener('input', event => {
+  const input=event.target;
+  if(inputs.includes(input)&&Number.isFinite(input.valueAsNumber)&&!Number.isInteger(input.valueAsNumber)){
+    input.value=Math.round(input.valueAsNumber);
+  }
+  render();
+});
+function apply(values) {
+  baseline = values;
+  const legacy=values.fenceGrowth!==undefined;
+  goalInput.id=legacy?'fenceGrowth':'fencePercent';
+  goalInput.min=legacy?0:1;
+  goalInput.max=legacy?50:1000;
+  byId('goal-label').textContent=legacy?'Fence growth':'Fence investment';
+  byId('goal-basis').textContent=legacy?'of the previous addition, starting at 15':'of treasure from this set and the previous three, minimum 15';
+  inputs.forEach(input => input.value = Math.round(values[input.id]));
+  render();
+}
+byId('reset').onclick = () => apply(DEFAULT_TUNING);
+window.connectGame = (defaults, current, start) => {
+  byId('start').hidden = byId('current').hidden = false;
+  byId('reset').onclick = () => apply(defaults);
+  byId('current').onclick = () => apply(current);
+  byId('start').onclick = () => start(settings());
+  apply(current);
+};
+byId('save').onclick = () => {
+  const link = document.createElement('a');
+  const data = JSON.stringify({revision:baseline.fenceGrowth!==undefined?'independent-fence-growth':'four-set-investment', parameters:settings()}, null, 2);
+  link.href = URL.createObjectURL(new Blob([data], {type:'application/json'}));
+  link.download = 'lootloops-tuning.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+};
+apply(DEFAULT_TUNING);
+</script>
+</html>

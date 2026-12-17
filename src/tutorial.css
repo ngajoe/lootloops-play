@@ -1,0 +1,26 @@
+#tutorial:modal{
+ inset:50% auto auto 50%;margin:0;transform:translate(-50%,-50%) scale(var(--frame-scale));
+ width:570px;padding:0;overflow:hidden;background:#17272c;color:#f4faf6;
+ border:2px solid #649987;border-radius:16px;text-align:center
+}
+#tutorial::backdrop{background:#040c10bb}
+#tutorial header{background:#213932;display:flex;align-items:center;justify-content:space-between;padding:6px 12px 6px 24px}
+#tutorial header strong{color:var(--mint);font-size:19px;text-transform:uppercase;letter-spacing:1px;font-weight:850}
+#tutorial header button{font-weight:600;color:#d4e4de;font-size:18px;background:none;border:none}
+#tutorial header button:hover{background:#ffffff14}
+#tutorial .lesson-art{height:260px;display:flex;align-items:center;justify-content:center;gap:18px;background:#0e1b20}
+#tutorial .lesson-art>img{width:100%;height:100%;object-fit:cover}
+#tutorial .lesson-art>canvas{width:460px;height:240px}
+#tutorial .pack-card{width:135px}
+#tutorial .lesson-art>strong{display:grid;justify-items:center;gap:12px;font-size:23px;width:124px}
+#tutorial .lesson-art>strong svg,#tutorial .lesson-art>svg{width:78px;height:78px}
+#tutorial .exchange,#tutorial .lesson-art>b{font-size:48px;color:#a9bec2}
+#tutorial section{padding:24px 26px 0}
+#tutorial h2{font-size:34px;color:var(--mint);letter-spacing:-.7px;font-weight:850;margin:0}
+#tutorial p{font-size:23px;line-height:1.35;text-wrap:balance;color:#e0e9e7;margin:12px 0 0}
+#tutorial footer{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;padding:26px}
+#tutorial footer button{font-weight:700;font-size:22px;min-height:56px}
+#tutorial footer button:disabled{visibility:hidden}
+#tutorial footer span{display:flex;justify-content:center;gap:11px}
+#tutorial footer i{width:12px;height:12px;border-radius:50%;background:#52696d}
+#tutorial footer i.active{background:var(--mint)}

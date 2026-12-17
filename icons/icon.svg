@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" fill="none">
+  <mask id="overlap">
+    <rect width="100" height="60" fill="white"/>
+    <path d="M37 45 63 15" stroke="black" stroke-width="14"/>
+  </mask>
+  <g stroke="#a8e4c5" stroke-width="9">
+    <path d="M6 30C6 14 24 4 38 16L62 44C76 56 94 46 94 30" mask="url(#overlap)"/>
+    <path d="M6 29.8C6 46 24 56 38 44L62 16C76 4 94 14 94 30.2"/>
+  </g>
+  <path d="M75 17Q77 28 88 30Q77 32 75 43Q73 32 62 30Q73 28 75 17" fill="#ffda82"/>
+</svg>

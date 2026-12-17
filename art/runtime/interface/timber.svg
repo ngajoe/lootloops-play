@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="304" viewBox="0 0 780 304">
+ <defs>
+  <linearGradient id="oak" x2="0" y2="1">
+   <stop stop-color="#513d34"/><stop offset=".12" stop-color="#372c29"/><stop offset=".8" stop-color="#2c2322"/><stop offset="1" stop-color="#221e1e"/>
+  </linearGradient>
+  <g id="board">
+   <rect width="780" height="76" fill="url(#oak)"/>
+   <path fill="#161516" d="M0 0h780v4L670 2 481 5 457 3 202 3 187 5 0 3zM0 74l101-3 93 3 370-2 42 2 174-3v5H0zM0 24q100-6 147 2Q82 21 0 27zM0 56l202-3-50 3 80 2L0 57zM780 19l-259 9 52 1-143 11 171-10-7-2 186-5zM780 66Q690 58 623 63l68-5zM160 41q80 3 112-4t98 3q-58-7-89-1t-121 2"/>
+   <g fill="none" stroke="#191615" stroke-width="1.5">
+    <path d="M0 16Q202 7 281 21T420 32T780 10M0 38Q180 39 260 31T417 46T690 40L780 35M34 65Q293 60 314 50T385 51Q416 69 599 61M316 69Q341 57 363 67M86 10l124-2M344 18q84 23 198-3M207 47l69-4"/>
+    <path d="M314 45q25-11 56 3t-28 5q-38 0-28-8Z" stroke-width="3"/>
+   </g>
+   <path fill="#151313" d="M326 47q17-9 38 3-22 5-38-3Z"/>
+   <path fill="#986a49" opacity=".48" d="M0 4h183l-76 2H0zM226 5h221l-198 2zM511 6l236-2-205 4zM0 29l123-3-123 5zM138 44q89 3 138-5-53 10-138 5M302 44q29-18 72-3-40-12-72 3M381 54q44 17 138 11-96 8-138-11M780 25l-135 5 135-3z"/>
+  </g>
+ </defs>
+ <use href="#board"/>
+ <use href="#board" transform="translate(780 76) scale(-1 1)"/>
+ <use href="#board" transform="translate(-359 152) scale(1.5 1)"/>
+ <use href="#board" transform="translate(1040 228) scale(-1.35 1)"/>
+</svg>

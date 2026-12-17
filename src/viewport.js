@@ -1,0 +1,38 @@
+import { cellsOf } from './engine.js';
+
+// Clamp to the union of views that show a real piece, not the board's bounding
+// box (which can contain large empty areas). Prefer the nearest valid view.
+export function keepTilesVisible(tiles, camera, width, height, cellSize = 76) {
+  return keepGroupsVisible(tiles.length ? tiles.map(cellsOf) : [[{x:0,y:0}]],camera,width,height,cellSize);
+}
+
+function keepGroupsVisible(groups,camera,width,height,cellSize) {
+  if (!width || !height || !groups.length) return camera;
+  const step = cellSize * camera.zoom;
+  const padX = Math.min(16,width/4), padTop = Math.min(16,height/4), padBottom = Math.min(64,height/4);
+  const clamp = (value,min,max) => min>max ? (min+max)/2 : Math.max(min,Math.min(max,value));
+  let best = camera, distance = Infinity;
+  for (const cells of groups) {
+    const minX = Math.min(...cells.map(c=>c.x)), maxX = Math.max(...cells.map(c=>c.x))+1;
+    const minY = Math.min(...cells.map(c=>c.y)), maxY = Math.max(...cells.map(c=>c.y))+1;
+    const x = clamp(camera.x,padX-minX*step,width-padX-maxX*step);
+    const y = clamp(camera.y,padTop-minY*step,height-padBottom-maxY*step);
+    const d = (x-camera.x)**2+(y-camera.y)**2;
+    if (d < distance) { best = {...camera,x,y}; distance = d; }
+  }
+  return best;
+}
+
+export function keepGhostVisible(ghost,camera,width,height,cellSize=76) {
+  if(!width||!height)return camera;
+  // Keep either cell visible; the other half may extend past the viewport.
+  const fit=Math.min((width-32)/cellSize,(height-80)/cellSize);
+  const zoom=Math.max(.05,Math.min(camera.zoom,fit));
+  return keepGroupsVisible(cellsOf(ghost).map(cell=>[cell]),{...camera,zoom},width,height,cellSize);
+}
+export function clampGhostPosition(ghost,camera,width,height,cellSize=76) {
+  const step=cellSize*camera.zoom,w=ghost.rotation%2?1:2,h=ghost.rotation%2?2:1;
+  const minX=Math.ceil((16-camera.x)/step)-(w-1),maxX=Math.floor((width-16-camera.x)/step)-1;
+  const minY=Math.ceil((16-camera.y)/step)-(h-1),maxY=Math.floor((height-64-camera.y)/step)-1;
+  return {...ghost,x:Math.max(minX,Math.min(maxX,ghost.x)),y:Math.max(minY,Math.min(maxY,ghost.y))};
+}
