@@ -915,7 +915,7 @@ $('tuning-dialog').onclose=()=>$('menu-toggle').focus();
 function closeMenu(){ $('app-menu').hidden=true;$('menu-toggle').setAttribute('aria-expanded','false'); }
 $('menu-toggle').onclick=()=>{const open=$('app-menu').hidden;$('app-menu').hidden=!open;$('menu-toggle').setAttribute('aria-expanded',String(open));};
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#app-menu, #menu-toggle'))closeMenu();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();coverOpen=false;renderAction();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();coverScuttle();coverOpen=false;renderAction();}});
 function renderWorkspace(){
  for(const [view,button] of [['outfit','show-fence'],['venture','show-quest']]){
   $(view+'-view').hidden=currentView!==view;
@@ -938,7 +938,7 @@ function renderDetails(){
  const canPreview=!prepared&&state.stage!=='construction'&&result.loops.length>0;
  if(!canPreview)craftExpanded=false;
  $('craft-board').hidden=prepared;
- $('prepared-dock').hidden=!prepared;
+ $('scuttle-action').hidden=!prepared;
  $('craft-preview').hidden=!prepared&&(rosterOpen||!craftExpanded);
  $('craft-preview').classList.toggle('prepared',prepared);
  $('preview-title').textContent=prepared?'Prepared':'Crafting';

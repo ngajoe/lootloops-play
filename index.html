@@ -97,6 +97,10 @@
    <div class="adventurer-rows">
     <div class="slot-bar">
      <button id="slot-toggle" aria-expanded="false" aria-controls="adventure-detail"><span id="venture-progress" aria-hidden="true" hidden><span></span></span><span id="slot-summary">Home</span><span class="chevron" aria-hidden="true">⌄</span></button>
+    <div class="slot-action" id="scuttle-action" hidden>
+    <button id="scuttle-cover" class="covered" aria-label="Uncover Scuttle">Scuttle</button>
+    <div id="scuttle-open" hidden><button id="scuttle">Scuttle</button><button id="close-scuttle" aria-label="Close Scuttle cover">×</button></div>
+    </div>
     <div class="slot-action">
       <button id="action-cover" class="covered" aria-label="Uncover Embark">Embark</button>
       <div id="action-open" hidden><button id="quest-action" class="primary">Embark</button><button id="close-cover" aria-label="Close action cover">×</button></div>
@@ -131,10 +135,6 @@
   </footer>
   <div id="specialty"><strong></strong><span></span></div>
   </section>
-  <footer id="prepared-dock" class="tile-dock" hidden>
-    <button id="scuttle-cover" class="covered" aria-label="Uncover Scuttle">Scuttle</button>
-    <div id="scuttle-open" hidden><button id="scuttle">Scuttle</button><button id="close-scuttle" aria-label="Close Scuttle cover">×</button></div>
-  </footer>
  </section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
