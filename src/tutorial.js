@@ -1,36 +1,39 @@
-import {BRAMBLE_ART,ALERT_ART} from './illustrations.js';
+import {BRAMBLE_ART,ALERT_ART,CHARACTER_ART} from './illustrations.js';
 import {attributeBadge,attributeIcon} from './attribute-icons.js';
 import {createPackCard,investmentIcon} from './pack-card.js';
 import {PACKS} from './packs.js';
 import {analyze} from './engine.js';
-import {ALERT_MS,inFortress} from './quest.js';
+import {BRAMBLE_CAPACITY_BONUS} from './unlocks.js';
+import {tuning} from './progression.js';
+import {RETURN_MS,inFortress} from './quest.js';
 
 export const lessons={
  build:{title:'Building a Circuit',pages:[
-  ['Meet Bramble','Help Bramble sneak past guards and bring treasure home. Start by building a circuit that tells him what to do on each beat.',BRAMBLE_ART.idle[0]],
-  ['Place your first tile','Drag from Bag to cover the dotted starting square. Tap the tile to rotate it or drag it into position. Drawing the next tile locks this one in place.','rotate']
+  ['Meet Bramble','Bramble needs your help to sneak past guards and steal treasure. Build a circuit to guide his adventure.',BRAMBLE_ART.idle[0]],
+  ['Place your first tile','Drag a tile from the Bag onto the starting square. Tap to rotate. Drawing another tile makes your placement permanent.','rotate']
  ]},
  loop:{title:'Connecting Wires',pages:[
-  ['Close a loop','Place tiles edge to edge. Connect the wires to make a loop that passes through the glyphs in the middle of the tiles. At a crossing, follow the wire straight through.','loop']
+  ['Close a loop','Connect wires to form a loop that passes through glyphs. The more glyphs you connect, the more your adventurer can do.','loop']
  ]},
  glyphs:{title:'Activating Glyphs',pages:[
-  ['Light up a tile','Close a loop through the long wire across the middle to light up the tile. Every loop that enters a lit tile earns its glyph once per entry, even along a short wire.','active'],
-  ['Three ways to help','Sneak clears stages and earns treasure. Rush speeds up your progress. Exfil gets you home.','glyphs']
+  ['Light up a tile','A loop through the middle of a tile activates its glyph for the entire tile. Now every loop passing through will earn its bonus.','active'],
+  ['Three ways to help','Sneak defeats challenges and earns treasure. Rush speeds up progress. Cover reduces Heat in fortresses.','glyphs']
  ]},
  ready:{title:'Ready to Depart',pages:[
-  ['Check your loops','Check what your loops earn in 60 seconds. You need Exfil in a loop to Embark and Sneak to clear challenges. Scuttle discards the circuit and keeps your packs.',BRAMBLE_ART.ready[0]]
+  ['Check your loops','Your forecast shows what your loops produce in 60 seconds. Embark to begin your adventure or Scuttle to build a new circuit.',BRAMBLE_ART.ready[0]]
  ]},
  venture:{title:'On Adventure',pages:[
-  ['Follow the beat','Each loop plays one step per beat. After every lap, fatigue adds another beat of rest. Longer loops play more glyphs before they rest.','beats'],
-  ['Bring the treasure home','Each challenge adds treasure to your haul. Choose Exfil to head home and bank it. Abandon during the return to come home immediately with nothing.',BRAMBLE_ART.exfil[0]]
+  ['Follow the beat','Each loop advances one step per beat. Every completed lap adds another beat of rest. Longer loops tire less often.','beats'],
+  ['Bring the treasure home',`Choose Return to bring your treasure home in ${RETURN_MS/1000} seconds. Abandoning leaves it all behind.`,BRAMBLE_ART.exfil[0]]
  ]},
  fortress:{title:'The Fortress',pages:[
-  ['Beat the alarm',`The last challenge of each stage is a fortress. Every ${ALERT_MS/1000} game seconds inside, you gain an Alert, making Exfil harder. Too many Alerts and your adventurer panics and heads home with half the loot.`,ALERT_ART.Bramble]
+  ['Heat',`Heat builds up in each stage’s final challenge, the fortress. Cover pushes it back. Bramble can handle ${BRAMBLE_CAPACITY_BONUS}% more Heat than the rest of the crew.`,CHARACTER_ART.Bramble.fortress.sword[0]],
+  ['Panic',()=>`When Heat fills the bar, your adventurer flees with half the treasure. Clear the fortress to reset Heat${tuning.fatigueRecovery?' and reduce fatigue by '+tuning.fatigueRecovery+'% on every loop':''}.`,ALERT_ART.Bramble]
  ]},
  fence:{title:'The Hideout',pages:[
-  ['Pack your next kit','Each pack adds one signature tile and copies of a support tile to your bag. Drag a pack from your Stash onto a kit slot to swap them before your next circuit.','kit'],
-  ['Spend your treasure','Buy packs at the Fence to add them to your Stash. Higher levels strengthen glyphs, while rarer packs concentrate more power in the signature. Reroll to replace all four offers.','offers'],
-  ['Invest in the band','Drag a spare pack from your Stash onto Invest to give it up for Fence progress. Higher Fence levels unlock adventurers, new glyphs and stronger packs.','invest']
+  ['Pack your next kit','Each pack contains a powerful signature tile and one or more copies of a support tile. Swap packs from your Stash to change your next circuit.','kit'],
+  ['The Fence','Spend treasure on stronger packs. Higher levels improve glyph power. Rarer packs concentrate more power in their signature.','offers'],
+  ['Invest','Give up unwanted packs to level up the Fence and unlock new adventurers, glyphs and equipment.','invest']
  ]}
 };
 
@@ -100,7 +103,7 @@ function illustrate(host,art,drawTile,offers){
   for(const pack of packs)host.append(createPackCard(pack,drawTile,{offer:art==='offers'}));
   if(art==='invest')host.insertAdjacentHTML('beforeend','<span class="exchange">→</span>'+investmentIcon);
  }else if(art==='glyphs'){
-  host.innerHTML=['Sneak','Rush','Exfil'].map((label,i)=>'<strong>'+attributeIcon(['sword','sprint','exfil'][i])+label+'</strong>').join('');
+  host.innerHTML=['Sneak','Rush','Cover'].map((label,i)=>'<strong>'+attributeIcon(['sword','sprint','exfil'][i])+label+'</strong>').join('');
  }else if(art==='beats'){
   host.innerHTML=['sword','sword','sprint','exfil'].map(key=>attributeBadge(key,10)).join('')+'<b>Z<sup>z</sup></b>';
  }else host.innerHTML='<img src="'+art+'" alt="">';
@@ -135,7 +138,7 @@ export function tutorialDialog(drawTile,onChange){
   host.replaceChildren();
   illustrate(host,art,drawTile,offers);
   find('h2').textContent=heading;
-  find('p').textContent=copy;
+  find('p').textContent=typeof copy==='function'?copy():copy;
   find('footer span').innerHTML=pages.length===1?'':pages.map((_,i)=>'<i class="'+(index===i?'active':'')+'"></i>').join('');
   find('footer span').setAttribute('aria-label','Page '+(index+1)+' of '+pages.length);
   find('[data-action=back]').disabled=index===0;

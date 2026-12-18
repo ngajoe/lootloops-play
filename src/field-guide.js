@@ -1,11 +1,11 @@
 import {adventurers,featureLevels,species,specialties} from './unlocks.js';
 import {GLYPHS} from './glyphs.js';
 import {attributeIcon} from './attribute-icons.js';
-import {EXFIL_COST,RUSH_COST,RARITIES,wireMultiplier} from './progression.js';
+import {RUSH_COST,RARITIES,SUPPORT_COPIES,wireMultiplier} from './progression.js';
 
 export const descriptions={
  sword:'Adds its value to the current challenge.',
- exfil:`During the return trip, every ${EXFIL_COST} Exfil takes you back one challenge.`,
+ exfil:'Removes its value in Heat during a fortress. Unused Cover does not carry over.',
  sprint:`Spends ${RUSH_COST} Rush to double tick speed for one interval. All loops benefit.`,
  riposte:'Adds Sneak at the shown value. Doubles against Fortresses.',
  swipe:'Adds Sneak. If the challenge ends on this tick, earn 50% more treasure once.',
@@ -59,14 +59,14 @@ export function campfire(count){
 
 
 function entry(icon,name,description,planned=false){
- const content=name?`<div><strong>${name}</strong>${planned?'<small>Planned</small>':''}<p>${description}</p></div>`:'<strong>?</strong>';
+ const content=name?`<div><strong>${name}</strong>${planned?'<small>Planned</small>':''}${description?`<p>${description}</p>`:''}</div>`:'<strong>?</strong>';
  return `<li class="${name?'known':'unknown'}"><span>${icon}</span>${content}</li>`;
 }
 export const tileTypes={
- straight:{name:'Double straight',patterns:[1,1],rule:'Both cells carry wires straight across. Only signatures can have this shape.'},
- direction:{name:'Directional',patterns:[1,2],direction:1,rule:'All arrows on a connected path must agree on one direction of travel.'},
- alternate:{name:'Alt gauge',patterns:[0,1],altCell:1,rule:'The wire changes gauge at the glyph. A double strand can only join another double strand.'},
- both:{name:'Dual wire',patterns:[1,0],direction:1,altCell:0,rule:'The same wire changes gauge and has a direction. Both rules apply.'}
+ straight:{name:'Double straight',patterns:[1,1],rule:'Only signature tiles can have this shape.'},
+ direction:{name:'Directional',patterns:[1,2],direction:1,rule:'All arrows along a connected wire must point in the same direction.'},
+ alternate:{name:'Alt gauge',patterns:[0,1],altCell:1,rule:'Double wires must connect to other double wires. The gauge changes at the glyph.'},
+ both:{name:'Dual wire',patterns:[1,0],direction:1,altCell:0,rule:'Match both the wire gauge and direction.'}
 };
 
 export function discoverTile(seen,tile){
@@ -88,11 +88,10 @@ function packRows(level,seen){
   <text x="43.5" y="51" fill="white" text-anchor="middle" font-size="12" font-weight="bold">×3</text>
  </svg>`;
  const intro=entry(packIcon,'Tile packs','The left tile is the signature. The right shows the support tile and its copy count. Equipped packs refill every puzzle.');
- const ranks=Object.entries(RARITIES).map(([rank,{copies,share}],i)=>{
+ const ranks=Object.entries(RARITIES).map(([rank,{share}],i)=>{
   const marks=`<span class="pack-marks ${rank}" aria-hidden="true">${'<i></i>'.repeat(i+1)}</span>`;
-  const count=copies[0]===copies[1]?copies[0]:copies.join('–');
   return entry(marks,rank[0].toUpperCase()+rank.slice(1),
-   `${count} support${count===1?'':'s'} · The signature gets ${share.join('–')}% of base power.`);
+   `${SUPPORT_COPIES.join('–')} supports · The signature gets ${share.join('–')}% of base power.`);
  }).join('');
  const tiles=Object.entries(tileTypes).map(([key,tile])=>{
   if(level<featureLevels[key]&&!seen.has(key))return entry('<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M7 16h46q5 0 5 5v18q0 5-5 5H7q-5 0-5-5V21q0-5 5-5"/></svg>');

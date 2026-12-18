@@ -7,7 +7,7 @@ export function ventureSummary(slots,unlocked){
   for(let i=0;i<unlocked;i++){
     const q=slots[i];
     if(q?.phase==='returning')counts.Returning++;
-    else if(inFortress(q)&&q.alerts>0)counts.Danger++;
+    else if(inFortress(q)&&q.heat>0)counts.Danger++;
     else if(q?.phase==='questing')counts.Adventuring++;
     else counts.Home++;
   }

@@ -1,10 +1,11 @@
+import {startRecording,runRecord,recentRuns,playtestData} from './playtest.js';
 import {openSave} from './save.js';
 import {showUnlockDialog} from './unlock-dialog.js';
-import {kitSummary,warning,triangle,updateMeter,ventureMeter} from './venture-ui.js';
+import {kitSummary,warning,homeIcon,updateMeter,ventureMeter} from './venture-ui.js';
 import {PINWHEEL,crossingsInView,circuitTiles,legalGhost} from './crossings.js';
 import {campfire,guideRows,discoverTile,drawGuideTiles} from './field-guide.js';
 import {createPackCard,investmentIcon,investmentLabel} from './pack-card.js';
-import {DEFAULT_TUNING,tuning,loadTuning,validateTuning,roundPoints,EXFIL_COST,migratePoints} from './progression.js';
+import {DEFAULT_TUNING,tuning,loadTuning,validateTuning,roundPoints,migratePoints} from './progression.js';
 import {arrowhead,strandColor} from './wire-art.js';
 import {activity,ventureSummary,kitLocked,ensureWorkspaces,restoreWorkspaces,workspaceRecords} from './ventures.js';
 import {adventurers,kitLevels,adventurerName,specialties,tickSpeed} from './unlocks.js';
@@ -16,18 +17,19 @@ installFrame();
 installWordmark(document.querySelector('.wordmark'));
 import { WRAP_WIDTH, wrapX, ATTRIBUTES, cellsOf, overlaps, connectedToOrigin, attachToOrigin, analyze, wireState, longEnd } from './engine.js';
 import { keepTilesVisible, keepGhostVisible, clampGhostPosition } from './viewport.js';
-import { BROCK_MARKERS, kitHasExfil, extraAvailable, stashPool, freshState, remember, drawNextTile, discardGhost, placeGhost, rotateGhost, undoWorkshop, workshopComplete, discardWorkshop } from './workshop.js';
+import { extraAvailable, stashPool, freshState, remember, drawNextTile, discardGhost, placeGhost, rotateGhost, undoWorkshop, workshopComplete, discardWorkshop } from './workshop.js';
 
 import {kitPack,kitCount,averagePackLevel,repairPackDesigns,packById,validLoadout,registerPacks} from './packs.js';
 import { trackWindow, previewAfterSeconds, beatOffset, circuitBeats, circuitTickMs } from './loop-tracks.js';
 import {installIllustrations,CHARACTER_ART} from './illustrations.js';
-import { hasExfil, slotAction, prepareExpedition, restoreSlot, restoreWalls, resumeSlots, retimeSlots } from './quest-slot.js';
-import { questStage, setQuestSpeed, beginExfil, returnRisk, estimateReturnMs, TICK_MS, ALERT_MS, EXTRA_ALERT_CHANCE, restoreTiming, attackGlyph } from './quest.js';
+import { slotAction, prepareExpedition, restoreSlot, restoreWalls, resumeSlots, retimeSlots } from './quest-slot.js';
+import { questStage, setQuestSpeed, beginExfil, estimateReturnMs, TICK_MS, inFortress, EXTRA_HEAT_CHANCE, restoreTiming, attackGlyph } from './quest.js';
 
 let fenceTreasure=0,questWall=Date.now(),questSlot=null,currentView='outfit',slotExpanded=false,coverOpen=false,displayedAction=null;
 let fence=freshFence(),questSlots=[null],questWalls=[questWall];
 const $=id=>document.getElementById(id), canvas=$('board'), ctx=canvas.getContext('2d');
-const renderIllustration=installIllustrations($('portrait'));
+const portraitStates=new Map();
+const renderIllustration=installIllustrations($('portrait'),portraitStates);
 // Tuning's iframe has its own document. Leave its dialog controls alone too.
 for(const type of ['selectstart','dragstart']){
  document.addEventListener(type,event=>{
@@ -44,7 +46,7 @@ const review=fixture&&!!tutorial&&new URLSearchParams(location.search).has('revi
 const previewKey=review?'tutorial-review':scenario;
 let lesson=tutorial?.lessonForSave(null,review);
 const SIZE=76, STORAGE=fixture?`lootloops-fixture-${previewKey}-v1`:'lootloops-workshop-v1';
-const ARCHIVE=fixture?`lootloops-fixture-${previewKey}-committed-builds`:'lootloops-committed-builds';
+let completedRuns=[];
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const updateVentureProgress=ventureMeter(document.getElementById('venture-progress'),reducedMotion);
 let session={state:freshState(),history:[]},workspaces=[session];
@@ -67,8 +69,7 @@ try {
   if(!saved&&fixture&&scenario==='fortress'){
     const puzzle=await (await fetch('./fixtures/ready-quest.json')).json();
     const {slot}=prepareExpedition(puzzle,null,analyze(puzzle.board));
-    // Live test clock: Bramble gains his seventh Alert in 5s and panics 30s later.
-    Object.assign(slot,{defeated:7,treasure:113,alerts:6,fortressMs:7*ALERT_MS-5000,elapsed:7*ALERT_MS-5000,seed:19});
+    Object.assign(slot,{defeated:7,treasure:113,heat:15,fortressMs:5000,elapsed:5000,seed:19});
     saved={...puzzle,questSlots:[slot],questWalls:[Date.now()]};
   }
   if(!saved&&fixture&&scenario==='band')saved=(await import('../fixtures/band.js')).bandFixture();
@@ -76,6 +77,8 @@ try {
   if(saved&&Array.isArray(saved.bag)&&Array.isArray(saved.board)) {
     lesson=tutorial?.lessonForSave(saved,review);
     delete saved.lesson;
+    completedRuns=saved.completedRuns??[];
+    delete saved.completedRuns;
     saveId=saved.saveId??null;
     bests=saved.bests??{};delete saved.bests;
     fortressLevels=saved.fortressLevels??{...bests};delete saved.fortressLevels;
@@ -121,7 +124,9 @@ try {
     const records=saved.workspaces;
     delete saved.workspaces;
     const restored=restoreSlot(saved,adventurerName(activeKit));questSlots=saved.questSlots||[restored.slot];
-    questSlots.forEach((q,i)=>{if(q){restoreTiming(q);q.adventurer=adventurerName(i);setQuestSpeed(q,tickSpeed(fence.level));}});
+    questSlots.forEach((q,i)=>{if(q){restoreTiming(q);q.adventurer=adventurerName(i);
+      q.personalBest=Math.max(q.personalBest??0,q.best??0,bests[q.adventurer]??0);
+      setQuestSpeed(q,tickSpeed(fence.level));}});
     while(questSlots.length<fence.questCapacity)questSlots.push(null);
     questWalls=restoreWalls(questSlots,saved.questWalls,Date.now());
     workspaces=restoreWorkspaces(fence.kits,activeKit,restored.workshop,records);
@@ -164,17 +169,19 @@ function bankReturnedQuest(now=Date.now()){
  const previousLevel=fence.level;
  questSlots[activeKit]=questSlot;
  questSlots.forEach((slot,index)=>{
+  if(slot)bests[slot.adventurer]=Math.max(bests[slot.adventurer]??0,slot.personalBest??slot.best);
   if(slot&&slot.best!==(fortressLevels[slot.adventurer]??0)){
    fortressLevels[slot.adventurer]=slot.best;
-   bests[slot.adventurer]=Math.max(bests[slot.adventurer]??0,slot.best);
    const header=document.querySelector(`[data-toggle-kit="${index}"]`);
    if(header)header.innerHTML=kitMarkup(index)+'<span class="chevron" aria-hidden="true">⌄</span>';
   }
+  if(slot?.phase==='home'&&slot.run)completedRuns.unshift(runRecord(slot));
   if(lesson&&slot?.phase==='home'&&slot.secured>0)lesson.banked=true;
   const settled=settleHomeQuest(fenceTreasure,slot,fence);fenceTreasure=settled.treasure;
   if(slot&&!settled.slot&&index===activeKit){slotExpanded=false;coverOpen=false;}
   questSlots[index]=settled.slot;
  });
+ completedRuns=recentRuns(completedRuns,questSlots);
  questSlot=questSlots[activeKit];
  if(previousLevel!==fence.level){
   retimeSlots(questSlots,questWalls,tickSpeed(fence.level),now);
@@ -188,7 +195,7 @@ function saveRecord(workshop=state,slots=questSlots,progress=fence,treasure=fenc
  rememberViewport();
  const packIds=workshop.stage==='construction'?[...progress.kits[activeKit]]:workshop.packIds;
  return {...workshop,...(lesson?{lesson}:{}),packIds,activeKit,workspaces:workspaceRecords(workspaces,activeKit),
-    bests,fortressLevels,saveId,tuning,pointsVersion:1,questWalls:slots.map((q,i)=>q===questSlots[i]?questWalls[i]:Date.now()),questSlots:slots,fence:progress,fenceTreasure:treasure};
+    completedRuns:recentRuns(completedRuns,slots),bests,fortressLevels,saveId,tuning,pointsVersion:1,questWalls:slots.map((q,i)=>q===questSlots[i]?questWalls[i]:Date.now()),questSlots:slots,fence:progress,fenceTreasure:treasure};
 }
 // Prevent a quest still running in another tab from overwriting a new save.
 function writeSave(record,backup=false){
@@ -199,20 +206,13 @@ function treasureMarkup(value){
   return `<span class="treasure-count" aria-label="${Number(value)} treasure">${attributeIcon('treasure')} ${glyphValue(value)}</span>`;
 }
 function scoreMarkup(totals){return Object.entries(ATTRIBUTES).filter(([key])=>['sword','sprint','exfil'].includes(key)).map(([key,a])=>`<span class="score score-${key}" aria-label="${a.label}: ${totals[key]||0}">${attributeIcon(key)}<b style="color:${glyphTint(key)}">${glyphValue(totals[key]||0)}</b></span>`).join('');}
-function riskPercent(chance){
-  const percent=Math.round(chance*100);
-  return (percent===100&&chance<1?'>99':percent===0&&chance>0?'<1':percent)+'%';
-}
-const riskLabel=chance=>riskPercent(chance)+' Exfil failure';
 function updateControls(){
   const extra=extraAvailable(state);
   const bagCount=state.stage==='construction'?kitCount(fence.kits[activeKit],session.adventurer):state.bag.length;
   const first=state.stage==='construction';
-  const missingKit=first&&!kitHasExfil(fence.kits[activeKit],session.adventurer);
   const rewards=result.loops.flatMap(l=>l.rewards);
-  const missingExfil=first?missingKit:!hasExfil(result);
   const missingSneak=!first&&!rewards.some(r=>attackGlyph(r.attribute));
-  $('draw-warnings').innerHTML=(missingExfil?warning('exfil'):'')+(missingSneak?warning('sword'):'');
+  $('draw-warnings').innerHTML=(missingSneak?warning('sword'):'');
   $('workshop-summary').innerHTML=kitMarkup(activeKit);
   $('loops-toggle').style.setProperty('--accent',specialties[session.adventurer].accent);
   $('loops-toggle').classList.add('kit-summary');
@@ -223,12 +223,12 @@ function updateControls(){
   commit.hidden=!extra;
   commit.disabled=locked||(state.hand?!validGhost:!state.board.length);
   $('bag-place').classList.toggle('extra-draw',extra);
-  $('bag-place').disabled=pointer?.source===$('bag-place')?false:locked||missingKit||(!last&&!extra&&!bagCount&&!state.hand)||(!!state.hand&&!validGhost);
+  $('bag-place').disabled=pointer?.source===$('bag-place')?false:locked||(!last&&!extra&&!bagCount&&!state.hand)||(!!state.hand&&!validGhost);
   $('bag-place').setAttribute('aria-label',last?'Commit final tile':`Bag, ${bagCount} ${bagCount===1?'tile':'tiles'}`);
   $('bag-place').dataset.mode=last?'place':'bag';
   $('bag-place').innerHTML=last?'<strong>Commit</strong>':`<svg class="bag-drag-chevron" viewBox="0 0 20 10" aria-hidden="true"><path d="M2 8 L10 2 L18 8" fill="none" stroke="currentColor" stroke-width="2.5"/></svg><strong>Bag · ${bagCount}</strong><small>DRAG</small>`;
   if(extra){
-    const penalty=n=>'Avg Alert +'+glyphValue(100*EXTRA_ALERT_CHANCE*n)+'%';
+    const penalty=n=>'Avg Heat +'+glyphValue(100*EXTRA_HEAT_CHANCE*n)+'%';
     const next=penalty(state.extraDraws+1);
     commit.querySelector('small').textContent=penalty(state.extraDraws);
     $('bag-place').setAttribute('aria-label','Extra draw, '+next);
@@ -278,54 +278,6 @@ function wirePath(c, pair, x, y, size) {
   c.beginPath(); c.moveTo(x+ax*size,y+ay*size);
   if ((a+2)%4===b) c.lineTo(x+bx*size,y+by*size);
   else c.quadraticCurveTo(x+size/2,y+size/2,x+bx*size,y+by*size);
-}
-const markerFlashes=new WeakMap();
-const shineMs=650;
-function withMarkerShine(action){
-  const count=session.state.claimedMarkers?.length??0;
-  if(!action())return false;
-  const board=session.state;
-  if(!reducedMotion&&board.claimedMarkers?.length>count){
-    const flashes=markerFlashes.get(board)??new Map();
-    const now=performance.now();
-    for(const index of board.claimedMarkers.slice(count))flashes.set(index,now);
-    markerFlashes.set(board,flashes);
-    $('bag-place').animate([
-      {boxShadow:'0 0 0 transparent',filter:'brightness(1)'},
-      {boxShadow:'0 0 22px #fff',filter:'brightness(1.8)',offset:.18},
-      {boxShadow:'0 0 0 transparent',filter:'brightness(1)'}
-    ],shineMs);
-  }
-  return true;
-}
-function drawBrockMarkers(c,time){
-  const flashes=markerFlashes.get(state);
-  BROCK_MARKERS.forEach(([x,y],index)=>{
-    const claimed=state.claimedMarkers?.includes(index);
-    const start=flashes?.get(index);
-    const t=start===undefined?1:Math.max(0,(time-start)/shineMs);
-    if(claimed&&t>=1)return;
-    const copper=specialties.Brock.accent;
-    c.save();c.translate((x+.5)*SIZE,(y+.5)*SIZE);
-    c.beginPath();c.arc(0,0,25,0,2*Math.PI);
-    if(claimed){
-      c.globalAlpha=Math.min(1,(1-t)/.82);
-      c.shadowColor='#fff';c.shadowBlur=24;
-      c.fillStyle='#fff';c.fill();
-    }else{
-      c.globalAlpha=.72;
-      c.fillStyle=copper+'55';c.fill();
-      c.lineWidth=2;c.strokeStyle=copper;c.stroke();
-    }
-    c.strokeStyle=claimed?'#fff':copper;
-    c.save();c.rotate(-Math.PI/4);
-    c.beginPath();c.roundRect(-17,-10,34,20,4);
-    c.fillStyle='#201a17d9';c.fill();
-    c.lineWidth=2;c.stroke();c.restore();
-    c.beginPath();c.moveTo(-6,0);c.lineTo(6,0);c.moveTo(0,-6);c.lineTo(0,6);
-    c.lineWidth=3;c.stroke();
-    c.restore();
-  });
 }
 function drawStartMarker(c, covered) {
   const half=SIZE/2, edge=half-(covered?1.5:5);
@@ -773,7 +725,6 @@ function drawFrame(time) {
     if(!state.board.length)drawStartMarker(ctx,validGhost);
     if(state.hand)drawTile(ctx,visibleTile(state.hand),SIZE,{},true,!validGhost);
     else if(canvas.matches(':focus-visible')&&!state.committedAt){ctx.strokeStyle='#a8e4c5';ctx.lineWidth=2;ctx.strokeRect((repeat?wrapX(cursor.x):cursor.x)*SIZE+3,cursor.y*SIZE+3,SIZE-6,SIZE-6);}
-    if(session.adventurer==='Brock')drawBrockMarkers(ctx,time);
     bubbles.forEach(drawBonusBubble);
     ctx.restore();
   }
@@ -781,7 +732,7 @@ function drawFrame(time) {
 }
 function rotate(pivot){if(pointer||state.committedAt)return;if(rotateGhost(session,pivot))refresh();}
 function place(){
-  if(pointer||!withMarkerShine(()=>placeGhost(session)))return;
+  if(pointer||!placeGhost(session))return;
   refresh();
   if(workshopComplete(state))setView('venture');
 }
@@ -805,7 +756,7 @@ function beginBag(e){
 }
 function drawAt(position){
  const stash=state.stage==='construction'&&session.adventurer==='Sylvie'?spares(fence):[];
- return withMarkerShine(()=>drawNextTile(session,fence.kits[activeKit],position,Math.random,stash));
+ return drawNextTile(session,fence.kits[activeKit],position,Math.random,stash);
 }
 function movePointer(e){
   if(!pointer||pointer.id!==e.pointerId)return;
@@ -858,20 +809,12 @@ canvas.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&state.hand){e.preventDefault();place();}
 });
 function embark(){
-  const prepared=prepareExpedition(state,questSlot,result,undefined,fence.kits[activeKit],tickSpeed(fence.level),adventurerName(activeKit),fortressLevels[session.adventurer]);if(!prepared)return;
+  const prepared=prepareExpedition(state,questSlot,result,undefined,fence.kits[activeKit],tickSpeed(fence.level),adventurerName(activeKit),fortressLevels[session.adventurer],bests[session.adventurer]);if(!prepared)return;
   try{
+    startRecording(prepared.slot,fence.level);
     const slots=[...questSlots];slots[activeKit]=prepared.slot;
     writeSave(saveRecord(prepared.workshop,slots));
   }catch{toast('Could not save this expedition. Free up browser storage and try again.');return;}
-  // The active save already contains the snapshot. Archive only after that
-  // write succeeds, and never let archive failures block an expedition.
-  try{
-    const raw=localStorage.getItem(ARCHIVE),builds=raw?JSON.parse(raw):[];
-    if(Array.isArray(builds)){
-      builds.push({...prepared.slot.snapshot,committedAt:prepared.slot.committedAt});
-      localStorage.setItem(ARCHIVE,JSON.stringify(builds));
-    }
-  }catch{/* Optional archive unavailable. */}
   questSlot=prepared.slot;session.state=prepared.workshop;session.history=[];state=session.state;
   questWall=Date.now();questWalls[activeKit]=questWall;slotExpanded=false;craftExpanded=false;home();refresh();setView('venture');
 }
@@ -925,7 +868,11 @@ function startTunedSave(draft){
   },'This replaces your current puzzle, quests, packs, upgrades and treasure with a fresh game using these settings.');
 }
 $('tuning-sheet').onload=()=>{
-  $('tuning-sheet').contentWindow.connectGame?.(DEFAULT_TUNING,tuning,startTunedSave);
+  $('tuning-sheet').contentWindow.connectGame?.(DEFAULT_TUNING,tuning,startTunedSave,()=>{
+    const now=Date.now();
+    syncQuest(now);
+    return playtestData(completedRuns,questSlots,questWalls,lesson?.pausedAt??now);
+  });
 };
 function renderGuide(section){
  const seen=new Set();
@@ -961,6 +908,7 @@ $('open-tuning').onclick=()=>{
   cancelPointer();
   const sheet=$('tuning-sheet');
   if(!sheet.hasAttribute('src'))sheet.src='./tools/tuning.html';
+  else sheet.contentWindow.refreshRuns?.();
   $('tuning-dialog').showModal();
 };
 $('tuning-dialog').onclose=()=>$('menu-toggle').focus();
@@ -1006,7 +954,7 @@ function renderDetails(){
   kit.setAttribute('aria-expanded',String(craftExpanded));
  }
  $('adventure-detail').hidden=rosterOpen||!slotExpanded;
- $('slot-toggle').disabled=rosterOpen||!questSlot?.loops.length;
+ $('slot-toggle').disabled=rosterOpen||!questSlot?.loops.length||questSlot.phase!=='questing';
  $('slot-toggle').setAttribute('aria-expanded',String(!rosterOpen&&slotExpanded));
 }
 function setView(view){
@@ -1034,11 +982,8 @@ function renderAction(){
   $('quest-detail').dataset.action=action.toLowerCase();
   if(action!==displayedAction){coverOpen=false;displayedAction=action;}
   const ready=workshopComplete(state);
-  const blocked=action==='Embark'&&ready&&!hasExfil(result);
-  $('embark-warning').hidden=!blocked;
-  $('embark-warning').innerHTML=blocked?warning('exfil'):'';
   $('action-cover').parentElement.hidden=action==='Embark'&&!ready;
-  const disabled=action==='Embark'&&(!ready||blocked);
+  const disabled=action==='Embark'&&!ready;
   if(disabled)coverOpen=false;
   $('action-cover').textContent=action;$('quest-action').textContent=action;
   $('action-cover').setAttribute('aria-label',`Uncover ${action}`);
@@ -1052,8 +997,15 @@ $('quest-action').onclick=()=>{
   if(!wasOpen||!coverOpen||slotAction(questSlot)!==intended)return;
   coverOpen=false;
   if(intended==='Embark')embark();
-  else if(intended==='Exfil'){beginExfil(questSlot);save();updateControls();}
-  else {questSlot=null;slotExpanded=false;save();updateControls();}
+  else if(intended==='Return'){
+    const now=Date.now();
+    beginExfil(questSlot,Math.max(0,now-questWall));
+    questWalls[activeKit]=questWall=now;
+    save();updateControls();
+  }else{
+    if(questSlot.run)completedRuns.unshift(runRecord(questSlot,'abandoned',Math.max(0,Date.now()-questWall)));
+    questSlot=null;slotExpanded=false;save();updateControls();
+  }
   renderAction();
 };
 function badge(action,dim=false){
@@ -1072,12 +1024,12 @@ function updateIllustration(){
  else for(const [i,host] of Array.from($('quest-slots').children).entries()){
   updateMeter(host,questSlots[i],now-questWalls[i]);
  }
- renderIllustration({character:adventurerName(activeKit),activity:activity(session,questSlot),
-  quest:questSlot,pendingMs:now-questWall,rankOrder:questSlot?loopRanks(questSlot).map(row=>row.index):[],now:performance.now()});
+ if(!rosterOpen)renderIllustration({character:adventurerName(activeKit),activity:activity(session,questSlot),
+  quest:questSlot,pendingMs:now-questWall,now:performance.now()});
  if(rosterOpen)for(const [index,render] of rosterIllustrations){
   const slot=questSlots[index];
   render({character:adventurerName(index),activity:activity(workspaces[index],slot),
-   quest:slot,pendingMs:now-questWalls[index],rankOrder:slot?loopRanks(slot).map(row=>row.index):[],now:performance.now()});
+   quest:slot,pendingMs:now-questWalls[index],now:performance.now()});
  }
 }
 function renderTracks(q){
@@ -1088,12 +1040,11 @@ function renderTracks(q){
   const tracks=trackWindow(q);
   const rows=loopRanks(q).map(({index,rank})=>{
     const beats=ticks.map(tick=>{
-      const action=tracks.get(tick)?.[index],dim=action&&(action.returning?attackGlyph(action.attribute):action.attribute==='exfil');
-      const failed=tick<=q.tick&&action?.returning&&action.attribute==='exfil'&&action.value===0;
-      const content=action?badge(failed?{...action,value:action.original}:action,dim):action===null
+      const action=tracks.get(tick)?.[index];
+      const content=action?badge(action,action.attribute==='exfil'&&!inFortress(q)):action===null
         ? '<span class="rest-beat" aria-label="Rest"><span aria-hidden="true">Z<sup>z</sup></span></span>'
         : '<span class="empty-beat" aria-hidden="true"></span>';
-      return `<span class="beat${failed?' miss':''}" style="left:${(tick-q.tick)*56}px">${content}${failed?triangle(true):''}</span>`;
+      return `<span class="beat" style="left:${(tick-q.tick)*56}px">${content}</span>`;
     }).join('');
     return `<div class="track-row">${loopLabel(rank)}${windowMarkup(beats)}</div>`;
   }).join('');
@@ -1118,21 +1069,19 @@ function renderQuest(){
   renderFence();renderSlotPicker();
   updateIllustration();
   const q=questSlot;
-  const returnTime=q?duration(Math.ceil(estimateReturnMs(q)/1000)):'';
+  const returning=q?.phase==='returning';
+  const returnTime=returning?glyphValue(Math.ceil(q.remaining/1000))+' sec':'';
   const loot=q?treasureMarkup(q.phase==='home'?q.secured:q.treasure):'';
   const stage=q&&questStage(q);
   updateVentureProgress(q,stage);
   const progress=q?`${glyphValue(q.damage)}/${glyphValue(stage.target)}`:'';
-  const risk=q?returnRisk(q):0;
-  const percent=riskPercent(risk);
-  const eta=`↩ ${returnTime}`+(risk?`<span class="risk">${triangle(true)}${percent}</span>`:'');
   const stageLabel=stage&&`Stage ${glyphValue(stage.level)}-${stage.index+1}`;
   $('slot-summary').innerHTML=!q?(workshopComplete(state)?'Pending assignment':'Home'):q.phase==='home'?`${loot} · Home`:
-    q.phase==='returning'?`Distance: ${glyphValue(Math.ceil(q.remaining/EXFIL_COST))} · ${loot} · ${eta}`:
-    `${stageLabel} · ${progress} · ${loot} · ${eta}`;
+    returning?`Returning… ${returnTime} · ${loot}`:
+    `${stageLabel} · ${progress} · ${loot}`;
   const summary=$('slot-summary');
-  summary.setAttribute('aria-label',q?`${q.phase==='returning'?'Distance '+Math.ceil(q.remaining/EXFIL_COST):stageLabel+', '+q.damage+' of '+stage.target+' Sneak'}, ${q.treasure} treasure, estimated Exfil ${returnTime}${risk?', '+riskLabel(risk):''}`:summary.textContent);
-  if(!q?.loops.length)slotExpanded=false;
+  summary.setAttribute('aria-label',q?`${returning?'Returning in '+returnTime:stageLabel+', '+q.damage+' of '+stage.target+' Sneak'}, ${q.treasure} treasure`:summary.textContent);
+  if(!q?.loops.length||q.phase!=='questing')slotExpanded=false;
   renderDetails();
   renderAction();
   summary.classList.remove('compact');
@@ -1150,9 +1099,9 @@ function syncQuest(now=Date.now()){
  if(changed){save();updateControls();}
 }
 function portraitStatus(slot){
- if(slot?.phase==='returning')return `<span aria-label="Returning">↩ ${duration(Math.ceil(estimateReturnMs(slot)/1000))}</span>`;
+ if(slot?.phase==='returning')return `<span aria-label="Returning">${duration(Math.ceil(estimateReturnMs(slot)/1000))}</span>`;
  if(slot?.phase==='questing')return treasureMarkup(slot.treasure);
- return '<svg width="18" height="18" viewBox="0 0 24 24" role="img" aria-label="Home" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 11 9-8 9 8M5 10v11h14V10M9 21v-7h6v7"/></svg>';
+ return '<span role="img" aria-label="Home">'+homeIcon+'</span>';
 }
 function renderSlotPicker(){
  document.documentElement.style.setProperty('--venture-accent',specialties[adventurerName(activeKit)]?.accent??'#a8e4c5');
@@ -1189,7 +1138,7 @@ function renderSlotPicker(){
    button.disabled=false;
    button.removeAttribute('aria-label');
    button.innerHTML=`<strong>${name}</strong><span class="roster-activity"></span>`;
-   if(CHARACTER_ART[name])rosterIllustrations.set(index,installIllustrations(button));
+   if(CHARACTER_ART[name])rosterIllustrations.set(index,installIllustrations(button,portraitStates));
   }
   button.dataset.phase=slot?.phase??'home';
   button.style.setProperty('--character-accent',specialties[name]?.accent??'#a8e4c5');
@@ -1237,7 +1186,10 @@ function renderFence(){
  renderInvestment();
  const badge=$('fence-next');
  badge.dataset.rarity=prize.rarity;
- badge.classList.toggle('compact',prize.label.length>10);
+ const levelLabel=glyphValue(prize.level);
+ $('fence-prize-level').textContent=levelLabel;
+ badge.classList.toggle('compact',prize.label.length+levelLabel.length>11);
+ badge.classList.toggle('long-level',levelLabel.length>3);
  $('fence-next-label').textContent=prize.label;
  if(displayedOffers!==fence.offers){
   displayedOffers=fence.offers;

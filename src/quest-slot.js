@@ -1,24 +1,23 @@
 import {freshState,workshopComplete,migrateWorkshop} from './workshop.js';
 import {startQuest,advanceElapsed,enableExpedition,inFortress,nextActionMs,setQuestSpeed} from './quest.js';
 export const slotBusy=slot=>!!slot&&slot.phase!=='home';
-export const hasExfil=analysis=>analysis.loops.some(l=>l.rewards.some(a=>a.attribute==='exfil'&&a.value>0));
-export function prepareExpedition(workshop,slot,analysis,timestamp=new Date().toISOString(),nextPackIds=workshop.packIds,speed=1,adventurer='Bramble',best=0){
-  if(!workshopComplete(workshop)||slotBusy(slot)||!hasExfil(analysis))return null;
+export function prepareExpedition(workshop,slot,analysis,timestamp=new Date().toISOString(),nextPackIds=workshop.packIds,speed=1,adventurer='Bramble',best=0,personalBest=best){
+  if(!workshopComplete(workshop)||slotBusy(slot))return null;
   const snapshot=structuredClone(workshop);
   const expedition=startQuest(analysis,speed,adventurer,workshop);
   expedition.seed=workshop.seed??Math.floor(Math.random()*2**32);
-  enableExpedition(expedition,best);
+  enableExpedition(expedition,best,personalBest);
   return {workshop:freshState(nextPackIds),slot:{...expedition,snapshot,committedAt:timestamp}};
 }
 export function restoreSlot(saved,owner){
   const slot=saved.questSlot||saved.quest||null;
   if(saved.quest&&!slot.snapshot)slot.snapshot=structuredClone({...saved,quest:undefined,questSlot:undefined});
-  const workshop={...saved};delete workshop.starterVersion;delete workshop.tuning;delete workshop.saveId;delete workshop.quest;delete workshop.questSlot;delete workshop.fenceTreasure;delete workshop.fence;delete workshop.questSlots;delete workshop.questWalls;delete workshop.nextPackIds;
+  const workshop={...saved};delete workshop.completedRuns;delete workshop.starterVersion;delete workshop.tuning;delete workshop.saveId;delete workshop.quest;delete workshop.questSlot;delete workshop.fenceTreasure;delete workshop.fence;delete workshop.questSlots;delete workshop.questWalls;delete workshop.nextPackIds;
   // Legacy runs own their old board; start an independent workshop for them.
   return {slot,workshop:saved.quest?freshState():migrateWorkshop({...workshop,committedAt:null},owner)};
 }
 export function slotAction(slot){
-  return !slot||slot.phase==='home'?'Embark':slot.phase==='questing'?'Exfil':'Abandon';
+  return !slot||slot.phase==='home'?'Embark':slot.phase==='questing'?'Return':'Abandon';
 }
 
 // Every slot advances on its own elapsed clock, whether or not it is selected.

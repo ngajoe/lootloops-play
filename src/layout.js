@@ -1,21 +1,30 @@
 // Uniform logical frame. Reserve expansion room before any panels open.
-const baseWidth=740,maxWidth=780,frameHeight=1000;
+const baseWidth=740,maxWidth=780,minHeight=1000;
 export function fitFrame(hostWidth,hostHeight){
- const scale=Math.min(hostWidth/baseWidth,hostHeight/frameHeight);
+ const scale=Math.min(hostWidth/baseWidth,hostHeight/minHeight);
  const width=scale===hostWidth/baseWidth?baseWidth:Math.min(maxWidth,hostWidth/scale);
- const height=frameHeight;
+ const height=Math.max(minHeight,hostHeight/scale);
  return {scale,width,height,left:(hostWidth-width*scale)/2,top:(hostHeight-height*scale)/2};
 }
 export function localPoint(x,y,rect,scale){return {x:(x-rect.left)/scale,y:(y-rect.top)/scale};}
-export let frame={scale:1,width:baseWidth,height:frameHeight,left:0,top:0};
+export let frame={scale:1,width:baseWidth,height:minHeight,left:0,top:0};
 export function installFrame(){
  const fit=()=>{
   const viewport=window.visualViewport;
-  frame=fitFrame(viewport?viewport.width*viewport.scale:innerWidth,viewport?viewport.height*viewport.scale:innerHeight);
+  const style=getComputedStyle(document.documentElement);
+  const inset=edge=>parseFloat(style.getPropertyValue('--safe-'+edge))||0;
+  const top=inset('top'),left=inset('left');
+  const width=(viewport?viewport.width*viewport.scale:innerWidth)-left-inset('right');
+  const height=(viewport?viewport.height*viewport.scale:innerHeight)-top-inset('bottom');
+  if(width<=0||height<=0)return;
+  frame=fitFrame(width,height);
+  frame.top+=top;
+  frame.left+=left;
   for(const [key,value] of Object.entries(frame))document.documentElement.style.setProperty(`--frame-${key}`,key==='scale'?value:`${value}px`);
   window.dispatchEvent(new Event('framechange'));
  };
  fit();window.addEventListener('resize',fit);
+ window.visualViewport?.addEventListener('resize',fit);
 }
 
 // Pre-filter the fine ink lines at the actual display resolution. Direct

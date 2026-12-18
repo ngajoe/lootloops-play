@@ -28,7 +28,7 @@ const starterDesigns=[
 ];
 export const PACKS=Object.freeze(starterDesigns.map((design,i)=>starter(i+1,...design)));
 
-// Pip's extra support copies supply enough Exfil without the second Exfil signature.
+// Pip's extra support copies supply enough Cover without the second Cover signature.
 export function recruitKit(owner,level,nextId){
  const designs=owner==='Pip'?[1,2,3,5]:defaultLoadout();
  return designs.map(n=>({

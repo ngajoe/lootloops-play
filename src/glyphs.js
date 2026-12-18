@@ -3,7 +3,7 @@
 export const GLYPHS = {
   sword: { label:'Sneak', color:'#ffab68', path:'M16 1L31 16L16 31L1 16Z' },
   sprint: { label:'Rush', color:'#58e1bb', path:'M3 1H29V4H3Z M5 6H27L18 16L27 26H5L14 16Z M3 28H29V31H3Z' },
-  exfil: { label:'Exfil', color:'#82aaff', path:'M3 31V14a13 13 0 0 1 26 0V31Z', inset:'M7 31V14a9 9 0 0 1 18 0V31Z' },
+  exfil: { label:'Cover', color:'#82aaff', path:'M3 31V14a13 13 0 0 1 26 0V31Z', inset:'M7 31V14a9 9 0 0 1 18 0V31Z' },
   riposte: { label:'Riposte', color:'#ff6859', path:'M1 4L4 1L9 6L6 9Z M28 1L31 4L26 9L23 6Z M31 28L28 31L23 26L26 23Z M4 31L1 28L6 23L9 26Z M16 2L30 16L16 30L2 16Z' },
   distract: { label:'Distract', color:'#ff869e', path:'M16 0L26 16L16 32L6 16Z M7 5L10 7L4 16L10 25L7 27L0 16Z M25 5L22 7L28 16L22 25L25 27L32 16Z' },
   swipe: { label:'Swipe', color:'#ffda59', path:'M16 1a15 15 0 1 0 0 30a15 15 0 1 0 0-30Z M16 5a11 11 0 1 0 0 22a11 11 0 1 0 0-22Z M16 7L25 16L16 25L7 16Z' },

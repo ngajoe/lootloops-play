@@ -3,7 +3,8 @@ import {featureLevels} from './unlocks.js';
 export const SET_SIZE=8;
 export const EXFIL_COST=10;
 export const RUSH_COST=10;
-export const DEFAULT_TUNING=Object.freeze({target:40,difficulty:15,loot:12,increase:20,base:10,growth:15,packPercent:70,rerollPercent:10,fencePercent:50});
+const fortressDefaults={heatSeconds:10,heatGrowth:5,coverGrowth:5,fatigueRecovery:50};
+export const DEFAULT_TUNING=Object.freeze({target:40,difficulty:15,loot:12,increase:20,base:10,growth:15,packPercent:70,rerollPercent:10,fencePercent:50,...fortressDefaults});
 export let tuning=DEFAULT_TUNING;
 export let BASE_SNEAK=tuning.base;
 
@@ -18,6 +19,12 @@ export function validateTuning(values){
     defaults.packPercent=80;
   }
   for(const key of Object.keys(defaults)){
+    if(Object.hasOwn(fortressDefaults,key)){
+      const value=values?.[key]===undefined?defaults[key]:values[key];
+      if(!Number.isInteger(value)||value<(key==='heatSeconds'?1:0)||value>(key==='heatSeconds'?120:100))return null;
+      result[key]=value;
+      continue;
+    }
     const percent=key.endsWith('Percent');
     // Legacy investPercent was a share of treasure, not a growth rate.
     const optional=percent||key==='fenceGrowth';
@@ -118,11 +125,12 @@ function rollShape(roll,straightChance=0){
   return ordinaryShapes[Math.floor(roll/(1-straightChance)*ordinaryShapes.length)];
 }
 
+export const SUPPORT_COPIES=[3,6];
 export const RARITIES={
-  ordinary:   {until:.55, copies:[3,4], share:[30,40], premium:100},
-  strong:     {until:.85, copies:[2,3], share:[40,50], premium:105},
-  excellent:  {until:.97, copies:[2,2], share:[50,65], premium:110},
-  exceptional:{until:1,   copies:[1,1], share:[65,80], premium:115},
+  ordinary:   {until:.55, share:[30,40], power:100, premium:100},
+  strong:     {until:.85, share:[40,50], power:110, premium:115},
+  excellent:  {until:.97, share:[50,60], power:120, premium:135},
+  exceptional:{until:1,   share:[60,70], power:130, premium:160},
 };
 
 export function rollPack(id,level,random=Math.random){
@@ -137,9 +145,11 @@ export function rollPack(id,level,random=Math.random){
   const rule=RARITIES[rarity];
   // The sum of two uniform rolls gives a triangular distribution around 40.
   const budget=34+integer([0,6])+integer([0,6]);
-  const supports=integer(rule.copies);
-  const signaturePower=budget*integer(rule.share)/100;
-  const supportPower=(budget-signaturePower)/supports;
+  const supports=integer(SUPPORT_COPIES);
+  // Keep the original budget for pricing. Split boosted power before rounding glyphs.
+  const share=integer(rule.share);
+  const signaturePower=budget*rule.power*share/10000;
+  const supportPower=budget*rule.power*(100-share)/(10000*supports);
   const tiles=designTiles(level,signatureType,signatureShape,supportType,supportShape,
     supports,signaturePower,supportPower,wiring);
   return {id,level,rarity,budget,tiles};
@@ -154,19 +164,25 @@ export function buildPack(id,level,signatureType,signatureShape,supportType,supp
     supports,40-supports*supportPower*5,supportPower*5,wiring)};
 }
 
+export function coverPower(level){
+  return EXFIL_COST+Math.floor(EXFIL_COST*level*tuning.coverGrowth/100);
+}
+export function sneakPower(level){
+  return BASE_SNEAK*(1+tuning.growth/100)**level;
+}
 function designTiles(level,signatureType,signatureShape,supportType,supportShape,
                      supports,signaturePower,supportPower,wiring){
   function design(attribute,power,signature,shape){
     const wire=wiring?.signature===signature?wiring.wire:{};
     const patterns=[Math.floor(shape/3),shape%3];
     const scale=power/10;
-    const sneak=BASE_SNEAK*scale*(1+tuning.growth/100)**level;
+    const sneak=sneakPower(level)*scale;
     const base={
       sword:sneak,riposte:sneak*.75,distract:sneak*.25,swipe:sneak*.7,
       // Percentage bonuses start at their base when their glyph enters the pool.
       focus:scale*(20+Math.floor(Math.max(0,level-featureLevels.focus)/3)),
       panache:scale*(100+Math.floor(Math.max(0,level-featureLevels.panache)/5)),
-      exfil:scale*(EXFIL_COST+Math.floor(level/2)),sprint:scale*(RUSH_COST+Math.floor(level/5)),
+      exfil:scale*coverPower(level),sprint:scale*(RUSH_COST+Math.floor(level/5)),
     }[attribute];
     // Store the final face value so draws, short entries and reloads never
     // reapply the wiring premium.

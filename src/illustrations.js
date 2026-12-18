@@ -1,3 +1,4 @@
+import {RETURN_MS} from './quest.js';
 import {SYLVIE_ILLUSTRATIONS} from './sylvie-illustrations.js';
 import {FLICK_ILLUSTRATIONS} from './flick-illustrations.js';
 import {BROCK_ILLUSTRATIONS} from './brock-illustrations.js';
@@ -58,19 +59,24 @@ export const SYLVIE_ASSETS=SYLVIE_ILLUSTRATIONS.map(p=>p.src);
 export const CHARACTER_ART={Sylvie:{base:SYLVIE_ART,fortress:SYLVIE_FORTRESS_ART,assets:SYLVIE_ASSETS},Flick:{base:FLICK_ART,fortress:FLICK_FORTRESS_ART,assets:FLICK_ASSETS},Brock:{base:BROCK_ART,fortress:BROCK_FORTRESS_ART,assets:BROCK_ASSETS},Vesper:{base:VESPER_ART,fortress:VESPER_FORTRESS_ART,assets:VESPER_ASSETS},Willa:{base:WILLA_ART,fortress:WILLA_FORTRESS_ART,assets:WILLA_ASSETS},Clover:{base:CLOVER_ART,fortress:CLOVER_FORTRESS_ART,assets:CLOVER_ASSETS},Bramble:{base:BRAMBLE_ART,fortress:BRAMBLE_FORTRESS_ART,assets:BRAMBLE_ASSETS},Pip:{base:PIP_ART,fortress:PIP_FORTRESS_ART,assets:PIP_ASSETS}};
 export const ALERT_ART=Object.fromEntries([...ALERT_ILLUSTRATIONS,...SYLVIE_ILLUSTRATIONS.filter(p=>p.action==='Alert / Panic'),...FLICK_ILLUSTRATIONS.filter(p=>p.action==='Alert / Panic'),...BROCK_ILLUSTRATIONS.filter(p=>p.action==='Alert / Panic'),...VESPER_ILLUSTRATIONS.filter(p=>p.action==='Alert / Panic')].map(p=>[p.character,p.src]));
 export const ILLUSTRATION_ASSETS=[...new Set([...Object.values(CHARACTER_ART).flatMap(art=>art.assets),...Object.values(ALERT_ART)])];
-const actionKeys=new Set(['sword','sprint','riposte','distract','swipe','focus','panache']);
-export const ILLUSTRATION_TIMING={fade:10000,pulse:300,recoveryStart:3000,recoveryBlend:2000,homeCycle:12000,page:650,alert:1500,panic:5000};
+export const ILLUSTRATION_TIMING={fade:10000,pulse:300,recoveryStart:3000,recoveryBlend:2000,homeCycle:12000,page:650,panic:5000};
 
-// event.value is the resolved value shown on the actual beat (including boosts).
-// rankOrder contains engine indices in the same order as the visible UI tracks.
-export function selectIllustrationGlyph(quest,rankOrder=[],previousGlyph=null){
- const ranks=new Map(rankOrder.map((index,rank)=>[index,rank]));
- return (quest?.lastActions??[]).map(event=>({
-  ...event,attribute:quest.loops[event.loop]?.actions[event.index]?.attribute
- })).filter(event=>event.value>0&&(quest.phase==='returning'
-  ?event.attribute==='exfil':quest.phase==='questing'&&event.attribute!=='exfil'&&actionKeys.has(event.attribute)))
- .sort((a,b)=>Number(a.attribute===previousGlyph)-Number(b.attribute===previousGlyph)||b.value-a.value||(ranks.get(a.loop)??a.loop)-(ranks.get(b.loop)??b.loop))[0]?.attribute??null;
+// Source manifests retain the original glyph labels. These fortress Sneak
+// panels depict concealment, so pair them with Distract and Focus for Cover.
+const concealment={Bramble:[9,10],Pip:[10,11],Clover:[10,11],Willa:[10,12],
+ Vesper:[9,11],Brock:[10,12],Flick:[9,12],Sylvie:[9,12]};
+function pools(character,{base,fortress}){
+ const hidden=(_,i)=>concealment[character].includes(i+9);
+ return {
+  idle:base.idle,crafting:base.crafting,ready:base.ready,
+  village:Object.keys(fortress).flatMap(key=>base[key]),
+  fortress:[...fortress.sword.filter((src,i)=>!hidden(src,i)),...fortress.sprint,...fortress.riposte,...fortress.swipe],
+  cover:[...fortress.sword.filter(hidden),...fortress.distract,...fortress.focus],
+  clear:fortress.panache,exhausted:base.recovery,panic:[ALERT_ART[character]],return:base.exfil
+ };
 }
+export const ILLUSTRATION_POOLS=Object.fromEntries(Object.entries(CHARACTER_ART).map(([name,art])=>[name,pools(name,art)]));
+
 const clamp=n=>Math.max(0,Math.min(1,n));
 export function illustrationEnvelope(age,phase,reducedMotion=false){
  const fade=clamp(age/ILLUSTRATION_TIMING.fade);
@@ -87,62 +93,83 @@ export function illustrationEnvelope(age,phase,reducedMotion=false){
 export function alertOverlay(character,quest,pendingMs=0){
  const src=ALERT_ART[character];
  if(!src||!Number.isFinite(quest?.elapsed))return null;
- const panic=quest.phase==='returning'&&Number.isFinite(quest.panicAt);
- const event=panic?quest.panicAt:quest.phase==='questing'&&quest.alerts>0?quest.lastAlert:undefined;
+ const event=quest.phase==='returning'?quest.panicAt:undefined;
  if(!Number.isFinite(event))return null;
- const age=quest.elapsed+Math.max(0,pendingMs)-event,duration=panic?ILLUSTRATION_TIMING.panic:ILLUSTRATION_TIMING.alert;
+ const age=quest.elapsed+Math.max(0,pendingMs)-event,duration=ILLUSTRATION_TIMING.panic;
  if(age<0||age>=duration)return null;
- return {src,kind:panic?'panic':'alert',label:panic?'PANICKED!':`ALERT ${quest.alerts}`,age,opacity:1-age/duration};
+ return {src,kind:'panic',label:'PANIC!',age,opacity:1-age/duration};
 }
 
-// Presentation state only: never stored in the quest or the user's save.
-// Existing woodland panels by role. Keep stationary lookout art out of travel.
-const patrolIndex={Bramble:3,Pip:1,Clover:2,Willa:1,Vesper:3,Brock:3,Flick:3,Sylvie:3};
+// Decks are visual only. Never consume gameplay randomness or save artwork.
 export class IllustrationState{
- constructor(){this.character=null;this.serial=0;this.variants=new Map();}
- choose(key,fortress=false,patrol=false){
-  const art=CHARACTER_ART[this.character];
-  let choices=(fortress?art.fortress[key]:null)??art.base[key];
-  if(key==='exfil'){
-   const index=patrolIndex[this.character];
-   if(patrol)return choices[index];
-   choices=choices.filter((_,i)=>i!==index);
+ constructor(random=Math.random){this.random=random;this.serial=0;this.decks=new Map();}
+ choose(key){
+  const id=this.character+':'+key;
+  let deck=this.decks.get(id);
+  if(!deck?.cards.length){
+   const cards=[...ILLUSTRATION_POOLS[this.character][key]];
+   for(let i=cards.length-1;i>0;i--){
+    const j=Math.floor(this.random()*(i+1));
+    [cards[i],cards[j]]=[cards[j],cards[i]];
+   }
+   const last=cards.length-1;
+   if(last>0&&cards[last]===deck?.previous){
+    const j=Math.floor(this.random()*last);
+    [cards[last],cards[j]]=[cards[j],cards[last]];
+   }
+   deck={cards};this.decks.set(id,deck);
   }
-  const variantKey=`${this.character}:${fortress?'fortress':'shared-village'}:${key}`;
-  const index=((this.variants.get(variantKey)??-1)+1)%choices.length;
-  this.variants.set(variantKey,index);return choices[index];
+  deck.previous=deck.cards.pop();
+  return deck.previous;
  }
- update({character,activity,quest,rankOrder=[],now,pendingMs=0}){
+ update({character,activity,quest,now,pendingMs=0}){
   const phase=quest?.phase==='questing'||quest?.phase==='returning'?quest.phase:'home';
-  const homeKey=activity==='Ready'?'ready':activity==='Crafting'?'crafting':'idle';
-  const fortress=phase==='questing'&&((quest.defeated??0)+1)%SET_SIZE===0;
-  const settingChanged=fortress!==this.fortress;
-  this.fortress=fortress;
   const identityChanged=character!==this.character;
   const phaseChanged=identityChanged||phase!==this.phase||(phase!=='home'&&quest!==this.quest);
-  const homeChanged=phase==='home'&&homeKey!==this.key;
   const newBeat=quest&&quest.tick!==this.tick;
   this.character=character;this.phase=phase;this.quest=quest;this.tick=quest?.tick;
-  const art=CHARACTER_ART[character];
-  if(!art){this.src=null;return null;}
-  const glyph=newBeat||phaseChanged?selectIllustrationGlyph(quest,rankOrder,phaseChanged?null:this.key):null;
-  const cycle=phase==='home'&&homeKey!=='ready'&&art.base[homeKey].length>1&&now-this.since>=ILLUSTRATION_TIMING.homeCycle;
-  const patrol=phase==='returning'&&!glyph&&(newBeat||phaseChanged)&&quest.lastActions?.some(
-   event=>quest.loops[event.loop].actions[event.index].attribute==='exfil'&&event.value===0);
-  if(phaseChanged||homeChanged||settingChanged||glyph||cycle||patrol){
-   this.key=phase==='home'?homeKey:phase==='returning'?'exfil':glyph??'sword';
-   this.src=this.choose(this.key,fortress,patrol);this.since=now;this.serial++;
-   this.recoverySrc=this.choose('recovery');
-   // Phase changes win over an action on that same beat.
-   this.transition=identityChanged?'none':phaseChanged||homeChanged||cycle?'page':'action';
+  if(!ILLUSTRATION_POOLS[character])return null;
+  let key,setting='shared',reveal=phaseChanged;
+  if(phase==='home'){
+   key=activity==='Ready'?'ready':activity==='Crafting'?'crafting':'idle';
+   reveal||=key!==this.key||(key!=='ready'&&now-this.since>=ILLUSTRATION_TIMING.homeCycle);
+  }else if(phase==='returning'){
+   key='return';
+   const elapsed=RETURN_MS-(quest.remaining??RETURN_MS)+Math.max(0,pendingMs);
+   const step=Math.min(3,Math.floor(elapsed*4/RETURN_MS));
+   reveal||=step!==this.step;
+   this.step=step;
+  }else{
+   const recordAge=quest.tick-quest.recordTick;
+   const clear=recordAge>=0&&recordAge<2;
+   const fortress=((quest.defeated??0)+1)%SET_SIZE===0;
+   setting=fortress||clear?'fortress':'village';
+   if(clear){
+    key='clear';reveal||=this.key!==key;
+   }else{
+    const cover=fortress&&quest.lastCoverRemoved>0;
+    const action=newBeat&&(cover||quest.lastActions?.some(event=>event.value>0&&
+     quest.loops[event.loop]?.actions[event.index]?.attribute!=='exfil'));
+    reveal||=action||setting!==this.setting||this.key==='clear';
+    key=cover?'cover':setting;
+   }
+  }
+  if(reveal){
+   this.key=key;this.setting=setting;this.src=this.choose(key);this.since=now;this.serial++;
+   this.recoverySrc=null;
+   this.transition=identityChanged?'none':phaseChanged||phase!=='questing'?'page':'action';
+  }
+  const age=Math.max(0,now-this.since);
+  if(phase==='questing'&&this.key!=='clear'&&age>=ILLUSTRATION_TIMING.recoveryStart){
+   this.recoverySrc??=this.choose('exhausted');
   }
   return {character,src:this.src,key:this.key,phase,serial:this.serial,transition:this.transition,
-   overlay:alertOverlay(character,quest,pendingMs),age:Math.max(0,now-this.since),setting:fortress?'fortress':phase==='questing'?'village':'shared',recoverySrc:this.recoverySrc};
+   overlay:alertOverlay(character,quest,pendingMs),age,setting:this.setting,recoverySrc:this.recoverySrc};
  }
 }
 
-export function installIllustrations(host){
- const state=new IllustrationState(),cache=new Map();
+export function installIllustrations(host,states=new Map()){
+ const cache=new Map();
  const stage=document.createElement('span');stage.className='illustration';stage.setAttribute('aria-hidden','true');
  const old=document.createElement('span'),oldImage=document.createElement('img'),oldRecovery=document.createElement('img'),current=document.createElement('img'),recovery=document.createElement('img'),paper=document.createElement('span'),flash=document.createElement('span');
  for(const img of [oldImage,oldRecovery,current,recovery]){img.alt='';img.draggable=false;}
@@ -153,7 +180,8 @@ export function installIllustrations(host){
  warning.className='illustration-warning';warningLabel.className='illustration-warning-label';
  warningImage.alt='';warningImage.draggable=false;warning.hidden=true;
  warning.append(warningImage,warningLabel);
- stage.append(current,recovery,flash,old,paper,warning);host.prepend(stage);
+ const clear=document.createElement('span');clear.className='illustration-clear';clear.textContent='CLEAR!';
+ stage.append(current,recovery,flash,old,paper,clear,warning);host.prepend(stage);
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  let requested=-1,displayed=-1,request=0,visible=null,latest=null,retryAfter=0;
  function load(src){
@@ -175,10 +203,11 @@ export function installIllustrations(host){
   clearAnimations();
   if(visible){
    oldImage.src=visible;oldImage.style.filter=current.style.filter;oldImage.style.transform=current.style.transform;
-   oldRecovery.src=recovery.src;oldRecovery.style.opacity=recovery.style.opacity;oldRecovery.style.filter=recovery.style.filter;
+   if(recovery.getAttribute('src'))oldRecovery.src=recovery.src;
+   oldRecovery.style.opacity=recovery.style.opacity;oldRecovery.style.filter=recovery.style.filter;
   }
   current.src=view.src;visible=view.src;displayed=view.serial;
-  recovery.src=view.recoverySrc;host.classList.add('has-illustration');
+  recovery.style.opacity='0';host.classList.add('has-illustration');
   stage.dataset.panel=view.key;stage.dataset.setting=view.setting;
   if(view.transition==='page'&&oldImage.getAttribute('src')&&!motion.matches){
    old.hidden=false;paper.hidden=false;
@@ -188,7 +217,8 @@ export function installIllustrations(host){
   }
  }
  return input=>{
-  const view=state.update(input);
+  if(!states.has(input.character))states.set(input.character,new IllustrationState());
+  const view=states.get(input.character).update(input);
   if(view&&latest?.character!==view.character){
    request++;requested=-1;displayed=-1;visible=null;retryAfter=0;
    clearAnimations();host.classList.remove('has-illustration');
@@ -222,7 +252,8 @@ export function installIllustrations(host){
   current.style.filter=`brightness(${envelope.brightness})`;
   current.style.transform=`scale(${envelope.scale})`;
   flash.style.opacity=String(envelope.flash);
-  recovery.style.opacity=String(envelope.recovery);
+  if(view.recoverySrc&&recovery.getAttribute('src')!==view.recoverySrc)recovery.src=view.recoverySrc;
+  recovery.style.opacity=String(view.recoverySrc?envelope.recovery:0);
   // The source is already dark-blue graded; a second near-black filter loses
   // the worried eyes at the portrait's actual ~185px logical width.
   recovery.style.filter=`brightness(${.85-.2*clamp(view.age/ILLUSTRATION_TIMING.fade)})`;

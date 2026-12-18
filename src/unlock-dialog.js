@@ -22,7 +22,7 @@ export function unlockDetails({level,slots=stashCapacity(level)}){
  if(kind==='speed')return {
   type:'speed',category:'Speed upgrade',title:`+${SPEED_BONUS}% game time`,color:'#83dfbb',
   comparison:['Before',gameRate(level-1),'Now',gameRate(level)],
-  copy:'Game time runs faster for all adventurers. Fortress Alerts also build faster.'
+  copy:'Game time runs faster for all adventurers. Fortress Heat also builds faster.'
  };
  if(kind==='recruit'){
   const {title,effect,accent}=specialties[name];

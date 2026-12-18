@@ -97,7 +97,8 @@ export function trackWindow(q,ahead=24){
     rows.set(tick,beats);
   }
   for(const row of q.history||[])add(row.tick,row.actions,q);
-  const copy=structuredClone({...q,snapshot:undefined});
-  for(let i=0;i<ahead&&tickQuest(copy);i++)add(copy.tick,copy.lastActions,copy);
+  if(q.phase!=='questing')return rows;
+  const copy=structuredClone({...q,snapshot:undefined,run:undefined});
+  for(let i=0;i<ahead&&copy.phase==='questing'&&tickQuest(copy)&&copy.phase==='questing';i++)add(copy.tick,copy.lastActions,copy);
   return rows;
 }

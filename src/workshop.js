@@ -1,11 +1,14 @@
 import {PINWHEEL,legalGhost} from './crossings.js';
-import {analyze,cellsOf,wrapX} from './engine.js';
+import {cellsOf,wrapX} from './engine.js';
 
 import {defaultLoadout,validLoadout,bagFromPacks,kitPack} from './packs.js';
 export function freshState(packIds=defaultLoadout()) { return { rulesVersion: 3, statsVersion: 1, stage:'construction', packIds:[...packIds], bag: [], board: [], hand: null, committedAt: null }; }
 export function startPuzzle(session,random=Math.random,stash=[]){
  const state=session.state;
- if(state.stage!=='construction'||!validLoadout(state.packIds,session.adventurer)||!kitHasExfil(state.packIds,session.adventurer))return false;
+ if(state.stage!=='construction'||!validLoadout(state.packIds,session.adventurer))return false;
+ state.startedAt=Date.now();
+ // A completed puzzle can outlive the kit used to build it.
+ state.gear=structuredClone(state.packIds.map(id=>kitPack(id,session.adventurer)));
  state.bag=bagFromPacks(state.packIds,random,session.adventurer);
  if(session.adventurer==='Flick'||session.adventurer==='Sylvie')state.seed=Math.floor(random()*2**32);
  if(session.adventurer==='Vesper')state.field=PINWHEEL;
@@ -39,35 +42,12 @@ export function remember(session) {
   session.history.push(structuredClone(session.state.hand));
   if (session.history.length > 50) session.history.shift();
 }
-// Clockwise from the top. These spaces never participate in board geometry.
-export const BROCK_MARKERS=[[-1,-5],[5,-3],[4,4],[-3,5],[-5,-1]];
-function confirmTile(session,random){
-  const {state,adventurer}=session;
-  state.board.push({...state.hand});
-  if(adventurer!=='Brock')return;
-  const claimed=state.claimedMarkers ??= [];
-  if(claimed.length===BROCK_MARKERS.length)return;
-  // A new loop may activate a tile that covered a marker many draws ago.
-  const {enabledTiles}=analyze(state.board);
-  const cells=state.board.flatMap(cellsOf);
-  BROCK_MARKERS.forEach(([x,y],index)=>{
-    if(claimed.includes(index))return;
-    const tile=cells.find(cell=>cell.x===x&&cell.y===y)?.tile;
-    if(!tile||!enabledTiles.has(tile.id))return;
-    const copy=structuredClone(tile);
-    delete copy.x;delete copy.y;
-    copy.id='reinforcement-'+index;
-    state.bag.splice(Math.floor(random()*(state.bag.length+1)),0,copy);
-    state.tileCount++;
-    claimed.push(index);
-  });
-}
 export function drawFromBag(session, position, random=Math.random) {
   const state = session.state;
   const extra=extraAvailable(state);
   if(state.stage==='construction'||state.committedAt||(!state.bag.length&&!extra)||(state.hand&&!legalGhost(state)))return false;
   // Confirm before revealing the next tile. Saved bag order is the draw order.
-  if(state.hand)confirmTile(session,random);
+  if(state.hand)state.board.push({...state.hand});
   if(extra){
     const n=state.extraPool.length;
     const index=Math.floor(random()*n);
@@ -90,13 +70,14 @@ export function discardGhost(session) {
   else if(!state.bag.length&&!extraAvailable(state))state.awaitingCommit=true;
   return true;
 }
-export function placeGhost(session,random=Math.random) {
+export function placeGhost(session) {
   const state = session.state;
   if(state.committedAt||state.bag.length)return false;
   if(state.hand){
     if(!legalGhost(state))return false;
-    confirmTile(session,random);
+    state.board.push({...state.hand});
   }else if((!extraAvailable(state)&&!state.awaitingCommit)||!state.board.length)return false;
+  state.finishedAt=Date.now();
   delete state.awaitingCommit;
   delete state.extraPool;
   state.hand=null;session.history.length=0;
@@ -130,10 +111,9 @@ export function commitBuild(session, timestamp = new Date().toISOString()) {
 }
 
 // Called only once the draw gesture reaches the board (or keyboard activation).
-export const kitHasExfil=(ids,owner)=>ids.some(id=>kitPack(id,owner).tiles.some(t=>t.attribute==='exfil'));
 export function drawNextTile(session,packIds,position,random=Math.random,stash=[]){
  if(session.state.stage==='construction'){
-  if(!validLoadout(packIds,session.adventurer)||!kitHasExfil(packIds,session.adventurer))return false;
+  if(!validLoadout(packIds,session.adventurer))return false;
   session.state=freshState(packIds);
   if(!startPuzzle(session,random,stash))return false;
  }

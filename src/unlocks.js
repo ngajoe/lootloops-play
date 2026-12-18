@@ -1,3 +1,4 @@
+import {GLYPHS} from './glyphs.js';
 // Each row starts a new interval from the previous adventurer's level.
 const roster=[
   ['Bramble','Raccoon',1],['Pip','Squirrel',7],['Clover','Rabbit',11],
@@ -12,15 +13,17 @@ export const adventurerName=index=>adventurers[index]??`Adventurer ${index+1}`;
 
 // Banners, recruit dialogs and Help share live specialty descriptions.
 // Accents follow the clothing in band-character-designs-v5, lightened for text.
+export const BRAMBLE_CAPACITY_BONUS=20;
+export const BROCK_HEAT_BONUS=50;
 export const specialties={
-  Bramble:{accent:'#ff9480',title:'The Bold',effect:'7 Alert max · Lower Exfil risk',live:true},
+  Bramble:{accent:'#ff9480',title:'The Bold',effect:`+${BRAMBLE_CAPACITY_BONUS}% maximum Heat`,live:true},
   Pip:{accent:'#ffcb68',title:'The Hoarder',effect:'4 packs · +1 support tile per pack',live:true},
   Clover:{accent:'#99bcff',title:'The Swift',effect:'From 2nd rewarding loop · +10% tick speed compounded',live:true},
   Willa:{accent:'#d2a7eb',title:'The Unshackled',effect:'9 columns · Left and right edges connect',live:true},
   Vesper:{accent:'#f394b6',title:'The Nightshade',effect:'Loop bonus · +20% glyph power per flower',live:true},
-  Brock:{accent:'#e7ad80',title:'The Gentle',effect:'Activate a marked tile · Add a copy to the bag',live:true},
+  Brock:{accent:'#e7ad80',title:'The Gentle',effect:`Higher Heat · Up to +${BROCK_HEAT_BONUS}% Sneak`,live:true},
   Flick:{accent:'#76d1ca',title:'The Streetwise',effect:'Shared cells · 25% chance each to skip a fatigue tick',live:true},
-  Sylvie:{accent:'#c4cfdf',title:'The Gambler',effect:'Stash or blank · +5% avg Alert speed per extra draw',live:true}
+  Sylvie:{accent:'#c4cfdf',title:'The Gambler',effect:'Stash or blank · +5% avg Heat gain per extra draw',live:true}
 };
 
 const features=[
@@ -76,6 +79,10 @@ export function nextPrize(fence){
     const reward=rewardAt(level);
     if(!reward||(reward.kind==='recruit'&&reward.index<fence.questCapacity))continue;
     const revealed=level===fence.level+1;
-    return {level,rarity:reward.rarity,label:revealed?reward.name:reward.rarity};
+    let label=reward.name;
+    if(reward.kind==='speed')label=`+${SPEED_BONUS}% Speed`;
+    if(!revealed&&reward.kind==='recruit')label='Adventurer';
+    if(!revealed&&reward.kind==='feature')label=GLYPHS[reward.key]?'New Glyph':'New Wire';
+    return {level,rarity:reward.rarity,label};
   }
 }

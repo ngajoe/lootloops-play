@@ -64,9 +64,7 @@
         </button>
         <button id="fence-level-up" disabled>Level Up</button>
         <span id="fence-next">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-            <path d="m3 7 5-4 5 4M3 13l5-4 5 4"/>
-          </svg>
+          <span id="fence-next-level"><span class="level-prefix">Lv</span><span id="fence-prize-level"></span></span>
           <span id="fence-next-label"></span>
         </span>
       </div>
@@ -99,7 +97,7 @@
    <div class="adventurer-rows">
     <div class="slot-bar">
      <button id="slot-toggle" aria-expanded="false" aria-controls="adventure-detail"><span id="venture-progress" aria-hidden="true" hidden><span></span></span><span id="slot-summary">Home</span><span class="chevron" aria-hidden="true">⌄</span></button>
-    <span id="embark-warning" hidden></span><div class="slot-action">
+    <div class="slot-action">
       <button id="action-cover" class="covered" aria-label="Uncover Embark">Embark</button>
       <div id="action-open" hidden><button id="quest-action" class="primary">Embark</button><button id="close-cover" aria-label="Close action cover">×</button></div>
     </div>
