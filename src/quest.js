@@ -1,12 +1,12 @@
 import {challenge,SET_SIZE,roundPoints,RUSH_COST,tuning} from './progression.js';
 
-import {BRAMBLE_CAPACITY_BONUS,BROCK_HEAT_BONUS} from './unlocks.js';
+import {affinities,AFFINITY_BONUS,BRAMBLE_CAPACITY_BONUS,BROCK_HEAT_BONUS} from './unlocks.js';
 
 export const TICK_MS = 1000;
 export const RETURN_MS=30000;
 export const heatCapacity=level=>30+30*tuning.heatGrowth*(level-1)/100;
 const baseHeat=q=>heatCapacity(1+(q.skipped||0)+Math.floor(q.defeated/SET_SIZE));
-// Only capacity grows for Bramble. Cover removes the same Heat on the same clock.
+// Bramble gains capacity without changing the Heat rate. Cover affinity applies on activation.
 export const maxHeat=q=>baseHeat(q)*(q.adventurer==='Bramble'?1+BRAMBLE_CAPACITY_BONUS/100:1);
 export const heatRate=q=>baseHeat(q)/tuning.heatSeconds;
 export const recoveredFatigue=beats=>Math.floor(beats*(100-tuning.fatigueRecovery)/100);
@@ -142,10 +142,17 @@ export function scoreKey(key){
   return attackGlyph(key)?'sword':key==='sprint'||key==='exfil'?key:null;
 }
 
-function resolveAction(loop,raw,boss,sneakMultiplier){
+// Keep pack values and stored actions unmodified. Round only the resolved beat.
+function affinityPower(owner,{attribute,value}){
+  return affinities[owner]===attribute?value*(100+AFFINITY_BONUS)/100:value;
+}
+export function affinityGlyph(owner,action){
+  return {...action,value:roundPoints(affinityPower(owner,action))};
+}
+function resolveAction(loop,raw,boss,sneakMultiplier,owner){
   const action=applyBonus(loop,raw);
   const key=action.attribute;
-  let power=action.value;
+  let power=affinityPower(owner,action);
   if(loop.focus){
     if(key==='focus')delete loop.focus;
     else{
@@ -239,7 +246,7 @@ function resolveTick(quest,sneakMultiplier) {
       return;
     }
     const index=loop.index,action=loop.actions[index],key=action.attribute;
-    const value=resolveAction(loop,action,stage.boss,sneakMultiplier);
+    const value=resolveAction(loop,action,stage.boss,sneakMultiplier,quest.adventurer);
     loop.lastIndex=index;
     quest.lastActions.push({loop:i,index,value});
     if(attackGlyph(key))attack+=value;

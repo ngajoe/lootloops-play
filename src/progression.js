@@ -104,7 +104,7 @@ export function wireMultiplier({direction,altCell,patterns}){
 }
 export const roundPoints=Math.round;
 
-const specialtyLevels=['riposte','swipe','distract','focus','panache'];
+const specialtyLevels=['riposte','swipe','focus','distract','panache'];
 const coreSignatures=['sword','sprint','exfil'];
 const ordinaryShapes=[0,1,2,3,5,6,7,8];
 // Start at one fifth of the mature chance and reach full weight four levels later.

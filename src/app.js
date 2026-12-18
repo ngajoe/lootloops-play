@@ -23,7 +23,7 @@ import {kitPack,kitCount,averagePackLevel,repairPackDesigns,packById,validLoadou
 import { trackWindow, previewAfterSeconds, beatOffset, circuitBeats, circuitTickMs } from './loop-tracks.js';
 import {installIllustrations,CHARACTER_ART} from './illustrations.js';
 import { slotAction, prepareExpedition, restoreSlot, restoreWalls, resumeSlots, retimeSlots } from './quest-slot.js';
-import { questStage, setQuestSpeed, beginExfil, estimateReturnMs, TICK_MS, inFortress, EXTRA_HEAT_CHANCE, restoreTiming, attackGlyph } from './quest.js';
+import { questStage, setQuestSpeed, beginExfil, estimateReturnMs, TICK_MS, inFortress, EXTRA_HEAT_CHANCE, restoreTiming, affinityGlyph, attackGlyph } from './quest.js';
 
 let fenceTreasure=0,questWall=Date.now(),questSlot=null,currentView='outfit',slotExpanded=false,coverOpen=false,displayedAction=null;
 let fence=freshFence(),questSlots=[null],questWalls=[questWall];
@@ -60,6 +60,11 @@ let traceBeat=0,lastTraceFrame;
 let cursor={x:0,y:0},pointer=null,tracing=true,toastTimer,confirmAction,suppressBagClick=false;
 try {
   saveFile=openSave(localStorage,STORAGE);
+  // Previously slot two was Pip's four-pack kit. Keep those saves intact
+  // and start the reordered crew separately instead of reassigning boards.
+  if(saveFile.record?.fence?.kits?.[1]?.length===4){
+    saveFile=openSave(localStorage,STORAGE+'-affinities');
+  }
   let saved=saveFile.record;
   if(saved?.questSlots?.some(q=>q&&!q.expedition)||saved?.quest||saved?.questSlot){
     if(saved.saveVersion)throw Error('Unsupported venture data');
@@ -260,7 +265,7 @@ function renderCircuitPreview(){
   rows.forEach(({loop,rank,lap,earned})=>{
     for(const key of Object.keys(totalLap))totalLap[key]=roundPoints(totalLap[key]+(lap[key]||0));
     const row=document.createElement('div');row.className='preview-row';
-    row.innerHTML=`${loopLabel(rank)}<div class="preview-bonuses"><div class="preview-sequence">${loop.rewards.map(reward=>badge(reward)).join('')}</div><div class="preview-lap" aria-label="Per lap">${scoreMarkup(lap)}</div></div><div class="preview-stats" aria-label="After 60 seconds">${scoreMarkup(earned)}</div>`;
+    row.innerHTML=`${loopLabel(rank)}<div class="preview-bonuses"><div class="preview-sequence">${loop.rewards.map(reward=>badge(affinityGlyph(session.adventurer,reward))).join('')}</div><div class="preview-lap" aria-label="Per lap">${scoreMarkup(lap)}</div></div><div class="preview-stats" aria-label="After 60 seconds">${scoreMarkup(earned)}</div>`;
     list.append(row);
   });
   if(state.stage!=='construction')$('circuits').append(list);
@@ -599,7 +604,7 @@ function drawBonusBubble({ reward, x, y, age }) {
   if(age >= duration) return;
   const pop = Math.min(1, age / 100), fade = Math.min(1, (duration-age) / 180);
   ctx.save();ctx.translate(x, y-12-age*.045);ctx.scale(.75+.25*pop,.75+.25*pop);ctx.globalAlpha=pop*fade;
-  drawReward(ctx,reward);ctx.restore();
+  drawReward(ctx,affinityGlyph(session.adventurer,reward));ctx.restore();
 }
 // Keep new rewards in the save until Continue or Escape, even across reloads.
 let showingUnlock=false;

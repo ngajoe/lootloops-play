@@ -1,14 +1,20 @@
 import {GLYPHS} from './glyphs.js';
-// Each row starts a new interval from the previous adventurer's level.
+// Name, species, Fence level and matching glyph.
 const roster=[
-  ['Bramble','Raccoon',1],['Pip','Squirrel',7],['Clover','Rabbit',11],
-  ['Willa','Mouse',13],['Vesper','Fox',17],['Brock','Badger',19],
-  ['Flick','Skink',23],['Sylvie','Magpie',29]
+  ['Bramble','Raccoon',1,'exfil'],
+  ['Brock','Badger',8,'riposte'],
+  ['Flick','Skink',19,'sprint'],
+  ['Willa','Mouse',32,'sword'],
+  ['Pip','Squirrel',49,'focus'],
+  ['Vesper','Fox',68,'distract'],
+  ['Clover','Rabbit',91,'panache'],
+  ['Sylvie','Magpie',120,'swipe']
 ];
 export const adventurers=roster.map(([name])=>name);
 export const species=roster.map(([,animal])=>animal);
-export const kitLevels=[];
-for(const [,,gap] of roster)kitLevels.push((kitLevels.at(-1)??0)+gap);
+export const kitLevels=roster.map(([,,level])=>level);
+export const AFFINITY_BONUS=20;
+export const affinities=Object.fromEntries(roster.map(([name,,,key])=>[name,key]));
 export const adventurerName=index=>adventurers[index]??`Adventurer ${index+1}`;
 
 // Banners, recruit dialogs and Help share live specialty descriptions.
@@ -18,19 +24,24 @@ export const BROCK_HEAT_BONUS=50;
 export const specialties={
   Bramble:{accent:'#ff9480',title:'The Bold',effect:`+${BRAMBLE_CAPACITY_BONUS}% maximum Heat`,live:true},
   Pip:{accent:'#ffcb68',title:'The Hoarder',effect:'4 packs · +1 support tile per pack',live:true},
-  Clover:{accent:'#99bcff',title:'The Swift',effect:'From 2nd rewarding loop · +10% tick speed compounded',live:true},
-  Willa:{accent:'#d2a7eb',title:'The Unshackled',effect:'9 columns · Left and right edges connect',live:true},
-  Vesper:{accent:'#f394b6',title:'The Nightshade',effect:'Loop bonus · +20% glyph power per flower',live:true},
+  Clover:{accent:'#99bcff',title:'The Swift',effect:'+10% tick speed per extra rewarding loop',live:true},
+  Willa:{accent:'#d2a7eb',title:'The Unshackled',effect:'9 columns · Wrap left/right',live:true},
+  Vesper:{accent:'#f394b6',title:'The Nightshade',effect:'+20% loop power per flower',live:true},
   Brock:{accent:'#e7ad80',title:'The Gentle',effect:`Higher Heat · Up to +${BROCK_HEAT_BONUS}% Sneak`,live:true},
-  Flick:{accent:'#76d1ca',title:'The Streetwise',effect:'Shared cells · 25% chance each to skip a fatigue tick',live:true},
-  Sylvie:{accent:'#c4cfdf',title:'The Gambler',effect:'Stash or blank · +5% avg Heat gain per extra draw',live:true}
+  Flick:{accent:'#76d1ca',title:'The Streetwise',effect:'25% fatigue skip per shared cell',live:true},
+  Sylvie:{accent:'#c4cfdf',title:'The Gambler',effect:'Stash or blank · +5% avg Heat per extra draw',live:true}
 };
 
-const features=[
-  ['straight','Double straight'],['direction','Directional'],['riposte','Riposte'],
-  ['swipe','Swipe'],['alternate','Alt gauge'],['distract','Distract'],
-  ['focus','Focus'],['panache','Panache'],['both','Dual wire']
-];
+for(const name of adventurers){
+  const specialty=specialties[name];
+  specialty.effect+=' · +'+AFFINITY_BONUS+'% '+GLYPHS[affinities[name]].label;
+}
+
+const features={
+  3:'riposte',10:'straight',17:'swipe',24:'direction',38:'focus',
+  45:'alternate',56:'distract',76:'panache',104:'both'
+};
+const wireNames={straight:'Double straight',direction:'Directional',alternate:'Alt gauge',both:'Dual wire'};
 export const SPEED_BONUS=15;
 const tracks=[
   {kind:'recruit',rarity:'Legendary',due:level=>{
@@ -38,8 +49,8 @@ const tracks=[
     return index<0?null:{name:adventurers[index],index};
   }},
   {kind:'feature',rarity:'Rare',due:level=>{
-    const feature=features[(level-3)/7];
-    return feature&&{key:feature[0],name:feature[1]};
+    const key=features[level];
+    return key&&{key,name:GLYPHS[key]?.label??wireNames[key]};
   }},
   {kind:'speed',rarity:'Uncommon',due:level=>level%11===0&&{name:`+${SPEED_BONUS}% Game Time`}},
   {kind:'stash',rarity:'Common',due:level=>level%5===2&&{name:'+1 Stash Slot'}}

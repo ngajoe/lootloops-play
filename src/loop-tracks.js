@@ -1,5 +1,5 @@
 import {roundPoints} from './progression.js';
-import { scoreKey, applyBonus, startQuest, tickQuest, ventureSpeed, TICK_MS } from './quest.js';
+import { affinityGlyph, scoreKey, applyBonus, startQuest, tickQuest, ventureSpeed, TICK_MS } from './quest.js';
 // Crafting has no running quest. Each beat travels from one award to the
 // next, including both halves of a long wire and any empty cells in between.
 export function circuitBeats({path,rewards,nightshades=[]}){
@@ -40,13 +40,17 @@ export function actionAtTick(actions,tick){
   for(let i=0;i<count;i++)applyBonus(cursor,{attribute:'double',value:2});
   return applyBonus(cursor,actions[index]);
 }
-export function loopSummary(actions){
+export function loopSummary(actions,owner){
   const lap={sword:0,exfil:0,sprint:0};
-  for(let i=0;i<actions.length;i++){const a=actionAtTick(actions,actions.length+2+i);const key=scoreKey(a.attribute);if(key)lap[key]=roundPoints(lap[key]+a.value);}
+  for(let i=0;i<actions.length;i++){
+    const a=actionAtTick(actions,actions.length+2+i);
+    const key=scoreKey(a.attribute);
+    if(key)lap[key]+=affinityGlyph(owner,a).value;
+  }
   return {length:actions.length,lap};
 }
-export function sortedLoops(loops){
-  return loops.map((loop,index)=>({loop,index,...loopSummary(loop.actions||loop.rewards)}))
+export function sortedLoops(loops,owner){
+  return loops.map((loop,index)=>({loop,index,...loopSummary(loop.actions||loop.rewards,owner)}))
     .sort((a,b)=>b.length-a.length||b.lap.sword-a.lap.sword||b.lap.exfil-a.lap.exfil||a.index-b.index);
 }
 
@@ -69,7 +73,7 @@ export function previewAfterSeconds(loops,seconds=60,speed=1,adventurer,rules){
   }
   const totals={sword:0,exfil:0,sprint:0};
   perLoop.forEach(stats=>{for(const key of Object.keys(totals))totals[key]=roundPoints(totals[key]+stats[key]);});
-  return {ticks:quest.tick,totals,rows:sortedLoops(loops).map(row=>({...row,lap:quest.tick>=row.length?firstLap[row.index]:row.lap,earned:perLoop[row.index]}))
+  return {ticks:quest.tick,totals,rows:sortedLoops(loops,quest.adventurer).map(row=>({...row,lap:quest.tick>=row.length?firstLap[row.index]:row.lap,earned:perLoop[row.index]}))
     .sort((a,b)=>b.earned.sword-a.earned.sword||b.earned.exfil-a.earned.exfil||b.earned.sprint-a.earned.sprint||a.index-b.index)
     .map((row,rank)=>({...row,rank}))};
 }
