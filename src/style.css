@@ -464,7 +464,7 @@ body #outfit-view #fence-detail.detail-panel{padding:0;background:#2c2934}
 #slot-summary.compact{font-size:14px;white-space:normal}
 #portrait #activity,#quest-slots .has-illustration .roster-activity{font-size:14px;font-weight:750;color:white}
 
-.illustration-clear{display:none;position:absolute;inset:30% 0 auto;text-align:center;transform:rotate(-7deg);font:italic 1000 clamp(14px,4vw,30px)/1 system-ui;color:#ffda72;letter-spacing:-.04em;-webkit-text-stroke:3px #291407;paint-order:stroke fill;text-shadow:1px 3px #291407}
+.illustration-clear{display:none;position:absolute;inset:auto 0 30%;text-align:center;transform:rotate(-7deg);font:italic 1000 clamp(14px,4vw,22px)/1 system-ui;color:#ffda72;letter-spacing:-.04em;-webkit-text-stroke:3px #291407;paint-order:stroke fill;text-shadow:1px 3px #291407}
 .illustration[data-panel=clear] .illustration-clear{display:block}
 .illustration-warning{position:absolute;inset:0;overflow:hidden;background:#200609}
 .illustration-warning[hidden]{display:none}

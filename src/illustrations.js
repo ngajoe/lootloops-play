@@ -69,7 +69,7 @@ function pools(character,{base,fortress}){
  const hidden=(_,i)=>concealment[character].includes(i+9);
  return {
   idle:base.idle,crafting:base.crafting,ready:base.ready,
-  village:Object.keys(fortress).flatMap(key=>base[key]),
+  village:Object.keys(fortress).filter(key=>key!=='panache').flatMap(key=>base[key]),
   fortress:[...fortress.sword.filter((src,i)=>!hidden(src,i)),...fortress.sprint,...fortress.riposte,...fortress.swipe],
   cover:[...fortress.sword.filter(hidden),...fortress.distract,...fortress.focus],
   clear:fortress.panache,exhausted:base.recovery,panic:[ALERT_ART[character]],return:base.exfil
