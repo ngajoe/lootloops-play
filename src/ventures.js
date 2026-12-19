@@ -3,12 +3,12 @@ import {adventurerName} from './unlocks.js';
 import {freshState,workshopComplete} from './workshop.js';
 
 export function ventureSummary(slots,unlocked){
-  const counts={Home:0,Adventuring:0,Danger:0,Returning:0};
+  const counts={Home:0,Village:0,Fortress:0,Returning:0};
   for(let i=0;i<unlocked;i++){
     const q=slots[i];
     if(q?.phase==='returning')counts.Returning++;
-    else if(inFortress(q)&&q.heat>0)counts.Danger++;
-    else if(q?.phase==='questing')counts.Adventuring++;
+    else if(inFortress(q))counts.Fortress++;
+    else if(q?.phase==='questing')counts.Village++;
     else counts.Home++;
   }
   return Object.entries(counts).filter(([,count])=>count>0);

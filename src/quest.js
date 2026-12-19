@@ -12,32 +12,6 @@ export const heatRate=q=>baseHeat(q)/tuning.heatSeconds;
 export const recoveredFatigue=beats=>Math.floor(beats*(100-tuning.fatigueRecovery)/100);
 export const SPRINT_TICK_MS = TICK_MS/2;
 export const EXTRA_HEAT_CHANCE = .05;
-const TIMING_VERSION=4;
-
-// Version 2 used 500 ms beats and 20 s Alerts. Earlier saves used the current intervals.
-export function restoreTiming(q){
- // Preserve the current fortress on old Brock saves.
- if(q.bossOnly){
-  q.bypassedRegulars=(q.defeated+(q.phase==='questing'?1:0))*(SET_SIZE-1);
-  q.defeated+=q.bypassedRegulars;
-  delete q.bossOnly;
- }
- if(q.timingVersion>=TIMING_VERSION)return;
- // Preserve the fraction of the old Panic window spent in a fortress.
- const oldInterval=q.timingVersion===2?20000:30000;
- if(q.timingVersion===2)q.nextTickMs*=2;
- if(q.phase==='returning'){
-   q.remaining=RETURN_MS;q.nextTickMs=TICK_MS;q.lastActions=[];
- }else if(inFortress(q)){
-   const fraction=(q.fortressMs||0)/(oldInterval*(q.adventurer==='Bramble'?8:6));
-   q.heat=Math.min(1,fraction)*maxHeat(q);
- }
- q.heat??=0;
- q.fortressMs=0;
- delete q.alerts;delete q.lastAlert;delete q.nextRollAt;delete q.fortressSeconds;delete q.exfilFailure;
- q.timingVersion=TIMING_VERSION;
-}
-
 export function ventureSpeed(adventurer,loops,base){
   if(adventurer==='Clover'){
     const active=loops.filter(loop=>(loop.rewards??loop.actions).length).length;
@@ -131,7 +105,7 @@ export function startQuest(analysis,speed=1,adventurer='Bramble',rules={}) {
   const gameSpeed=speed;
   speed=ventureSpeed(adventurer,analysis.loops,speed);
   return {
-    gameSpeed,timingVersion:TIMING_VERSION,
+    gameSpeed,
     extraDraws:adventurer==='Sylvie'?rules.extraDraws??0:0,
     seed:rules.seed??0,adventurer,phase:'questing',tick:0,defeated:0,damage:0,haul:{},treasure:0,secured:0,remaining:0,sprint:0,speed,nextTickMs:TICK_MS/speed,
     loops:analysis.loops.map(loop=>({actions:structuredClone(loop.rewards),sharedCells:adventurer==='Flick'?[...(loop.sharedCells??[])]:[],startPort:loop.startPort,index:0,laps:0,wait:0,lastIndex:null,multiplier:1})),

@@ -18,7 +18,9 @@
  border:2px solid var(--rim);border-radius:10px;text-align:center
 }
 .market-title{grid-row:1;border-width:1px;border-radius:40px;font-size:19px;line-height:28px;font-style:italic;font-weight:850;text-shadow:1px 1px #081420}
-.parcel{grid-row:2;position:relative;width:132px;height:174px;display:flex;align-items:center;flex-direction:column;padding:6px 7px;gap:4px;touch-action:none}
+/* Only stationary parcels establish their own layout position. */
+:where(.parcel){position:relative}
+.parcel{grid-row:2;width:132px;height:174px;display:flex;align-items:center;flex-direction:column;padding:6px 7px;gap:4px;touch-action:none}
 .parcel.dragging{opacity:.4}
 .parcel.invest,.parcel.locked{justify-content:center;gap:12px}
 .parcel.invest{border-style:dashed}
@@ -69,7 +71,7 @@
 .trade-effect{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}
 .trade-effect>*{position:absolute;pointer-events:none}
 .trade-effect .face{width:132px;height:174px;margin:-87px -66px;overflow:hidden;border-radius:10px}
-.trade-effect .flash{width:46px;height:280px;position:absolute;top:-50px;background:linear-gradient(90deg,transparent,#fff8,transparent)}
+.trade-effect .flash{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(112deg,transparent 44%,#fff8 50%,transparent 56%) 100% 0/300% 100% no-repeat}
 .trade-effect .burn{position:absolute;left:-12px;width:156px;height:22px;transform:rotate(-7deg);background:linear-gradient(white,#fff8ab 26%,#ffbb33 55%,#cc4818 73%,transparent);box-shadow:0 -4px 10px #ffbe55}
 .trade-effect .tag{font-weight:850;font-size:24px;transform:translate(-50%,-50%);border-radius:30px;padding:6px 16px;white-space:nowrap;box-shadow:0 4px 10px #0006;display:flex;align-items:center;gap:5px;background:#10181f;border:2px solid currentColor}
 .trade-effect .spark{clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}

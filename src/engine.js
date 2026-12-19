@@ -13,8 +13,11 @@ export function makeBag(random = Math.random) {
 export const WRAP_WIDTH=9;
 export const wrapX=x=>x-WRAP_WIDTH*Math.floor((x+4)/WRAP_WIDTH);
 export function cellsOf(tile) {
-  if(tile.cross)return [{x:tile.x,y:tile.y,tile,index:0,pairs:PAIRINGS[tile.patterns[0]],primary:0}];
-  const r = ((tile.rotation % 4) + 4) % 4;
+  const r = (((tile.rotation??0) % 4) + 4) % 4;
+  if(tile.cross){
+    const pairs=PAIRINGS[tile.patterns[0]];
+    return [{x:tile.x,y:tile.y,tile,index:0,pairs:r?pairs.map(pair=>pair.map(p=>(p+r)%4)):pairs,primary:0}];
+  }
   const offsets = [[[0, 0], [1, 0]], [[0, 0], [0, 1]], [[1, 0], [0, 0]], [[0, 1], [0, 0]]][r];
   return offsets.map(([dx, dy], i) => ({ x: tile.wrap?wrapX(tile.x+dx):tile.x+dx, y: tile.y + dy, tile, index: i,
     pairs: PAIRINGS[tile.patterns[i]].map(pair => pair.map(p => (p + r) % 4)),
@@ -46,46 +49,6 @@ export function canPlace(board, tile) {
 }
 export function canRemove(board, id) {
   return board.some(t => t.id === id) && connectedToOrigin(board.filter(t => t.id !== id));
-}
-// Keep legacy arrangements intact within each connected group. If needed,
-// translate whole groups to meet the new origin without deleting any pieces.
-export function attachToOrigin(board) {
-  if (connectedToOrigin(board)) return board;
-  const remaining = [...board], groups = [];
-  while (remaining.length) {
-    const group = [remaining.shift()];
-    for (let i=0;i<group.length;i++) {
-      const neighbors = new Set(cellsOf(group[i]).flatMap(c => DELTAS.map(([dx,dy]) => `${c.x+dx},${c.y+dy}`)));
-      for (let j=remaining.length-1;j>=0;j--) {
-        if (cellsOf(remaining[j]).some(c => neighbors.has(`${c.x},${c.y}`))) group.push(...remaining.splice(j,1));
-      }
-    }
-    groups.push(group);
-  }
-  const attached = [];
-  for (const group of groups) {
-    // The old crossing may have been the only bridge between groups.
-    // Try the smallest translation that also respects gauge and direction.
-    const targets = attached.length
-      ? attached.flatMap(cellsOf).flatMap(c => DELTAS.map(([dx,dy]) => [c.x+dx,c.y+dy]))
-      : [[0,0]];
-    const offsets = new Map();
-    for (const c of group.flatMap(cellsOf)) for (const [x,y] of targets) {
-      const dx=x-c.x, dy=y-c.y;
-      offsets.set(`${dx},${dy}`,{dx,dy,distance:Math.abs(dx)+Math.abs(dy)});
-    }
-    let placed=false;
-    for (const {dx,dy} of [...offsets.values()].sort((a,b)=>a.distance-b.distance)) {
-      const moved=group.map(t=>({...t,x:t.x+dx,y:t.y+dy}));
-      if (moved.some(t=>overlaps(attached,t)) || !analyze([...attached,...moved]).valid) continue;
-      attached.push(...moved);
-      placed=true;
-      break;
-    }
-    if (!placed) throw Error('Incompatible legacy wiring');
-  }
-  const byId=new Map(attached.map(t=>[t.id,t]));
-  return board.map(t=>byId.get(t.id));
 }
 export const portKey = (x, y, p) => `${x},${y},${p}`;
 // Loading is bonus availability; activation is membership in a closed loop.

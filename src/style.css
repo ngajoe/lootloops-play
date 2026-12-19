@@ -354,15 +354,21 @@ body #outfit-view #fence-detail.detail-panel{padding:0;background:#2c2934}
 #title-sky{
  position:absolute;inset:0 0 auto;width:100%;object-fit:cover;object-position:center top;
  height:calc(941px + (var(--frame-height) - 1000px)*2.8);
- clip-path:inset(0 0 calc(100% - var(--frame-height) + 200px) 0)
+ clip-path:inset(0 0 calc(100% - var(--frame-height) + 244px) 0)
 }
-#title-screen form{position:relative}
 #title-screen::backdrop{background:#080e17}
-#game-title{position:absolute;top:3%;width:75%;margin:0;background:radial-gradient(ellipse 52% 53%,#020612dc 65%,transparent 100%)}
+#game-title{position:absolute;top:3%;width:min(75%,var(--frame-height) - 540px);margin:0;background:radial-gradient(ellipse 52% 53%,#020612dc 65%,transparent 100%)}
 #game-title img{display:block;width:100%;height:auto;mix-blend-mode:screen;filter:contrast(1.17)}
 #campfire{position:relative;width:100%;mask-image:linear-gradient(transparent,#000 14% 97%,transparent)}
 #campfire svg{width:100%;display:block}
-#title-screen form{height:106px;display:grid;place-items:center;width:100%;background:linear-gradient(transparent,#060b12 48%)}
+#title-screen form{
+ position:relative;flex:none;display:grid;justify-items:center;gap:16px;
+ width:100%;padding:12px 0 24px;background:linear-gradient(transparent,#060b12 48%)
+}
+.title-details{display:grid;text-align:center;gap:3px;font-size:21px;line-height:26px;color:#e4e9e8}
+.title-details strong{color:#ffdb9e;font-size:23px}
+.title-details small{margin-top:18px;font-size:17px;line-height:22px;font-style:italic;color:#99a5ae}
+#title-screen.awaiting-art .title-details{visibility:hidden}
 #title-screen button{min-width:252px;height:68px;font-size:24px}
 #title-screen button:focus-visible{outline-offset:4px}
 .embers{opacity:0}
@@ -518,6 +524,7 @@ body #outfit-view #fence-detail.detail-panel {background:#241b3540}
 body.launching #title-screen::backdrop{background:#101b20}
 #title-screen.awaiting-art>:not(form){visibility:hidden}
 @media (prefers-reduced-motion:no-preference){
+  #title-screen[open]:not(.awaiting-art) .title-details{animation:title-fade 420ms ease-out 520ms both}
   #title-screen.revealing{animation:title-fade 520ms ease-in-out both}
   #title-screen.revealing-art>:not(form){animation:title-fade 520ms ease-in-out both}
 }

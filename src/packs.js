@@ -1,4 +1,4 @@
-import {buildPack,rollPack,tuning} from './progression.js';
+import {buildPack,tuning} from './progression.js';
 
 // Resolve the fixed patterns with the current save's tuning, without consuming a draw.
 function starter(id,...design){
@@ -28,9 +28,8 @@ const starterDesigns=[
 ];
 export const PACKS=Object.freeze(starterDesigns.map((design,i)=>starter(i+1,...design)));
 
-// Pip's extra support copies supply enough Cover without the second Cover signature.
 export function recruitKit(owner,level,nextId){
- const designs=owner==='Pip'?[1,2,3,5]:defaultLoadout();
+ const designs=defaultLoadout();
  return designs.map(n=>({
   ...buildPack(nextId(),level,...starterDesigns[n-1]),
   rarity:'ordinary',price:PACKS[n-1].price
@@ -47,25 +46,18 @@ export function hasUniformSupports({tiles}){
     (tile.direction??0)===(support.direction??0)&&(tile.altCell??null)===(support.altCell??null));
 }
 
-// Only reusable designs change. In-progress draws and quest snapshots are independent.
-export function repairPackDesigns(fence,random=Math.random){
-  const repair=pack=>{
-    if(hasUniformSupports(pack))return;
-    const level=pack.level??1;
-    Object.assign(pack,rollPack(pack.id,level,random));
-  };
-  for(const pack of fence.packs)repair(pack);
-  for(const offer of fence.offers??[])if(offer?.pack)repair(offer.pack);
-}
-
 const acquired=new Map();
 export function registerPacks(packs){acquired.clear();for(const p of packs)acquired.set(p.id,p);}
 export const packById=id=>PACKS.find(p=>p.id===id)||acquired.get(id);
 export function defaultLoadout(){return [1,2,3,4,5];}
-export const kitSize=owner=>owner==='Pip'?4:5;
+export const KIT_SIZE=5;
 export function kitPack(id,owner){
  const pack=packById(id);
- return owner==='Pip'?{...pack,tiles:[...pack.tiles,pack.tiles[1]]}:pack;
+ if(owner!=='Pip')return pack;
+ // Pack cards display the domino vertically, with cell zero on top.
+ const {attribute,value,patterns}=pack.tiles[1];
+ const single={cross:true,attribute,value,patterns:[patterns[0]],rotation:1};
+ return {...pack,tiles:[...pack.tiles,single]};
 }
 export function averagePackLevel(ids){
  return ids.reduce((sum,id)=>sum+(packById(id).level??1),0)/ids.length;
@@ -73,7 +65,7 @@ export function averagePackLevel(ids){
 export function kitCount(ids,owner){
  return ids.reduce((n,id)=>n+kitPack(id,owner).tiles.length,0);
 }
-export function validLoadout(ids,owner){return Array.isArray(ids)&&ids.length===kitSize(owner)&&new Set(ids).size===ids.length&&ids.every(id=>packById(id));}
+export function validLoadout(ids,owner){return Array.isArray(ids)&&ids.length===KIT_SIZE&&new Set(ids).size===ids.length&&ids.every(id=>packById(id));}
 export function inventory(state){return [...PACKS,...acquired.values()].filter(p=>!state.packIds.includes(p.id)).sort((a,b)=>a.id-b.id);}
 export function swapPack(state,id,slot){
  if(state.stage!=='construction'||!packById(id)||!Number.isInteger(slot)||slot<0||slot>=state.packIds.length)return false;

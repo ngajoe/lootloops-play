@@ -3,28 +3,28 @@ import {startRecording,runRecord,recentRuns,playtestData} from './playtest.js';
 import {openSave} from './save.js';
 import {showUnlockDialog} from './unlock-dialog.js';
 import {kitSummary,warning,homeIcon,carriedTreasure,updateMeter,ventureMeter,recoveryFrame} from './venture-ui.js';
-import {PINWHEEL,crossingsInView,circuitTiles,legalGhost} from './crossings.js';
+import {PINWHEEL,crossingsInView,circuitTiles,legalGhost,enclosedGaps} from './crossings.js';
 import {campfire,guideRows,discoverTile,drawGuideTiles} from './field-guide.js';
 import {createPackCard} from './pack-card.js';
-import {DEFAULT_TUNING,tuning,loadTuning,validateTuning,roundPoints,migratePoints} from './progression.js';
+import {DEFAULT_TUNING,tuning,loadTuning,validateTuning,roundPoints} from './progression.js';
 import {arrowhead,strandColor} from './wire-art.js';
 import {activity,ventureSummary,kitLocked,ensureWorkspaces,restoreWorkspaces,workspaceRecords} from './ventures.js';
 import {adventurers,kitLevels,adventurerName,specialties,tickSpeed} from './unlocks.js';
-import {settleHomeQuest,freshFence,tradeAtFence,migrateFence,spares,sortedInventory,INVENTORY_SORTS,equipPack,migrateBalance,forgeStatus,frontHaul,contribution} from './fence.js';
+import {settleHomeQuest,freshFence,tradeAtFence,spares,sortedInventory,INVENTORY_SORTS,equipPack,forgeStatus,frontHaul,contribution} from './fence.js';
 import {GLYPHS} from './glyphs.js';
 import {attributeIcon,attributeBadge,attributeLabel,drawAttributeBadge,drawReward,glyphValue,glyphTint} from './attribute-icons.js';
 import {frame,installFrame,installWordmark,localPoint} from './layout.js';
 installFrame();
 installWordmark(document.querySelector('.wordmark'));
-import { WRAP_WIDTH, wrapX, ATTRIBUTES, cellsOf, overlaps, connectedToOrigin, attachToOrigin, analyze, wireState, longEnd } from './engine.js';
+import { WRAP_WIDTH, wrapX, ATTRIBUTES, cellsOf, overlaps, connectedToOrigin, analyze, wireState, longEnd } from './engine.js';
 import { keepTilesVisible, keepGhostVisible, clampGhostPosition } from './viewport.js';
-import { extraAvailable, stashPool, freshState, remember, drawNextTile, discardGhost, placeGhost, rotateGhost, undoWorkshop, workshopComplete, discardWorkshop } from './workshop.js';
+import { extraAvailable, singletonRemaining, freshState, remember, drawNextTile, discardGhost, placeGhost, rotateGhost, undoWorkshop, workshopComplete, discardWorkshop } from './workshop.js';
 
-import {kitPack,kitCount,averagePackLevel,repairPackDesigns,packById,validLoadout,registerPacks} from './packs.js';
+import {kitPack,kitCount,averagePackLevel,packById,validLoadout,registerPacks} from './packs.js';
 import { trackWindow, previewAfterSeconds, beatOffset, circuitBeats, circuitTickMs } from './loop-tracks.js';
 import {installIllustrations,CHARACTER_ART} from './illustrations.js';
 import { slotAction, prepareExpedition, restoreSlot, restoreWalls, resumeSlots, retimeSlots } from './quest-slot.js';
-import { questStage, setQuestSpeed, beginExfil, estimateReturnMs, TICK_MS, inFortress, EXTRA_HEAT_CHANCE, restoreTiming, affinityGlyph, attackGlyph } from './quest.js';
+import { questStage, setQuestSpeed, beginExfil, estimateReturnMs, TICK_MS, inFortress, EXTRA_HEAT_CHANCE, affinityGlyph, attackGlyph } from './quest.js';
 
 let fenceTreasure=0,questWall=Date.now(),questSlot=null,currentView='outfit',slotExpanded=false,coverOpen=false,displayedAction=null;
 let fence=freshFence(),questSlots=[null],questWalls=[questWall];
@@ -55,23 +55,14 @@ let activeKit=0,bests={},fortressLevels={};
 const openKits=new Set();
 let rosterOpen=false,visitedVentures=false,craftExpanded=false;
 const workspaceSections={fence:true,bag:false};
+let gaps=[],fillableGaps=false;
 let validGhost=false,saveId=null,saveFile,replacingSave=false;
 let state=session.state,result,traces=[],camera={x:0,y:0,zoom:1},width=0,height=0;
 let traceBeat=0,lastTraceFrame;
 let cursor={x:0,y:0},pointer=null,tracing=true,toastTimer,confirmAction,suppressBagClick=false;
 try {
   saveFile=openSave(localStorage,STORAGE);
-  // Previously slot two was Pip's four-pack kit. Keep those saves intact
-  // and start the reordered crew separately instead of reassigning boards.
-  if(saveFile.record?.fence?.kits?.[1]?.length===4){
-    saveFile=openSave(localStorage,STORAGE+'-affinities');
-  }
   let saved=saveFile.record;
-  if(saved?.questSlots?.some(q=>q&&!q.expedition)||saved?.quest||saved?.questSlot){
-    if(saved.saveVersion)throw Error('Unsupported venture data');
-    saveId=saved.saveId??null;
-    saved=null;
-  }
   if(!saved&&fixture&&scenario==='fortress'){
     const puzzle=await (await fetch('./fixtures/ready-quest.json')).json();
     const {slot}=prepareExpedition(puzzle,null,analyze(puzzle.board));
@@ -88,25 +79,11 @@ try {
     saveId=saved.saveId??null;
     bests=saved.bests??{};delete saved.bests;
     fortressLevels=saved.fortressLevels??{...bests};delete saved.fortressLevels;
-    const starterVersion=saved.starterVersion??(saved.pointsVersion===1?1:2);
-    loadTuning(saved.tuning??{...DEFAULT_TUNING,target:10,base:starterVersion===1?3:2});
+    loadTuning(saved.tuning);
     const tiles=[...saved.bag,...saved.board,...(saved.discarded??[]),...(saved.hand?[saved.hand]:[])];
-    if(saved.statsVersion!==1){
-      localStorage.setItem(`${STORAGE}-before-questing`,JSON.stringify(saved));
-      for(const tile of tiles){tile.attribute=['heart','agility','exfil'].includes(tile.attribute)?'exfil':'sword';tile.value=tile.attribute==='exfil'?1:Math.max(1,Math.min(3,tile.value));}
-      saved.statsVersion=1;saved.committedAt=null;delete saved.quest;
-    }
-    migratePoints(saved);
-    if(saved.fence&&!saved.fence.kits){
-      try{localStorage.setItem(`${STORAGE}-before-kits`,JSON.stringify(saved));}catch{}
-    }
     fence=saved.fence??freshFence();
-    migrateBalance(saved,fence);
-    repairPackDesigns(fence);
     registerPacks(fence.packs);
-    const planned=[saved.nextPackIds,saved.packIds].find(validLoadout)??freshState().packIds;
-    migrateFence(fence,planned);
-    registerPacks(fence.packs);
+    if(!fence.kits.every(ids=>validLoadout(ids)))throw Error('Invalid kit');
     activeKit=fence.kits[saved.activeKit]?saved.activeKit:0;
     delete saved.activeKit;
     if(saved.stage==='construction')saved.packIds=[...fence.kits[activeKit]];
@@ -114,12 +91,8 @@ try {
       typeof t.id==='string'&&(t.blank?t.value===0&&!t.attribute&&t.patterns?.[0]===1&&t.patterns[1]===1:
         ATTRIBUTES[t.attribute]&&Number.isInteger(t.value)&&t.value>0)&&
       (t.altCell==null||[0,1].includes(t.altCell))&&(!t.direction||[1,-1].includes(t.direction))&&
-      Number.isInteger(t.rotation)&&t.rotation>=0&&t.rotation<4&&Array.isArray(t.patterns)&&t.patterns.length===2&&t.patterns.every(p=>[0,1,2].includes(p)))||
+      Number.isInteger(t.rotation)&&t.rotation>=0&&t.rotation<4&&Array.isArray(t.patterns)&&t.patterns.length===(t.cross?1:2)&&t.patterns.every(p=>[0,1,2].includes(p)))||
       !saved.board.every(t=>Number.isInteger(t.x)&&Number.isInteger(t.y)&&!overlaps(saved.board.filter(b=>b!==t),t)))throw Error('Invalid save');
-    if(saved.rulesVersion!==3){
-      try{localStorage.setItem(`${STORAGE}-before-start-marker`,JSON.stringify(saved));}catch{}
-      saved.board=attachToOrigin(saved.board);saved.rulesVersion=3;
-    }
     if(!connectedToOrigin(circuitTiles(saved)))throw Error('Disconnected save');
     if(!analyze(circuitTiles(saved)).valid)throw Error('Incompatible wiring');
     if(saved.hand){saved.hand.x=Number.isInteger(saved.hand.x)?saved.hand.x:0;saved.hand.y=Number.isInteger(saved.hand.y)?saved.hand.y:0;}
@@ -127,19 +100,13 @@ try {
     fenceTreasure=Number.isSafeInteger(saved.fenceTreasure)&&saved.fenceTreasure>=0?saved.fenceTreasure:0;
     const records=saved.workspaces;
     delete saved.workspaces;
-    const restored=restoreSlot(saved,adventurerName(activeKit));questSlots=saved.questSlots||[restored.slot];
-    questSlots.forEach((q,i)=>{if(q){restoreTiming(q);q.adventurer=adventurerName(i);
+    const restored=restoreSlot(saved);questSlots=saved.questSlots??[null];
+    questSlots.forEach((q,i)=>{if(q){q.adventurer=adventurerName(i);
       q.personalBest=Math.max(q.personalBest??0,q.best??0,bests[q.adventurer]??0);
       setQuestSpeed(q,tickSpeed(fence.level));}});
     while(questSlots.length<fence.questCapacity)questSlots.push(null);
     questWalls=restoreWalls(questSlots,saved.questWalls,Date.now());
     workspaces=restoreWorkspaces(fence.kits,activeKit,restored.workshop,records);
-    for(const {state:board} of workspaces){
-      if(board.extraPool&&board.exfilFailure!==undefined){
-        board.extraPool=stashPool(spares(fence));
-        delete board.exfilFailure;
-      }
-    }
     activateWorkspace(activeKit);
   }
 }catch(error){
@@ -170,7 +137,7 @@ function refreshFenceSpeed(){
  renderCircuitPreview();
 }
 function bankReturnedQuest(now=Date.now()){
- const previousLevel=fence.level;
+ const previousLevel=fence.level,previousTreasure=fenceTreasure;
  questSlots[activeKit]=questSlot;
  questSlots.forEach((slot,index)=>{
   if(slot)bests[slot.adventurer]=Math.max(bests[slot.adventurer]??0,slot.personalBest??slot.best);
@@ -187,6 +154,7 @@ function bankReturnedQuest(now=Date.now()){
  });
  completedRuns=recentRuns(completedRuns,questSlots);
  questSlot=questSlots[activeKit];
+ if(previousTreasure!==fenceTreasure&&$('title-screen').open)renderMenuScreen();
  if(previousLevel!==fence.level){
   retimeSlots(questSlots,questWalls,tickSpeed(fence.level),now);
   refreshFenceSpeed();
@@ -218,6 +186,8 @@ function updateControls(){
   $('loops-toggle').style.setProperty('--accent',specialties[session.adventurer].accent);
   $('loops-toggle').classList.add('kit-summary');
   validGhost=!!state.hand&&legalGhost(state);
+  gaps=enclosedGaps(state,validGhost?state.hand:null);
+  fillableGaps=session.adventurer==='Pip'&&singletonRemaining(state);
   const locked=!!state.committedAt;
   const last=!!state.awaitingCommit||(!extra&&!!state.hand&&!state.bag.length);
   const commit=$('extra-commit');
@@ -279,6 +249,24 @@ function wirePath(c, pair, x, y, size) {
   c.beginPath(); c.moveTo(x+ax*size,y+ay*size);
   if ((a+2)%4===b) c.lineTo(x+bx*size,y+by*size);
   else c.quadraticCurveTo(x+size/2,y+size/2,x+bx*size,y+by*size);
+}
+function drawGap(c,{x,y,preview}){
+ c.save();
+ c.translate((x+.5)*SIZE,(y+.5)*SIZE);
+ c.beginPath();
+ c.moveTo(-11,-18);
+ for(let i=0;i<4;i++){
+  c.lineTo(0,-7);c.lineTo(11,-18);c.lineTo(18,-11);
+  c.rotate(Math.PI/2);
+ }
+ c.closePath();
+ if(preview||fillableGaps){
+  c.strokeStyle=fillableGaps?'#ffda64':'#ff9891';
+  c.lineWidth=preview?2.5:4;c.lineJoin='round';
+  c.setLineDash([7,3]);c.stroke();
+ }
+ else{c.fillStyle='#ff7971';c.fill();}
+ c.restore();
 }
 function drawStartMarker(c, covered) {
   const half=SIZE/2, edge=half-(covered?1.5:5);
@@ -346,7 +334,7 @@ function drawNightshade(c,tile,size,analysis){
 }
 function drawTile(c, tile, size, analysis = {}, ghost = false, invalid = false, pulse = 0) {
   if(tile.nightshade)return drawNightshade(c,tile,size,analysis);
-  const cells = cellsOf(tile), vertical = tile.rotation%2;
+  const cells = cellsOf(tile), vertical = !tile.cross&&tile.rotation%2;
   c.save(); c.globalAlpha = ghost ? .65 : 1;
   const active = analysis.enabledTiles?.has(tile.id);
   const hue = GLYPHS[tile.attribute]?.color;
@@ -448,9 +436,7 @@ function renderBag(){
  });
  $('bag-content').replaceChildren(...rows);
  const inventory=sortedInventory(fence);
- const order=fence.inventorySort??'Value';
- $('inventory-sort-label').textContent=order;
- $('inventory-sort').setAttribute('aria-label',`Sort Equipment Stash by ${order}, ascending`);
+ renderSortLabel();
  $('inventory-heading').textContent=`Equipment Stash ${inventory.length}/${fence.inventoryCapacity}`;
  const empty=Array.from({length:Math.max(0,fence.inventoryCapacity-inventory.length)},()=>{
   const slot=document.createElement('div');
@@ -460,11 +446,23 @@ function renderBag(){
  });
  $('pack-inventory').replaceChildren(...inventory.map(p=>card(p)),...empty);
 }
+function renderSortLabel(){
+ const order=fence.inventorySort??'Value';
+ $('inventory-sort-label').textContent=order;
+ $('inventory-sort').setAttribute('aria-label',`Sort Equipment Stash by ${order}, ${order==='Glyph'?'alphabetical':'highest first'}`);
+}
 $('inventory-sort').addEventListener('click',()=>{
+ // Finish any flight to the old slot before moving the card.
+ for(const animation of document.querySelector('.trade-effect')?.getAnimations({subtree:true})??[])animation.finish();
  const index=INVENTORY_SORTS.indexOf(fence.inventorySort??'Value');
  fence.inventorySort=INVENTORY_SORTS[(index+1)%INVENTORY_SORTS.length];
  save();
- renderBag();
+ // Reuse the rendered canvases when only the order changes.
+ const list=$('pack-inventory');
+ const cards=new Map([...list.querySelectorAll('[data-pack]')].map(card=>[Number(card.dataset.pack),card]));
+ list.prepend(...sortedInventory(fence).map(pack=>cards.get(pack.id)));
+ list.scrollTop=0;
+ renderSortLabel();
 });
 function renderFence(){
  renderMarket(fence,fenceTreasure,packDrag);
@@ -795,6 +793,7 @@ function drawFrame(time) {
       ctx.save();ctx.lineWidth=2;ctx.strokeStyle='#8bc7bd';ctx.setLineDash([9,7]);
       ctx.beginPath();ctx.moveTo(-4*SIZE,top*SIZE);ctx.lineTo(-4*SIZE,bottom*SIZE);ctx.stroke();ctx.restore();
     }
+    for(const gap of gaps)drawGap(ctx,gap);
     for(const tile of state.board)drawTile(ctx,visibleTile(tile),SIZE,result,false,false,pulses.get(tile.id));
     for(const [px,py] of dots){
       ctx.beginPath();ctx.arc(px,py,4,0,Math.PI*2);ctx.fillStyle='#f1ffe5';ctx.shadowColor='#a8e4c5';ctx.shadowBlur=9;ctx.fill();ctx.shadowBlur=0;
@@ -1008,7 +1007,10 @@ for(const button of $('guide-sections').children)button.onclick=()=>renderGuide(
 function renderMenuScreen(){
  if($('help-dialog').open)renderGuide($('guide-sections').querySelector('[aria-pressed=true]').dataset.guide);
  const scene=$('campfire'),count=String(fence.kits.length);
- if($('title-screen').open&&scene.dataset.crew!==count){
+ if(!$('title-screen').open)return;
+ $('title-level').textContent='Lv '+glyphValue(fence.level)+' Hideout';
+ $('title-treasure').textContent=glyphValue(fenceTreasure)+' Treasure Reclaimed';
+ if(scene.dataset.crew!==count){
   scene.innerHTML=campfire(fence.kits.length);
   scene.dataset.crew=count;
  }
@@ -1257,7 +1259,7 @@ function portraitStatus(slot){
 function renderSlotPicker(){
  document.documentElement.style.setProperty('--venture-accent',specialties[adventurerName(activeKit)]?.accent??'#a8e4c5');
  $('quest-summary').innerHTML=ventureSummary(questSlots,fence.kits.length)
-  .map(([label,count])=>label==='Danger'?`<b>${count} Danger</b>`:`${count} ${label}`).join(' · ');
+  .map(([label,count])=>label==='Fortress'?`<b>${count} Fortress</b>`:`${count} ${label}`).join(' · ');
  const picker=$('quest-slots');
  picker.hidden=!rosterOpen;
  $('portrait').hidden=rosterOpen;

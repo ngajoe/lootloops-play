@@ -1,8 +1,8 @@
 import {rollPack,tuning,SET_SIZE,RARITIES} from './progression.js';
 import {GLYPHS} from './glyphs.js';
-import {PACKS,defaultLoadout,kitSize,recruitKit} from './packs.js';
+import {PACKS,defaultLoadout,recruitKit} from './packs.js';
 
-import {FORGE_LEVEL,adventurerName,kitLevels,rewardAt,stashCapacity} from './unlocks.js';
+import {FORGE_LEVEL,adventurerName,kitLevels,rewardAt} from './unlocks.js';
 export {nextPrize} from './unlocks.js';
 
 // Invest and Forge each round the original value once, per pack.
@@ -45,59 +45,19 @@ export function freshFence(){
   return fence;
 }
 
-// Currency in a legacy save buys sealed packs once. No fractional pack is lost.
-function exchange(balance,level){
- const unit=sealedCredit(level);
- return {count:Math.floor(balance/unit),remainder:balance%unit};
-}
-export function migrateBalance(saved,fence){
- const legacy=!fence.haul;
- if(legacy){
-  const {count,remainder}=exchange(saved.fenceTreasure??0,fence.level??1);
-  fence.haul={};
-  addHaul(fence.haul,fence.level??1,count);
-  fence.progress=(fence.progress??0)+remainder;
-  saved.fenceTreasure=count;
- }
- for(const q of saved.questSlots??[]){
-  if(!q||q.haul)continue;
-  const {count,remainder}=exchange(q.treasure??0,fence.level??1);
-  q.haul={};q.treasure=count;q.legacyCredit=remainder;
-  addHaul(q.haul,fence.level??1,count);
-  if(q.phase==='home')q.secured=count;
-  if(q.earned!=null)q.earned=count;
-  delete q.swipeLoot;
- }
-}
-export function migrateFence(fence,planned){
- if(!fence.kits){
-  Object.assign(fence,{level:1,progress:0,bossCleared:0,retiredStarters:[],kits:[[...planned]]});
- }
- fence.haul??={};fence.forge??=0;
- fence.progress=(fence.progress??0)+Math.ceil((fence.thirds??0)/3);
- for(const pack of fence.packs){
-  pack.level??=1;
-  pack.price=packPrice(pack);
- }
- fence.nextPackId=Math.max(fence.nextPackId||9,...fence.packs.map(p=>p.id+1));
- fence.kits.forEach((ids,i)=>ids.splice(kitSize(adventurerName(i))));
- fence.inventoryCapacity=Math.max(fence.inventoryCapacity,stashCapacity(fence.level),spares(fence).length);
- delete fence.offers;delete fence.thirds;delete fence.freeReroll;
- advanceFence(fence,false);
- return fence;
-}
 const rarityOrder=Object.keys(RARITIES);
 const signatureName=pack=>GLYPHS[pack.tiles[0].attribute].label;
 const inventoryOrders={
-  Value:(a,b)=>a.price-b.price,
-  Level:(a,b)=>(a.level??0)-(b.level??0),
-  Rarity:(a,b)=>rarityOrder.indexOf(a.rarity??'ordinary')-rarityOrder.indexOf(b.rarity??'ordinary'),
+  Value:(a,b)=>b.price-a.price,
+  Level:(a,b)=>(b.level??0)-(a.level??0),
+  Rarity:(a,b)=>rarityOrder.indexOf(b.rarity??'ordinary')-rarityOrder.indexOf(a.rarity??'ordinary'),
   Glyph:(a,b)=>signatureName(a).localeCompare(signatureName(b),'en')
 };
 export const INVENTORY_SORTS=Object.keys(inventoryOrders);
 export function sortedInventory(fence){
   const compare=inventoryOrders[fence.inventorySort??'Value'];
-  return spares(fence).sort((a,b)=>compare(a,b)||a.id-b.id);
+  // A Haul often produces many packs of the same level and rarity.
+  return spares(fence).sort((a,b)=>compare(a,b)||inventoryOrders.Value(a,b)||a.id-b.id);
 }
 export function spares(fence){
   const unavailable=new Set([...fence.kits.flat(),...fence.retiredStarters]);
@@ -112,13 +72,12 @@ export function equipPack(fence,id,kit,slot){
   target[slot]=id;
   return true;
 }
-function advanceFence(fence,announce=true){
+function advanceFence(fence){
   while(fence.progress>=levelGoal(fence.level)){
     fence.progress-=levelGoal(fence.level);
     fence.level++;
     const reward=rewardAt(fence.level);
-    // Save each reveal with its reward. Migration silently restores legacy progress.
-    if(announce&&reward&&!(reward.kind==='recruit'&&reward.index<fence.questCapacity)){
+    if(reward){
       const entry={level:fence.level};
       if(reward.kind==='stash')entry.slots=fence.inventoryCapacity+1;
       (fence.pendingUnlocks??=[]).push(entry);
@@ -190,7 +149,6 @@ export function settleHomeQuest(treasure,slot,fence){
   if(fence){
     fence.bossCleared=Math.max(fence.bossCleared,slot.best??0,Math.floor((slot.defeated||0)/SET_SIZE));
     for(const [level,count] of Object.entries(slot.haul??{}))addHaul(fence.haul,level,count);
-    fence.progress+=slot.legacyCredit??0;
     advanceFence(fence);
   }
   return {treasure:treasure+(slot.secured||0),slot:null};

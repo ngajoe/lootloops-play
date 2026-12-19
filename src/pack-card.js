@@ -14,7 +14,7 @@ export function packFace(pack){
   const rank=Math.max(0,ranks.indexOf(rarity));
   const level=Number.isSafeInteger(pack.level)&&pack.level>=0?pack.level:1;
   const tiles=pack.tiles;
-  return {level,rarity:ranks[rank],marks:rank+1,signature:tiles[0],support:tiles[1],copies:tiles.length-1};
+  return {level,rarity:ranks[rank],marks:rank+1,signature:tiles[0],support:tiles[1],copies:tiles.length-(tiles.at(-1).cross?2:1)};
 }
 
 function tileDescription(tile){
@@ -24,6 +24,7 @@ function tileDescription(tile){
 
 export function createPackCard(pack,drawTile,{area,slot,kit,selected}={}){
   const {level,rarity,marks,signature,support,copies}=packFace(pack);
+  const singleton=!!pack.tiles.at(-1).cross;
   const interactive=area!==undefined;
   const card=document.createElement(interactive?'button':'div');
   card.className='pack-card '+rarity;
@@ -34,8 +35,8 @@ export function createPackCard(pack,drawTile,{area,slot,kit,selected}={}){
     card.setAttribute('aria-pressed',String(selected));
   }else card.setAttribute('role','img');
   const value=investmentLabel(pack.price);
-  const description=[area,rarityName(rarity)+' level '+level,'Investment value '+value,(copies+1)+' tiles',
-    tileDescription(signature),copies+' × '+tileDescription(support)];
+  const description=[area,rarityName(rarity)+' level '+level,'Investment value '+value,pack.tiles.length+' tiles',
+    tileDescription(signature),copies+' × '+tileDescription(support)+(singleton?', plus one 1×1 support':'')];
   card.setAttribute('aria-label',description.filter(Boolean).join(', '));
   const marksHtml='<span class="pack-marks">'+ '<i></i>'.repeat(marks)+'</span>';
   card.innerHTML=`<strong aria-hidden="true"><span><span class="level-prefix">Lv</span>${glyphValue(level)}</span>${marksHtml}<span class="pack-price${value.length>3?' compact-price':''}">${attributeIcon('treasure')}${value}</span></strong>
@@ -53,7 +54,7 @@ export function createPackCard(pack,drawTile,{area,slot,kit,selected}={}){
   const box=document.createElement('span');
   box.className='pack-support';
   const count=document.createElement('b');
-  count.textContent='×'+copies;
+  count.textContent='×'+copies+(singleton?' +1':'');
   box.append(picture(support),count);
   design.append(box);
   return card;

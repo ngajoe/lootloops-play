@@ -160,8 +160,10 @@ export async function animateTrade(face,target,trade,origin){
    const duration=hold+515;
    play(card,[{transform:center+' scale(0,1.85)'},{transform:center+' scale(1.85)',offset:165/duration},
     {transform:center+' scale(1.85)',offset:1-350/duration},{transform:`translate(${x}px,${y}px)`}],duration,395);
-   const flash=make('flash',0,0);card.append(flash);
-   play(flash,[{transform:'translateX(-110px) rotate(22deg)'},{transform:'translateX(190px) rotate(22deg)'}],370,490);
+   const flash=document.createElement('div');
+   flash.className='flash';
+   card.append(flash);
+   play(flash,[{backgroundPosition:'100% 0'},{backgroundPosition:'0% 0'}],370,490);
    const tag=make('tag',mid.x,mid.y-200);
    tag.style.color=color;tag.textContent=rarityName(trade.pack.rarity);
    play(tag,[{opacity:0},{opacity:1,offset:.18},{opacity:1,offset:.8},{opacity:0}],hold+260,395);

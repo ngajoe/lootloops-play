@@ -22,14 +22,7 @@ export function startPuzzle(session,random=Math.random,stash=[]){
  }
  state.tileCount=state.bag.length;state.stage='puzzle';session.history.length=0;return true;
 }
-export function migrateWorkshop(state,owner){
- if(!validLoadout(state.packIds,owner)&&!validLoadout(state.packIds))state.packIds=defaultLoadout();
- if(!state.stage){
-  if(!state.board.length&&!state.hand)return freshState(state.packIds);
-  state.stage='puzzle';state.tileCount=state.bag.length+state.board.length+(state.hand?1:0);
- }
- return state;
-}
+export const singletonRemaining=state=>!!state.hand?.cross||state.bag.some(tile=>tile.cross);
 export const extraAvailable=state=>!!state.extraPool?.length&&!state.bag.length;
 // Each pack contributes one entry, including packs with identical signatures.
 export function stashPool(stash){

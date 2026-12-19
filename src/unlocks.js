@@ -23,7 +23,7 @@ export const BRAMBLE_CAPACITY_BONUS=20;
 export const BROCK_HEAT_BONUS=50;
 export const specialties={
   Bramble:{accent:'#ff9480',title:'The Bold',effect:`+${BRAMBLE_CAPACITY_BONUS}% maximum Heat`,live:true},
-  Pip:{accent:'#ffcb68',title:'The Hoarder',effect:'4 packs · +1 support tile per pack',live:true},
+  Pip:{accent:'#ffcb68',title:'The Hoarder',effect:'5 packs · +1 single-cell support each',live:true},
   Clover:{accent:'#99bcff',title:'The Swift',effect:'+10% step speed per extra rewarding loop',live:true},
   Willa:{accent:'#d2a7eb',title:'The Unshackled',effect:'9 columns · Wrap left/right',live:true},
   Vesper:{accent:'#f394b6',title:'The Nightshade',effect:'+20% loop power per flower',live:true},

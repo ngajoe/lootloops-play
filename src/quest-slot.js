@@ -1,4 +1,4 @@
-import {freshState,workshopComplete,migrateWorkshop} from './workshop.js';
+import {freshState,workshopComplete} from './workshop.js';
 import {startQuest,advanceElapsed,enableExpedition,inFortress,nextActionMs,setQuestSpeed} from './quest.js';
 export const slotBusy=slot=>!!slot&&slot.phase!=='home';
 export function prepareExpedition(workshop,slot,analysis,timestamp=new Date().toISOString(),nextPackIds=workshop.packIds,speed=1,adventurer='Bramble',best=0,personalBest=best){
@@ -9,12 +9,9 @@ export function prepareExpedition(workshop,slot,analysis,timestamp=new Date().to
   enableExpedition(expedition,best,personalBest);
   return {workshop:freshState(nextPackIds),slot:{...expedition,snapshot,committedAt:timestamp}};
 }
-export function restoreSlot(saved,owner){
-  const slot=saved.questSlot||saved.quest||null;
-  if(saved.quest&&!slot.snapshot)slot.snapshot=structuredClone({...saved,quest:undefined,questSlot:undefined});
-  const workshop={...saved};delete workshop.completedRuns;delete workshop.starterVersion;delete workshop.tuning;delete workshop.saveId;delete workshop.quest;delete workshop.questSlot;delete workshop.fenceTreasure;delete workshop.fence;delete workshop.questSlots;delete workshop.questWalls;delete workshop.nextPackIds;
-  // Legacy runs own their old board; start an independent workshop for them.
-  return {slot,workshop:saved.quest?freshState():migrateWorkshop({...workshop,committedAt:null},owner)};
+export function restoreSlot(saved){
+  const {tuning,saveId,completedRuns,fenceTreasure,fence,questSlots=[],questWalls,...workshop}=saved;
+  return {workshop,slot:questSlots[saved.activeKit??0]??null};
 }
 export function slotAction(slot){
   return !slot||slot.phase==='home'?'Embark':slot.phase==='questing'?'Return':'Abandon';

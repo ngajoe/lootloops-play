@@ -1,4 +1,4 @@
-import {cellsOf,DELTAS,canPlace,analyze} from './engine.js';
+import {cellsOf,DELTAS,canPlace,analyze,wrapX} from './engine.js';
 
 // One arm starts north. Leave three two-cell gaps between its fixed pieces.
 // Reverse the terminal bend on the north and south arms.
@@ -83,4 +83,34 @@ export function legalGhost(state){
  if(!canPlace(circuitTiles(state),state.hand))return false;
  // Newly reached crossings also expose standard-gauge ports.
  return !state.field||analyze(circuitTiles({...state,board:[...state.board,state.hand]})).valid;
+}
+
+// Only a cell next to a player piece can become newly enclosed. Fixed
+// crossings count as walls even before they connect to a player's circuit.
+export function enclosedGaps({board,field,wrap},preview=null){
+ const normalize=x=>wrap?wrapX(x):x;
+ const key=(x,y)=>normalize(x)+','+y;
+ const cells=board.flatMap(cellsOf);
+ const placed=new Set(cells.map(c=>key(c.x,c.y)));
+ const ghost=preview?cellsOf(preview):[];
+ const pending=new Set(ghost.map(c=>key(c.x,c.y)));
+ const occupied=(x,y)=>placed.has(key(x,y))||(field&&crossingAt(field,x,y));
+ const checked=new Set(),gaps=[];
+ for(const cell of [...cells,...ghost]){
+  for(const [dx,dy] of DELTAS){
+   const x=normalize(cell.x+dx),y=cell.y+dy,id=key(x,y);
+   if(checked.has(id)||placed.has(id)||pending.has(id))continue;
+   checked.add(id);
+   if(field&&crossingAt(field,x,y))continue;
+   let provisional=false;
+   const closed=DELTAS.every(([a,b])=>{
+    if(occupied(x+a,y+b))return true;
+    if(!pending.has(key(x+a,y+b)))return false;
+    provisional=true;
+    return true;
+   });
+   if(closed)gaps.push({x,y,preview:provisional});
+  }
+ }
+ return gaps;
 }

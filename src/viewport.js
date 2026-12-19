@@ -31,7 +31,7 @@ export function keepGhostVisible(ghost,camera,width,height,cellSize=76) {
   return keepGroupsVisible(cellsOf(ghost).map(cell=>[cell]),{...camera,zoom},width,height,cellSize);
 }
 export function clampGhostPosition(ghost,camera,width,height,cellSize=76) {
-  const step=cellSize*camera.zoom,w=ghost.rotation%2?1:2,h=ghost.rotation%2?2:1;
+  const step=cellSize*camera.zoom,w=ghost.cross||ghost.rotation%2?1:2,h=!ghost.cross&&ghost.rotation%2?2:1;
   const minX=Math.ceil((16-camera.x)/step)-(w-1),maxX=Math.floor((width-16-camera.x)/step)-1;
   const minY=Math.ceil((16-camera.y)/step)-(h-1),maxY=Math.floor((height-64-camera.y)/step)-1;
   return {...ghost,x:Math.max(minX,Math.min(maxX,ghost.x)),y:Math.max(minY,Math.min(maxY,ghost.y))};
