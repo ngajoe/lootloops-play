@@ -1,20 +1,25 @@
 import {forgeExample,qualityRow} from './market.js';
-import {attributeIcon,sealedPackIcon,glyphValue} from './attribute-icons.js';
+import {crewIcon,attributeIcon,sealedPackIcon,glyphValue} from './attribute-icons.js';
 import {GLYPHS} from './glyphs.js';
 import {CHARACTER_ART} from './illustrations.js';
-import {descriptions,portrait,tileTypes} from './field-guide.js';
+import {crewRule,descriptions,portrait,tileTypes} from './field-guide.js';
 import {wireMultiplier} from './progression.js';
 import {SPEED_BONUS,rewardAt,specialties,stashCapacity,tickSpeed} from './unlocks.js';
 
 const comparisons={
- riposte:['Challenge','10 Sneak','Fortress','20 Sneak'],
+ riposte:['Village','10 Sneak','Fortress','30 Sneak'],
  swipe:['Fortress',sealedPackIcon+' 2','With Swipe',sealedPackIcon+' 3'],
  focus:['Sneak','10','Focus 20','12'],
  panache:['Other loop','10 Sneak','Panache 100','20 Sneak']
 };
 const gameRate=level=>glyphValue(tickSpeed(level)*100)+'%';
 
-export function unlockDetails({level,slots=stashCapacity(level)}){
+export function unlockDetails({level,crew,slots=stashCapacity(level)}){
+ if(crew)return {
+  type:'crew',category:'New bonus',title:'Crew Bonus',color:'#eac488',
+  picture:`<div class="glyph-example" style="color:var(--tint)">${crewIcon}</div>`,
+  copy:crewRule()
+ };
  const {kind,key,name,index}=rewardAt(level);
  if(kind==='facility')return {
   type:'facility',category:'New facility',title:name,color:'#d5aeff',
@@ -43,7 +48,7 @@ export function unlockDetails({level,slots=stashCapacity(level)}){
  if(GLYPHS[key])return {
   type:'glyph',category:'New glyph',title:name,color:GLYPHS[key].color,
   picture:`<div class="glyph-example">${attributeIcon(key)}</div>`,
-  copy:key==='riposte'?'Riposte adds Sneak. Against a fortress, it adds twice as much.':descriptions[key],
+  copy:descriptions[key],
   comparison:comparisons[key]
  };
  const tile=tileTypes[key];

@@ -2,17 +2,23 @@ import {rollPack,tuning,SET_SIZE,RARITIES} from './progression.js';
 import {GLYPHS} from './glyphs.js';
 import {PACKS,defaultLoadout,recruitKit} from './packs.js';
 
-import {FORGE_LEVEL,adventurerName,kitLevels,rewardAt} from './unlocks.js';
+import {CREW_LEVEL,FORGE_LEVEL,adventurerName,kitLevels,rewardAt} from './unlocks.js';
 export {nextPrize} from './unlocks.js';
 
 // Invest and Forge each round the original value once, per pack.
 export const referenceValue=level=>10*(1+tuning.increase/100)**(level-1);
-const credit=(value,forge)=>Math.max(1,Math.round(value*(forge?tuning.forgePercent/100:1)));
-export const sealedCredit=(level,forge=false)=>credit(referenceValue(level)*tuning.sealedPercent/100,forge);
-export const levelGoal=level=>Math.round(5*(sealedCredit(level)+sealedCredit(level+1))*tuning.goalPercent/100);
-export function packPrice({level=0,budget=40,rarity='ordinary'},forge=false){
+export const goalSurcharge=level=>(level-1)*tuning.goalGrowth;
+export const crewMultiplier=count=>(1+tuning.crewPercent/100)**count;
+export const contributes=(level,best)=>level>=CREW_LEVEL&&best>level;
+export function crewCount(fence,bests={}){
+ return fence.kits.filter((_,index)=>contributes(fence.level,bests[adventurerName(index)])).length;
+}
+const credit=(value,forge,count)=>Math.max(1,Math.round(value*crewMultiplier(count)*(forge?tuning.forgePercent/100:1)));
+export const sealedCredit=(level,forge=false,count=0)=>credit(referenceValue(level)*tuning.sealedPercent/100,forge,count);
+export const levelGoal=level=>Math.round(5*(sealedCredit(level)+sealedCredit(level+1))*tuning.goalPercent*(100+goalSurcharge(level))/10000);
+export function packPrice({level=0,budget=40,rarity='ordinary'},forge=false,count=0){
   const value=(level?referenceValue(level):5)*budget/40*RARITIES[rarity].premium/100;
-  return credit(value,forge);
+  return credit(value,forge,count);
 }
 export const forgeCosts=level=>[1.5,3,6,12].map(factor=>Math.round(referenceValue(level)*factor));
 export function forgeStatus(fence){
@@ -81,6 +87,7 @@ function advanceFence(fence){
       const entry={level:fence.level};
       if(reward.kind==='stash')entry.slots=fence.inventoryCapacity+1;
       (fence.pendingUnlocks??=[]).push(entry);
+      if(fence.level===CREW_LEVEL)fence.pendingUnlocks.push({level:fence.level,crew:true});
     }
     if(reward?.kind==='stash')fence.inventoryCapacity++;
     if(reward?.kind==='recruit')fence.questCapacity=Math.max(fence.questCapacity,reward.index+1);
@@ -90,21 +97,26 @@ function advanceFence(fence){
 
 // The front level and Forge tier are captured when the drag starts. A return
 // during the drag must never cause a different stack to be consumed.
-export function contribution(fence,source,forge=false,all=false){
- const status=forgeStatus(fence);
- if(forge&&(!status.unlocked||status.full))return null;
+export function contribution(fence,source,forge=false,crew=0){
+ if(forge){
+  const status=forgeStatus(fence);
+  if(!status.unlocked||status.full)return null;
+ }
  const sealed=source.kind==='haul';
  if(!sealed&&source.kind!=='stash')return null;
  const pack=sealed?null:spares(fence).find(p=>p.id===source.id);
  const front=frontHaul(fence);
  if(sealed?(!front.count||source.level!==front.level):!pack)return null;
- const unit=sealed?sealedCredit(front.level,forge):packPrice(pack,forge);
- let count=sealed&&all?Math.min(front.count,source.count):1;
+ const unit=sealed?sealedCredit(front.level,forge,crew):packPrice(pack,forge,crew);
+ // Snapshot the displayed quantity at pickup. A homecoming mid-drag
+ // must not turn a single sacrifice into a whole stack.
+ const stack=sealed&&source.count!=null?source:front;
+ let count=sealed&&stack.total>stack.count?Math.min(front.count,stack.count):1;
  if(forge)count=Math.min(count,Math.ceil((forgeCosts(fence.level).at(-1)-fence.forge)/unit));
  if(!Number.isSafeInteger(count)||count<1||!Number.isFinite(unit*count))return null;
- return {count,credit:count*unit};
+ return {level:sealed?front.level:pack.level,count,credit:count*unit};
 }
-export function tradeAtFence(fence,source,destination,all=false,random=Math.random){
+export function tradeAtFence(fence,source,destination,random=Math.random,crew=0){
  const next=structuredClone(fence);
  let count=1,credit=0,pack;
  if(destination==='stash'){
@@ -123,7 +135,7 @@ export function tradeAtFence(fence,source,destination,all=false,random=Math.rand
   next.packs.push(pack);
  }else{
   if(destination!=='forge'&&destination!=='invest')return null;
-  const payment=contribution(fence,source,destination==='forge',all);
+  const payment=contribution(fence,source,destination==='forge',crew);
   if(!payment)return null;
   ({count,credit}=payment);
   if(source.kind==='stash'){

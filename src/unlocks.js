@@ -43,6 +43,7 @@ const features={
 };
 const wireNames={straight:'Double straight',direction:'Directional',alternate:'Alt gauge',both:'Dual wire'};
 export const SPEED_BONUS=15;
+export const CREW_LEVEL=kitLevels[1];
 export const FORGE_LEVEL=4;
 const tracks=[
   {kind:'facility',rarity:'Rare',due:level=>level===FORGE_LEVEL&&{name:'The Forge'}},

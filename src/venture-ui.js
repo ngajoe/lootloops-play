@@ -60,9 +60,9 @@ export const warning=key=>`<span class="glyph-warning" role="img" aria-label="No
   <path fill="#ffb29a" d="M7 5 14 3 7 8Z"/>
  </svg></span>`;
 
-export function kitSummary(name,count,level,best=0){
+export function kitSummary(name,count,level,best=0,active=false){
  return `<strong>${name}</strong><span class="kit-count">${count} tiles · <span class="level-prefix">Lv</span>${glyphValue(Math.round(level))}</span>
- <span class="record" aria-label="Fortress level ${best}">${castle}${glyphValue(best)}</span>`;
+ <span class="record${active?' contributing':''}" aria-label="Best Fortress ${best}${active?', contributing to Crew Bonus':''}">${castle}${glyphValue(best)}</span>`;
 }
 
 // Keep the DOM stable between beats. Both portrait sizes use the slot's clock,

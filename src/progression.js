@@ -3,10 +3,10 @@ import {featureLevels} from './unlocks.js';
 export const SET_SIZE=8;
 export const EXFIL_COST=10;
 export const RUSH_COST=10;
-const fortressDefaults={heatSeconds:10,heatGrowth:5,coverGrowth:5,fatigueRecovery:50};
-const economyDefaults={sealedPercent:120,forgePercent:50,goalPercent:100};
+const fortressDefaults={heatSeconds:10,heatGrowth:6,coverGrowth:5,fatigueRecovery:50};
+const economyDefaults={sealedPercent:120,forgePercent:50,goalPercent:100,goalGrowth:2,crewPercent:5};
 export const DEFAULT_TUNING=Object.freeze({
- target:40,difficulty:15,increase:20,base:10,growth:15,...economyDefaults,...fortressDefaults
+ target:50,difficulty:18,increase:20,base:10,growth:15,...economyDefaults,...fortressDefaults
 });
 export let tuning=DEFAULT_TUNING;
 export let BASE_SNEAK=tuning.base;
@@ -21,7 +21,7 @@ export function validateTuning(values){
     const value=optional&&values?.[key]===undefined?DEFAULT_TUNING[key]:values?.[key];
     const range={
       target:[1,100000],base:[1,100000],heatSeconds:[1,120],
-      sealedPercent:[25,500],forgePercent:[10,100],goalPercent:[10,500]
+      sealedPercent:[25,500],forgePercent:[10,100],goalPercent:[10,500],goalGrowth:[0,100],crewPercent:[0,100]
     }[key]??[0,Object.hasOwn(fortressDefaults,key)?100:50];
     const growth=['growth','difficulty','increase'].includes(key);
     if(!Number.isFinite(value)||(!growth&&!Number.isInteger(value))||value<range[0]||value>range[1])return null;
@@ -150,7 +150,7 @@ function designTiles(level,signatureType,signatureShape,supportType,supportShape
     const scale=power/10;
     const sneak=sneakPower(level)*scale;
     const base={
-      sword:sneak,riposte:sneak*.75,distract:sneak*.25,swipe:sneak*.7,
+      sword:sneak,riposte:sneak*.5,distract:sneak*.25,swipe:sneak*.7,
       // Percentage bonuses start at their base when their glyph enters the pool.
       focus:scale*(20+Math.floor(Math.max(0,level-featureLevels.focus)/3)),
       panache:scale*(100+Math.floor(Math.max(0,level-featureLevels.panache)/5)),

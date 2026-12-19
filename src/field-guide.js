@@ -1,13 +1,13 @@
-import {adventurers,featureLevels,species,specialties} from './unlocks.js';
+import {CREW_LEVEL,adventurers,featureLevels,species,specialties} from './unlocks.js';
 import {GLYPHS} from './glyphs.js';
-import {attributeIcon} from './attribute-icons.js';
-import {RUSH_COST,RARITIES,rarityName,SUPPORT_COPIES,wireMultiplier} from './progression.js';
+import {crewIcon,attributeIcon} from './attribute-icons.js';
+import {tuning,RUSH_COST,RARITIES,rarityName,SUPPORT_COPIES,wireMultiplier} from './progression.js';
 
 export const descriptions={
  sword:'Adds its value to the current challenge.',
  exfil:'Removes its value in Heat during a fortress. Unused Cover does not carry over.',
  sprint:`Spend ${RUSH_COST} Rush to halve the wait for the next step on every loop.`,
- riposte:'Adds Sneak at the shown value. Doubles against Fortresses.',
+ riposte:'Rolls at half the power of Sneak. Adds the shown value in villages and triple that in Fortresses.',
  swipe:'Adds Sneak. A winning step with Swipe steals one extra treasure. Up to two per stage.',
  distract:'Adds Sneak to every remaining challenge in the stage. Future challenges keep at least 1 health.',
  focus:'Boosts the next glyph in this loop by the shown percentage. Repeats until the glyph type changes.',
@@ -109,13 +109,20 @@ export function drawGuideTiles(list,drawTile){
  }
 }
 
+export function crewRule(){
+ return `Each adventurer whose best Fortress is above the Fence level boosts Invest and Forge credit by ${tuning.crewPercent}%. These bonuses compound.`;
+}
+
 export function guideRows(section,fence,seen=new Set()){
  if(section==='packs')return packRows(fence.level,seen);
- if(section==='adventurers')return adventurers.map((name,i)=>{
-  if(i>=fence.kits.length)return entry(portrait(i,false));
-  const {title,effect,live}=specialties[name];
-  return entry(portrait(i,true),`${name} ${title.replace(/^The /,'the ')} · ${species[i]}`,effect,!live);
- }).join('');
+ if(section==='adventurers'){
+  const bonus=fence.level>=CREW_LEVEL?entry(crewIcon,'Crew Bonus',crewRule()):'';
+  return bonus+adventurers.map((name,i)=>{
+   if(i>=fence.kits.length)return entry(portrait(i,false));
+   const {title,effect,live}=specialties[name];
+   return entry(portrait(i,true),`${name} ${title.replace(/^The /,'the ')} · ${species[i]}`,effect,!live);
+  }).join('');
+ }
  return Object.entries(descriptions).map(([key,description])=>{
   const known=fence.level>=(featureLevels[key]??1)||seen.has(key);
   return known?entry(attributeIcon(key),GLYPHS[key].label,description):entry(attributeIcon(key));

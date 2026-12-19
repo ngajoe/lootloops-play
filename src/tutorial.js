@@ -33,7 +33,7 @@ export const lessons={
  fence:{title:'The Hideout',pages:[
   ['Pack your next kit','Each pack contains a powerful signature tile and one or more copies of a support tile. Swap packs from your Equipment Stash to change your next circuit.','kit'],
   ['Your Haul','Drag a treasure into a free Equipment Stash slot to open it. The lowest level opens first. Each treasure holds one pack.','haul'],
-  ['Invest','Drag a treasure or spare pack to Invest to level up the Fence. Sealed treasures earn extra credit on average. All takes only the lowest level.','invest']
+  ['Invest','Drag treasure or spare packs to Invest to level up the Fence. A drag spends the lowest stack, or just one pack if it’s your last level.','invest']
  ]}
 };
 

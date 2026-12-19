@@ -9,6 +9,8 @@ export const glyphTint=key=>valueTints[key];
 const compact = new Intl.NumberFormat('en-US', {
   notation:'compact', minimumSignificantDigits:3, maximumSignificantDigits:3,
 });
+export const crewIcon='<svg width="25" height="21" viewBox="0 0 32 24" fill="currentColor" aria-hidden="true"><circle cx="16" cy="6" r="5"/><circle cx="5.5" cy="9" r="3.6"/><circle cx="26.5" cy="9" r="3.6"/><path d="M7 22Q7 13 16 13T25 22ZM0 20Q0 13 7 14Q5 16 5 20ZM32 20Q32 13 25 14Q27 16 27 20Z"/></svg>';
+
 export function glyphValue(value) {
   const points=Math.round(value);
   if(Math.abs(points)<1000)return String(points);

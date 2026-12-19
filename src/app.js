@@ -10,7 +10,7 @@ import {DEFAULT_TUNING,tuning,loadTuning,validateTuning,roundPoints} from './pro
 import {arrowhead,strandColor} from './wire-art.js';
 import {activity,ventureSummary,kitLocked,ensureWorkspaces,restoreWorkspaces,workspaceRecords} from './ventures.js';
 import {adventurers,kitLevels,adventurerName,specialties,tickSpeed} from './unlocks.js';
-import {settleHomeQuest,freshFence,tradeAtFence,spares,sortedInventory,INVENTORY_SORTS,equipPack,forgeStatus,frontHaul,contribution} from './fence.js';
+import {settleHomeQuest,freshFence,tradeAtFence,spares,sortedInventory,INVENTORY_SORTS,equipPack,forgeStatus,frontHaul,contribution,contributes,crewCount} from './fence.js';
 import {GLYPHS} from './glyphs.js';
 import {attributeIcon,attributeBadge,attributeLabel,drawAttributeBadge,drawReward,glyphValue,glyphTint} from './attribute-icons.js';
 import {frame,installFrame,installWordmark,localPoint} from './layout.js';
@@ -140,9 +140,10 @@ function bankReturnedQuest(now=Date.now()){
  const previousLevel=fence.level,previousTreasure=fenceTreasure;
  questSlots[activeKit]=questSlot;
  questSlots.forEach((slot,index)=>{
-  if(slot)bests[slot.adventurer]=Math.max(bests[slot.adventurer]??0,slot.personalBest??slot.best);
-  if(slot&&slot.best!==(fortressLevels[slot.adventurer]??0)){
-   fortressLevels[slot.adventurer]=slot.best;
+  if(slot)fortressLevels[slot.adventurer]=slot.best;
+  const record=slot?.personalBest??slot?.best;
+  if(slot&&record>(bests[slot.adventurer]??0)){
+   bests[slot.adventurer]=record;
    const header=document.querySelector(`[data-toggle-kit="${index}"]`);
    if(header)header.innerHTML=kitMarkup(index)+'<span class="chevron" aria-hidden="true">⌄</span>';
   }
@@ -392,7 +393,7 @@ function drawTile(c, tile, size, analysis = {}, ghost = false, invalid = false, 
 let selectedPack=null,packDrag=null,showingTrade=false;
 function kitMarkup(index){
  const name=adventurerName(index),ids=fence.kits[index];
- return kitSummary(name,kitCount(ids,name),averagePackLevel(ids),fortressLevels[name]);
+ return kitSummary(name,kitCount(ids,name),averagePackLevel(ids),bests[name],contributes(fence.level,bests[name]));
 }
 function renderBag(){
  if(packDrag)endPackDrag({pointerId:packDrag.id},true);
@@ -465,7 +466,7 @@ $('inventory-sort').addEventListener('click',()=>{
  renderSortLabel();
 });
 function renderFence(){
- renderMarket(fence,fenceTreasure,packDrag);
+ renderMarket(fence,fenceTreasure,packDrag,crewCount(fence,bests));
 }
 function dropTarget(g){
  const hit=document.elementFromPoint(g.x,g.y);
@@ -475,7 +476,7 @@ function dropTarget(g){
  }
  if(source.kind==='forge')return null;
  const dest=hit?.closest('[data-destination]:enabled');
- if(dest&&contribution(fence,source,dest.dataset.destination==='forge',dest.classList.contains('bulk')))return dest;
+ if(dest&&contribution(fence,source,dest.dataset.destination==='forge',crewCount(fence,bests)))return dest;
  return source.kind==='haul'?null:hit?.closest('[data-slot]:enabled');
 }
 function toggleKit(heading){
@@ -581,7 +582,7 @@ function equip(id,target){
 async function transact(source,target,face,origin){
  syncQuest();
  const destination=target.dataset.destination??'stash';
- const trade=tradeAtFence(fence,source,destination,target.classList.contains('bulk'));
+ const trade=tradeAtFence(fence,source,destination,Math.random,crewCount(fence,bests));
  if(!trade)return;
  trade.upgrade=destination==='forge'&&forgeStatus(trade.fence).index>forgeStatus(fence).index;
  if(!applyTrade(trade.fence,fenceTreasure))return;
@@ -1208,6 +1209,7 @@ function duration(ticks){
   const minutes=Math.floor(ticks/60),seconds=ticks%60;
   return minutes<60?`${minutes}m ${seconds}s`:`${Math.floor(minutes/60)}h ${minutes%60}m ${seconds}s`;
 }
+let displayedTreasureRun=null,displayedTreasure=0,treasureGlowUntil=0;
 function renderQuest(){
   renderFence();renderSlotPicker();
   updateIllustration();
@@ -1228,6 +1230,19 @@ function renderQuest(){
     returning?`Returning… ${returnTime} · ${loot}`:
     `<span class="venture-stats">${loot}<span class="recovery-row">${fatigueMarkup(total)}${relief}</span><span>${stageLabel} · ${progress}</span></span>`;
   const summary=$('slot-summary');
+  const clock=performance.now();
+  if(q!==displayedTreasureRun||carried<displayedTreasure)treasureGlowUntil=0;
+  else if(carried>displayedTreasure&&currentView==='venture')treasureGlowUntil=clock+720;
+  displayedTreasureRun=q;
+  displayedTreasure=carried??0;
+  // Another member can step while the glow is fading and rebuild this row.
+  if(!reducedMotion&&clock<treasureGlowUntil){
+   summary.querySelector('.treasure-count')?.animate([
+    {color:'#fff8bd',textShadow:'0 0 5px #fff4ae,0 0 15px #ffb328'},
+    {color:'#ffde77',textShadow:'0 0 9px #ffb328',offset:.45},
+    {textShadow:'0 0 0 transparent'}
+   ],{duration:720,delay:treasureGlowUntil-clock-720});
+  }
   summary.setAttribute('aria-label',q?`${q.phase==='home'?'Home':returning?'Returning in '+returnTime:stageLabel+', '+q.damage+' of '+stage.target+' Sneak, '+total+' fatigue'}, ${carried} treasure`:summary.textContent);
   if(!q?.loops.length||q.phase!=='questing')slotExpanded=false;
   renderDetails();

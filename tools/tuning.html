@@ -98,7 +98,7 @@ summary b{float:right;font-size:13px}
 </header>
 <section>
 <article><h2>Challenge</h2>
-<label><span>Regular and fortress growth<small><b id="difficulty-factor"></b> of the previous stage’s targets</small></span><span class="rate"><input id="difficulty" type="number" min="0" max="50" step="1" inputmode="numeric" value="15" required>%</span></label>
+<label><span>Regular and fortress growth<small><b id="difficulty-factor"></b> of the previous stage’s unrounded targets · <span id="first-targets"></span></small></span><span class="rate"><input id="difficulty" type="number" min="0" max="50" step="1" inputmode="numeric" value="18" required>%</span></label>
 </article>
 <article><h2>Haul</h2>
 <label><span>Pack value growth<small><b id="increase-factor"></b> of the previous level’s unrounded pack value</small></span><span class="rate"><input id="increase" type="number" min="0" max="50" step="1" inputmode="numeric" value="20" required>%</span></label>
@@ -109,7 +109,9 @@ summary b{float:right;font-size:13px}
 <article><h2>Fence and Forge</h2>
 <label><span>Sealed Invest credit<small>Share of an Ordinary pack’s value at 40 power, before rounding</small></span><span class="rate"><input id="sealedPercent" type="number" min="25" max="500" required>%</span></label>
 <label><span>Forge credit<small>Share of the unrounded Invest value for either pack type</small></span><span class="rate"><input id="forgePercent" type="number" min="10" max="100" required>%</span></label>
-<label><span>Fence level goal<small>Share of five sealed packs at this level plus five at the next level<br><span id="investment-series"></span></small></span><span class="rate"><input id="goalPercent" type="number" min="10" max="500" required>%</span></label>
+<label><span>Base Fence goal<small>Share of five sealed packs at this level plus five at the next level<br><span id="investment-series"></span></small></span><span class="rate"><input id="goalPercent" type="number" min="10" max="500" required>%</span></label>
+<label><span>Fence surcharge<small>Add this share of the base goal for each Fence level above 1</small></span><span class="rate"><input id="goalGrowth" type="number" min="0" max="100" required>%</span></label>
+<label><span>Crew Bonus<small>From Fence Lv 8, compound Invest and Forge credit once per adventurer whose best Fortress exceeds the Fence level</small></span><span class="rate"><input id="crewPercent" type="number" min="0" max="100" required>%</span></label>
 </article>
 </section>
 <details id="fortress-controls">
@@ -140,8 +142,8 @@ summary b{float:right;font-size:13px}
 </main>
 <script type="module">
 import {DEFAULT_TUNING,loadTuning,challenge,rarityName,SET_SIZE,tuning,RARITIES,SUPPORT_COPIES,sneakPower,coverPower} from '../src/progression.js';
-import {rewardAt,FORGE_LEVEL,kitLevels,tickSpeed,BRAMBLE_CAPACITY_BONUS,BROCK_HEAT_BONUS} from '../src/unlocks.js';
-import {packPrice,sealedCredit,levelGoal,forgeCosts} from '../src/fence.js';
+import {CREW_LEVEL,rewardAt,FORGE_LEVEL,kitLevels,tickSpeed,BRAMBLE_CAPACITY_BONUS,BROCK_HEAT_BONUS} from '../src/unlocks.js';
+import {crewMultiplier,goalSurcharge,packPrice,sealedCredit,levelGoal,forgeCosts} from '../src/fence.js';
 import {heatCapacity,recoveredFatigue,RETURN_MS} from '../src/quest.js';
 import {glyphValue as num} from '../src/attribute-icons.js';
 const byId=id=>document.getElementById(id);
@@ -152,7 +154,7 @@ let baseline=DEFAULT_TUNING,view='fortress',readRuns,runs=[];
 const settings=()=>({...baseline,...Object.fromEntries(inputs.map(input=>[input.id,input.valueAsNumber]))});
 const levels=[1,2,3,4,5,10,15,20,30,40,50,75,100,120];
 const milestones=Array.from({length:kitLevels.at(-1)-1},(_,i)=>i+1).filter(level=>rewardAt(level+1));
-const fenceLevels=[...new Set([...levels,...milestones])].sort((a,b)=>a-b);
+const fenceLevels=[...new Set([...levels,...milestones,...kitLevels])].sort((a,b)=>a-b);
 const pct=n=>num(n)+'%';
 
 const regular=level=>challenge((level-1)*SET_SIZE).target;
@@ -160,6 +162,7 @@ const boss=level=>challenge(level*SET_SIZE-1).target;
 const sneak=level=>Math.max(1,Math.round(sneakPower(level-1)));
 const bossHits=level=>Math.ceil(boss(level)/sneak(level));
 const coverage=level=>coverPower(level-1)/heatCapacity(level);
+const maxCrew=l=>l<CREW_LEVEL?0:kitLevels.filter(level=>level<=l).length;
 const charts={
  fortress(){
   return {
@@ -203,10 +206,10 @@ const charts={
  },
  fence(){
   return {
-   title:'Investment to next Fence level',basis:'The two stacks show the credit for five sealed packs each. Apply the goal percentage to their sum.',
+   title:'Investment to next Fence level',basis:'Goal includes the additive surcharge. Max Crew assumes every unlocked adventurer qualifies at the current level.',
    bars:levels.map(l=>['Lv '+l,levelGoal(l)]),
-   columns:['Level','This ×5','Next ×5','Goal','Reward','Speed'],
-   rows:fenceLevels.map(l=>[l+' → '+(l+1),5*sealedCredit(l),5*sealedCredit(l+1),levelGoal(l),rewardAt(l+1)?.name??'—',pct(tickSpeed(l+1)*100)]),
+   columns:['Level','Surcharge','Max Crew','Goal','Reward','Speed'],
+   rows:fenceLevels.map(l=>[l+' → '+(l+1),pct(goalSurcharge(l)),pct((crewMultiplier(maxCrew(l))-1)*100),levelGoal(l),l+1===CREW_LEVEL?rewardAt(l+1).name+' + Crew Bonus':rewardAt(l+1)?.name??'—',pct(tickSpeed(l+1)*100)]),
    note:'Game speed includes all upgrades at the new level. Excess investment carries forward.'
   };
  },
@@ -217,7 +220,7 @@ const charts={
    bars:open.map(l=>['Lv '+l,forgeCosts(l)[3]]),
    columns:['Fence','Sealed','Ordinary credit',...Object.keys(RARITIES).map(rarityName),'Sealed to Sublime'],
    rows:open.map(l=>[l,sealedCredit(l,true),packPrice({level:l},true),...forgeCosts(l),Math.ceil(forgeCosts(l)[3]/sealedCredit(l,true))]),
-   note:'Credit assumes a same-level sacrifice. Ordinary uses 40 power. The Forge keeps unused credit when the Fence levels up.'
+   note:'Credit assumes a same-level sacrifice before Crew Bonus. Ordinary uses 40 power. The Forge keeps unused credit when the Fence levels up.'
   };
  },
  runs(){
@@ -282,6 +285,7 @@ function render(){
  }
  // The iframe has an isolated module instance. Only a new save applies edits.
  loadTuning(settings());
+ byId('first-targets').textContent=num(regular(1))+' village / '+num(boss(1))+' Fortress';
  byId('investment-series').textContent='Goals · '+[1,2,3].map(l=>num(levelGoal(l))).join(' → ');
  byId('fortress-summary').textContent=tuning.heatSeconds+'s · '+pct(tuning.fatigueRecovery)+' recovery';
  renderChart();

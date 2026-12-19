@@ -146,7 +146,7 @@ function resolveAction(loop,raw,boss,sneakMultiplier,owner){
     power*=1+loop.panache/100;
     loop.panache=0;
   }
-  if(key==='riposte'&&boss)power*=2;
+  if(key==='riposte'&&boss)power*=3;
   if(attackGlyph(key))power*=sneakMultiplier;
   power=roundPoints(power);
   if(key==='focus')loop.focus={percent:power};
