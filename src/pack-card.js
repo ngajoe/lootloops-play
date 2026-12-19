@@ -1,13 +1,12 @@
-import {investmentValue} from './fence.js';
 import {attributeLabel,attributeIcon,glyphValue} from './attribute-icons.js';
-import {RARITIES} from './progression.js';
+import {RARITIES,rarityName} from './progression.js';
 
 export const investmentIcon=`<svg class="icon-investment" width="20" height="20" viewBox="0 0 20 20" fill="#caa4ff" aria-hidden="true">
   <path d="M3 12V3Q3 1 5 1H15Q17 1 17 3V5L10 9V7Z"/>
   <path d="M17 8V17Q17 19 15 19H5Q3 19 3 17V15L10 11V13Z"/>
 </svg>`;
 
-export const investmentLabel=price=>glyphValue(investmentValue(price));
+export const investmentLabel=glyphValue;
 
 const ranks=Object.keys(RARITIES);
 export function packFace(pack){
@@ -23,7 +22,7 @@ function tileDescription(tile){
     (tile.direction?', one-way':'')+(tile.altCell!=null?', alternate gauge':'');
 }
 
-export function createPackCard(pack,drawTile,{area,slot,kit,selected,offer=false}={}){
+export function createPackCard(pack,drawTile,{area,slot,kit,selected}={}){
   const {level,rarity,marks,signature,support,copies}=packFace(pack);
   const interactive=area!==undefined;
   const card=document.createElement(interactive?'button':'div');
@@ -34,12 +33,12 @@ export function createPackCard(pack,drawTile,{area,slot,kit,selected,offer=false
     if(kit!==undefined)card.dataset.kit=kit;
     card.setAttribute('aria-pressed',String(selected));
   }else card.setAttribute('role','img');
-  const value=offer?glyphValue(pack.price):investmentLabel(pack.price);
-  const description=[area,rarity+' level '+level,offer?pack.price+' treasure':'Investment value '+value,(copies+1)+' tiles',
+  const value=investmentLabel(pack.price);
+  const description=[area,rarityName(rarity)+' level '+level,'Investment value '+value,(copies+1)+' tiles',
     tileDescription(signature),copies+' × '+tileDescription(support)];
   card.setAttribute('aria-label',description.filter(Boolean).join(', '));
   const marksHtml='<span class="pack-marks">'+ '<i></i>'.repeat(marks)+'</span>';
-  card.innerHTML=`<strong aria-hidden="true"><span><span class="level-prefix">Lv</span>${glyphValue(level)}</span>${marksHtml}<span class="pack-price${value.length>3?' compact-price':''}">${offer?attributeIcon('treasure'):investmentIcon}${value}</span></strong>
+  card.innerHTML=`<strong aria-hidden="true"><span><span class="level-prefix">Lv</span>${glyphValue(level)}</span>${marksHtml}<span class="pack-price${value.length>3?' compact-price':''}">${attributeIcon('treasure')}${value}</span></strong>
     <span class="pack-design" aria-hidden="true"></span>`;
   const design=card.lastElementChild;
   function picture(tile){

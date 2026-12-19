@@ -18,9 +18,9 @@ function starter(id,...design){
 }
 const starterDesigns=[
   ['exfil',6,'sword',0],
-  ['sword',8,'sprint',2],
+  ['sword',8,'sprint',5],
   ['sword',2,'exfil',3],
-  ['exfil',5,'sword',6],
+  ['exfil',5,'sword',1],
   ['sword',1,'sword',8],
   ['sword',0,'sword',5,1],
   ['sprint',2,'exfil',7],
@@ -55,7 +55,7 @@ export function repairPackDesigns(fence,random=Math.random){
     Object.assign(pack,rollPack(pack.id,level,random));
   };
   for(const pack of fence.packs)repair(pack);
-  for(const offer of fence.offers)if(offer?.pack)repair(offer.pack);
+  for(const offer of fence.offers??[])if(offer?.pack)repair(offer.pack);
 }
 
 const acquired=new Map();

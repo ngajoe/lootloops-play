@@ -1,15 +1,16 @@
+import {renderMarket,animateTrade} from './market.js';
 import {startRecording,runRecord,recentRuns,playtestData} from './playtest.js';
 import {openSave} from './save.js';
 import {showUnlockDialog} from './unlock-dialog.js';
-import {kitSummary,warning,homeIcon,updateMeter,ventureMeter} from './venture-ui.js';
+import {kitSummary,warning,homeIcon,carriedTreasure,updateMeter,ventureMeter,recoveryFrame} from './venture-ui.js';
 import {PINWHEEL,crossingsInView,circuitTiles,legalGhost} from './crossings.js';
 import {campfire,guideRows,discoverTile,drawGuideTiles} from './field-guide.js';
-import {createPackCard,investmentIcon,investmentLabel} from './pack-card.js';
+import {createPackCard} from './pack-card.js';
 import {DEFAULT_TUNING,tuning,loadTuning,validateTuning,roundPoints,migratePoints} from './progression.js';
 import {arrowhead,strandColor} from './wire-art.js';
 import {activity,ventureSummary,kitLocked,ensureWorkspaces,restoreWorkspaces,workspaceRecords} from './ventures.js';
 import {adventurers,kitLevels,adventurerName,specialties,tickSpeed} from './unlocks.js';
-import {settleHomeQuest,freshFence,tradeAtFence,migrateFence,spares,sortedInventory,INVENTORY_SORTS,equipPack,retirePack,levelGoal,rerollPrice,nextPrize,levelUpPrice,investmentValue} from './fence.js';
+import {settleHomeQuest,freshFence,tradeAtFence,migrateFence,spares,sortedInventory,INVENTORY_SORTS,equipPack,migrateBalance,forgeStatus,frontHaul,contribution} from './fence.js';
 import {GLYPHS} from './glyphs.js';
 import {attributeIcon,attributeBadge,attributeLabel,drawAttributeBadge,drawReward,glyphValue,glyphTint} from './attribute-icons.js';
 import {frame,installFrame,installWordmark,localPoint} from './layout.js';
@@ -53,7 +54,7 @@ let session={state:freshState(),history:[]},workspaces=[session];
 let activeKit=0,bests={},fortressLevels={};
 const openKits=new Set();
 let rosterOpen=false,visitedVentures=false,craftExpanded=false;
-const workspaceSections={fence:true,bag:true};
+const workspaceSections={fence:true,bag:false};
 let validGhost=false,saveId=null,saveFile,replacingSave=false;
 let state=session.state,result,traces=[],camera={x:0,y:0,zoom:1},width=0,height=0;
 let traceBeat=0,lastTraceFrame;
@@ -74,7 +75,7 @@ try {
   if(!saved&&fixture&&scenario==='fortress'){
     const puzzle=await (await fetch('./fixtures/ready-quest.json')).json();
     const {slot}=prepareExpedition(puzzle,null,analyze(puzzle.board));
-    Object.assign(slot,{defeated:7,treasure:113,heat:15,fortressMs:5000,elapsed:5000,seed:19});
+    Object.assign(slot,{defeated:7,treasure:3,haul:{1:3},heat:15,fortressMs:5000,elapsed:5000,seed:19});
     saved={...puzzle,questSlots:[slot],questWalls:[Date.now()]};
   }
   if(!saved&&fixture&&scenario==='band')saved=(await import('../fixtures/band.js')).bandFixture();
@@ -88,9 +89,6 @@ try {
     bests=saved.bests??{};delete saved.bests;
     fortressLevels=saved.fortressLevels??{...bests};delete saved.fortressLevels;
     const starterVersion=saved.starterVersion??(saved.pointsVersion===1?1:2);
-    if(saved.fence?.freeReroll!==undefined&&saved.tuning?.fenceGrowth===17){
-      saved.tuning.fenceGrowth=15;
-    }
     loadTuning(saved.tuning??{...DEFAULT_TUNING,target:10,base:starterVersion===1?3:2});
     const tiles=[...saved.bag,...saved.board,...(saved.discarded??[]),...(saved.hand?[saved.hand]:[])];
     if(saved.statsVersion!==1){
@@ -103,6 +101,7 @@ try {
       try{localStorage.setItem(`${STORAGE}-before-kits`,JSON.stringify(saved));}catch{}
     }
     fence=saved.fence??freshFence();
+    migrateBalance(saved,fence);
     repairPackDesigns(fence);
     registerPacks(fence.packs);
     const planned=[saved.nextPackIds,saved.packIds].find(validLoadout)??freshState().packIds;
@@ -207,9 +206,6 @@ function writeSave(record,backup=false){
   saveFile.write(record,backup);
 }
 function save(){if(replacingSave)return false;bankReturnedQuest();try{writeSave(saveRecord());return true;}catch{toast('Could not save changes on this device.');return false;}}
-function treasureMarkup(value){
-  return `<span class="treasure-count" aria-label="${Number(value)} treasure">${attributeIcon('treasure')} ${glyphValue(value)}</span>`;
-}
 function scoreMarkup(totals){return Object.entries(ATTRIBUTES).filter(([key])=>['sword','sprint','exfil'].includes(key)).map(([key,a])=>`<span class="score score-${key}" aria-label="${a.label}: ${totals[key]||0}">${attributeIcon(key)}<b style="color:${glyphTint(key)}">${glyphValue(totals[key]||0)}</b></span>`).join('');}
 function updateControls(){
   const extra=extraAvailable(state);
@@ -405,7 +401,7 @@ function drawTile(c, tile, size, analysis = {}, ghost = false, invalid = false, 
   if(!tile.blank)drawAttributeBadge(c,tile.attribute,tile.value,bx,by,background,size);
   c.restore();
 }
-let selectedPack=null,packDrag=null;
+let selectedPack=null,packDrag=null,showingTrade=false;
 function kitMarkup(index){
  const name=adventurerName(index),ids=fence.kits[index];
  return kitSummary(name,kitCount(ids,name),averagePackLevel(ids),fortressLevels[name]);
@@ -443,7 +439,7 @@ function renderBag(){
       ${kitMarkup(index)}<span class="chevron" aria-hidden="true">⌄</span>
     </button>
    </div><div id="kit-${index}" class="pack-grid" aria-label="${name}'s equipped packs" ${open?'':'hidden'}></div>`;
-  if(open)row.lastElementChild.append(...ids.map((id,i)=>{
+  row.lastElementChild.append(...ids.map((id,i)=>{
    const item=card(kitPack(id,name),i,index);
    item.disabled=locked;
    return item;
@@ -454,12 +450,12 @@ function renderBag(){
  const inventory=sortedInventory(fence);
  const order=fence.inventorySort??'Value';
  $('inventory-sort-label').textContent=order;
- $('inventory-sort').setAttribute('aria-label',`Sort Stash by ${order}, ascending`);
- $('inventory-heading').textContent=`Stash ${inventory.length}/${fence.inventoryCapacity}`;
+ $('inventory-sort').setAttribute('aria-label',`Sort Equipment Stash by ${order}, ascending`);
+ $('inventory-heading').textContent=`Equipment Stash ${inventory.length}/${fence.inventoryCapacity}`;
  const empty=Array.from({length:Math.max(0,fence.inventoryCapacity-inventory.length)},()=>{
   const slot=document.createElement('div');
   slot.className='pack-empty';
-  slot.setAttribute('aria-label','Empty Stash slot');
+  slot.setAttribute('aria-label','Empty Equipment Stash slot');
   return slot;
  });
  $('pack-inventory').replaceChildren(...inventory.map(p=>card(p)),...empty);
@@ -470,38 +466,106 @@ $('inventory-sort').addEventListener('click',()=>{
  save();
  renderBag();
 });
-function dropTarget(g){
- const target=document.elementFromPoint(g.x,g.y);
- return target?.closest(g.spare?'[data-slot]:enabled,#invest-pack:enabled':'[data-slot]:enabled');
+function renderFence(){
+ renderMarket(fence,fenceTreasure,packDrag);
 }
-function trackDrag(){
+function dropTarget(g){
+ const hit=document.elementFromPoint(g.x,g.y);
+ const {source}=g;
+ if(source.kind==='haul'||source.kind==='forge'){
+  if(hit?.closest('#bag-builder')&&spares(fence).length<fence.inventoryCapacity)return $('pack-inventory');
+ }
+ if(source.kind==='forge')return null;
+ const dest=hit?.closest('[data-destination]:enabled');
+ if(dest&&contribution(fence,source,dest.dataset.destination==='forge',dest.classList.contains('bulk')))return dest;
+ return source.kind==='haul'?null:hit?.closest('[data-slot]:enabled');
+}
+function toggleKit(heading){
+ const index=Number(heading.dataset.toggleKit),grid=$('kit-'+index);
+ if(grid.hidden)openKits.add(index);
+ else openKits.delete(index);
+ grid.hidden=!grid.hidden;
+ heading.setAttribute('aria-expanded',String(!grid.hidden));
+ if(!grid.hidden)revealPack(grid,$('bag-content'));
+}
+function revealPack(item,list){
+ const box=item.getBoundingClientRect(),bounds=list.getBoundingClientRect();
+ const offset=box.top<bounds.top?box.top-bounds.top:Math.max(0,box.bottom-bounds.bottom);
+ list.scrollTop+=offset/frame.scale;
+}
+function trackDrag(now){
  const g=packDrag;
  if(!g?.moved)return;
- const view=$('outfit-view'),bounds=view.getBoundingClientRect();
- const edge=48*frame.scale;
- if(g.y<bounds.top+edge)view.scrollTop-=12;
- else if(g.y>bounds.bottom-edge)view.scrollTop+=12;
+ const hit=document.elementFromPoint(g.x,g.y);
+ const list=hit?.closest('#bag-content,#pack-inventory');
+ const elapsed=Math.min(50,now-(g.lastFrame??now));
+ g.lastFrame=now;
+ let scrolling=false;
+ if(list&&list.scrollHeight>list.clientHeight){
+  const bounds=list.getBoundingClientRect(),edge=Math.min(42*frame.scale,bounds.height/4);
+  const speed=Math.max(0,1-(bounds.bottom-g.y)/edge)-Math.max(0,1-(g.y-bounds.top)/edge);
+  scrolling=speed<0?list.scrollTop>0:speed>0&&list.scrollTop+list.clientHeight<list.scrollHeight;
+  if(scrolling)list.scrollTop+=speed*elapsed*.85;
+ }
+ // Ignore kit headings passing under the pointer during edge scrolling.
+ const heading=!scrolling&&hit?.closest('[aria-expanded="false"]:is(#bag-toggle,#fence-toggle,[data-toggle-kit])');
+ const hover=g.card.dataset.source||heading?.id==='fence-toggle'&&!g.spare?null:heading;
+ if(g.hover!==hover){g.hover=hover;g.since=now;}
+ if(hover&&now-g.since>=500){
+  if(hover.hasAttribute('data-toggle-kit'))toggleKit(hover);
+  else toggleWorkspaceSection(hover.id==='bag-toggle'?'bag':'fence');
+  g.hover=null;
+ }
  const target=dropTarget(g);
  if(target!==g.target){
   g.target?.classList.remove('drop-target');
   target?.classList.add('drop-target');
-  const investing=target?.id==='invest-pack'||g.target?.id==='invest-pack';
   g.target=target;
-  if(investing)renderInvestment();
+  renderFence();
  }
  g.frame=requestAnimationFrame(trackDrag);
 }
-$('bag-builder').addEventListener('pointerdown',e=>{
- const card=e.target.closest('[data-pack]');if(!card||packDrag||e.button!==0||card.disabled)return;
- packDrag={id:e.pointerId,pack:Number(card.dataset.pack),card,spare:card.dataset.slot===undefined,x:e.clientX,y:e.clientY,moved:false};
- card.setPointerCapture(e.pointerId);
- if(!packDrag.spare)$('invest-pack').disabled=true;
+const dragHost=$('outfit-view');
+dragHost.addEventListener('pointerdown',e=>{
+ const card=e.target.closest('[data-pack],[data-source]');
+ if(!card||packDrag||showingTrade||e.button!==0||card.disabled)return;
+ const spare=card.dataset.slot===undefined;
+ const kind=card.dataset.source??(spare?'stash':'kit');
+ const pack=Number(card.dataset.pack);
+ const source={kind,id:pack};
+ if(kind==='haul')Object.assign(source,frontHaul(fence));
+ if(kind==='forge'){
+  const {tier}=forgeStatus(fence);
+  if(!tier||spares(fence).length>=fence.inventoryCapacity)return;
+  Object.assign(source,{tier,level:fence.level});
+ }
+ packDrag={id:e.pointerId,source,pack,card,spare,x:e.clientX,y:e.clientY,moved:false,start:e.timeStamp,list:card.closest('#pack-inventory,#bag-content')};
+ dragHost.setPointerCapture(e.pointerId);
 });
-$('bag-builder').addEventListener('pointermove',e=>{
+dragHost.addEventListener('pointermove',e=>{
  const g=packDrag;if(!g||g.id!==e.pointerId)return;
+ if(g.scrolling){
+  g.list.scrollTop+=(g.y-e.clientY)/frame.scale;g.y=e.clientY;return;
+ }
  if(!g.moved&&Math.hypot(e.clientX-g.x,e.clientY-g.y)>8){
+  const dy=e.clientY-g.y,list=g.list;
+  // A quick vertical swipe can start on a card in a full grid.
+  if(list&&e.pointerType==='touch'&&e.timeStamp-g.start<130&&Math.abs(dy)>2*Math.abs(e.clientX-g.x)
+    &&(dy<0?list.scrollTop+list.clientHeight<list.scrollHeight:list.scrollTop>0)){
+   g.scrolling=true;list.scrollTop-=dy/frame.scale;g.y=e.clientY;return;
+  }
   g.moved=true;g.card.classList.add('dragging');
-  g.preview=createPackCard(packById(g.pack),drawTile);g.preview.classList.add('pack-drag');
+  if(g.card.dataset.source){
+   g.preview=g.card.cloneNode(true);
+   g.preview.removeAttribute('id');
+   g.preview.classList.remove('dragging');
+   g.preview.tabIndex=-1;
+  }else{
+   const pack=g.spare?packById(g.pack):kitPack(g.pack,adventurerName(Number(g.card.dataset.kit)));
+   g.preview=createPackCard(pack,drawTile);
+  }
+  renderFence();
+  g.preview.classList.add('pack-drag');
   g.preview.setAttribute('aria-hidden','true');document.body.append(g.preview);
   g.frame=requestAnimationFrame(trackDrag);
  }
@@ -516,36 +580,43 @@ function equip(id,target){
  const next=structuredClone(fence);
  if(equipPack(next,id,Number(target.dataset.kit),Number(target.dataset.slot)))applyTrade(next,fenceTreasure);
 }
-function investPack(id){
+async function transact(source,target,face,origin){
  syncQuest();
- const next=retirePack(fence,id);
- if(next)applyTrade(next,fenceTreasure);
+ const destination=target.dataset.destination??'stash';
+ const trade=tradeAtFence(fence,source,destination,target.classList.contains('bulk'));
+ if(!trade)return;
+ trade.upgrade=destination==='forge'&&forgeStatus(trade.fence).index>forgeStatus(fence).index;
+ if(!applyTrade(trade.fence,fenceTreasure))return;
+ const item=trade.pack?$('pack-inventory').querySelector('[data-pack="'+trade.pack.id+'"]'):$(destination+'-pack');
+ if(trade.pack)revealPack(item,$('pack-inventory'));
+ if(reducedMotion||!face||!item)return;
+ showingTrade=true;
+ try{await animateTrade(face,item,trade,origin);}
+ finally{showingTrade=false;}
 }
 function endPackDrag(e,cancel=false){
  const g=packDrag;if(!g||g.id!==e.pointerId)return;packDrag=null;
- $('invest-pack').disabled=false;
- if(g.card.hasPointerCapture(e.pointerId))g.card.releasePointerCapture(e.pointerId);
+ if(dragHost.hasPointerCapture(e.pointerId))dragHost.releasePointerCapture(e.pointerId);
  cancelAnimationFrame(g.frame);g.target?.classList.remove('drop-target');
- if(g.target?.id==='invest-pack')renderInvestment();
  g.preview?.remove();g.card.classList.remove('dragging');
- if(cancel||!g.moved)return;
+ if(!g.moved)return;
  g.x=e.clientX;g.y=e.clientY;
- const target=dropTarget(g);
- if(target?.id==='invest-pack')investPack(g.pack);
- else if(target)equip(g.pack,target);
+ const target=cancel?null:dropTarget(g);
+ renderFence();
+ if(!target)return;
+ if(target.hasAttribute('data-slot'))equip(g.pack,target);
+ else transact(g.source,target,g.preview,localPoint(g.x,g.y,document.body.getBoundingClientRect(),frame.scale));
 }
-$('bag-builder').addEventListener('pointerup',e=>endPackDrag(e));
-$('bag-builder').addEventListener('pointercancel',e=>endPackDrag(e,true));
-$('bag-builder').addEventListener('lostpointercapture',e=>endPackDrag(e,true));
-$('invest-pack').onclick=()=>{if(selectedPack!==null)investPack(selectedPack);};
+dragHost.addEventListener('pointerup',e=>endPackDrag(e));
+dragHost.addEventListener('pointercancel',e=>endPackDrag(e,true));
+dragHost.addEventListener('lostpointercapture',e=>endPackDrag(e,true));
+$('invest-pack').onclick=()=>{
+ if(selectedPack!==null&&!showingTrade)transact({kind:'stash',id:selectedPack},$('invest-pack'));
+};
 $('bag-builder').addEventListener('click',e=>{
  const heading=e.target.closest('[data-toggle-kit]');
  if(heading){
-  const index=Number(heading.dataset.toggleKit);
-  if(openKits.has(index))openKits.delete(index);
-  else openKits.add(index);
-  renderBag();
-  $('bag-content').querySelector(`[data-toggle-kit="${index}"]`)?.focus({preventScroll:true});
+  toggleKit(heading);
   return;
  }
  if(e.detail!==0)return;
@@ -609,7 +680,7 @@ function drawBonusBubble({ reward, x, y, age }) {
 // Keep new rewards in the save until Continue or Escape, even across reloads.
 let showingUnlock=false;
 function presentUnlock(){
- if(showingUnlock||pointer||packDrag||document.hidden||!$('app-menu').hidden||document.querySelector('dialog[open]'))return;
+ if(showingUnlock||showingTrade||pointer||packDrag||document.hidden||!$('app-menu').hidden||document.querySelector('dialog[open]'))return;
  showingUnlock=true;
  showUnlockDialog($('unlock'),fence.pendingUnlocks[0],drawTile);
 }
@@ -626,18 +697,18 @@ const renderLesson=lesson&&tutorial.tutorialDialog(drawTile,action=>{
   delete lesson.pausedAt;
   delete lesson.view;
  }
- renderLesson(lesson,fence.offers);
+ renderLesson(lesson);
  save();
 });
 function presentLesson(now){
- if(lesson.skipped||$('tutorial').open||pointer||packDrag||document.hidden||!$('app-menu').hidden)return;
+ if(showingTrade||lesson.skipped||$('tutorial').open||pointer||packDrag||document.hidden||!$('app-menu').hidden)return;
  const id=tutorial.nextLesson(lesson,{view:currentView,placed:state.board.length,loops:result.loops.length,ready:workshopComplete(state),slots:questSlots});
  if(!id||document.querySelector('dialog[open]'))return;
  if(review&&id==='fence'&&currentView!=='outfit')setView('outfit');
  lesson.current=id;
  lesson.pausedAt??=now;
  lesson.view=currentView;
- renderLesson(lesson,fence.offers);
+ renderLesson(lesson);
  save();
 }
 // Map coordinates are in unzoomed board pixels, relative to the starting cell.
@@ -650,11 +721,12 @@ function syncBoardMap({x,y,zoom}) {
 }
 function drawFrame(time) {
   const clockNow=lesson?.pausedAt??Date.now();syncQuest(clockNow);
-  if(lesson)presentLesson(clockNow);
+  if(lesson&&!commitPhase)presentLesson(clockNow);
   if(fence.pendingUnlocks?.length)presentUnlock();
   animateTracks(clockNow);
+  if(recovery)animateRecovery(clockNow);
   updateIllustration();
-  if(currentView!=='venture'||workshopComplete(state)){
+  if(currentView!=='venture'||(workshopComplete(state)&&commitPhase!=='rolling')){
     lastTraceFrame=undefined;
     requestAnimationFrame(drawFrame);
     return;
@@ -736,8 +808,37 @@ function drawFrame(time) {
   ctx.restore();requestAnimationFrame(drawFrame);
 }
 function rotate(pivot){if(pointer||state.committedAt)return;if(rotateGhost(session,pivot))refresh();}
+// Commit is saved immediately. Only the visible panels wait for the animation.
+let commitPhase=null;
+function commitTransition(phase){
+  commitPhase=phase;
+  const board=$('craft-board');
+  board.inert=phase==='rolling';
+  board.classList.toggle('deploying',phase==='embarking');
+  $('adventure-detail').classList.toggle('deploying',phase==='embarking');
+  board.classList.toggle('rolling',phase==='rolling');
+  $('craft-preview').classList.toggle('unrolling',phase==='unrolling');
+}
+function finishTransition(){
+  if(!commitPhase)return;
+  commitTransition(null);
+  renderDetails();
+}
+$('craft-board').addEventListener('animationend',e=>{
+  if(commitPhase==='embarking'&&e.animationName==='roll-board')return finishTransition();
+  if(e.animationName!=='roll-board'||commitPhase!=='rolling')return;
+  commitTransition('unrolling');
+  renderDetails();
+});
+$('craft-preview').addEventListener('animationend',e=>{
+  if(e.target===e.currentTarget&&e.animationName==='reveal-loops')finishTransition();
+});
+for(const event of ['pointerdown','keydown','visibilitychange']){
+  document.addEventListener(event,finishTransition,true);
+}
 function place(){
   if(pointer||!placeGhost(session))return;
+  if(!reducedMotion)commitTransition('rolling');
   refresh();
   if(workshopComplete(state))setView('venture');
 }
@@ -821,7 +922,11 @@ function embark(){
     writeSave(saveRecord(prepared.workshop,slots));
   }catch{toast('Could not save this expedition. Free up browser storage and try again.');return;}
   questSlot=prepared.slot;session.state=prepared.workshop;session.history=[];state=session.state;
-  questWall=Date.now();questWalls[activeKit]=questWall;slotExpanded=false;craftExpanded=false;home();refresh();setView('venture');
+  questWall=Date.now();questWalls[activeKit]=questWall;
+  rosterOpen=false;slotExpanded=questSlot.loops.length>0;craftExpanded=false;
+  $('quest-tracks').scrollTop=0;
+  home();refresh();setView('venture');
+  if(!reducedMotion)commitTransition('embarking');
 }
 window.addEventListener('blur',()=>{cancelPointer();});
 window.addEventListener('pagehide',save);
@@ -843,16 +948,20 @@ $('extra-commit').onclick=place;
 $('origin').onclick=home;$('zoom-in').onclick=()=>zoom(1.2);$('zoom-out').onclick=()=>zoom(1/1.2);
 function confirm(title,action,description){closeMenu();cancelPointer();$('confirm-title').textContent=title;$('confirm-description').textContent=description??(title.startsWith('Abandon')?'This frees the quest slot. Your workshop stays intact.':'This replaces only the workshop. Your quest slot continues unchanged.');confirmAction=action;$('confirm-dialog').showModal();}
 $('cancel-confirm').onclick=()=>$('confirm-dialog').close();$('accept-confirm').onclick=()=>{$('confirm-dialog').close();confirmAction();};
-function coverScuttle(open=false){
- $('scuttle-cover').hidden=open;
- $('scuttle-open').hidden=!open;
+// Only one layer accepts input, including during the slide.
+function setCoverOpen(id,open){
+ const cover=$(id+'-cover'),actions=$(id+'-open');
+ cover.inert=open;
+ actions.inert=!open;
+ cover.setAttribute('aria-expanded',String(open));
 }
+function coverScuttle(open=false){setCoverOpen('scuttle',open);}
 $('scuttle-cover').onclick=()=>{
  coverOpen=false;renderAction();coverScuttle(true);
 };
 $('close-scuttle').onclick=()=>coverScuttle();
 $('scuttle').onclick=()=>{
- if($('scuttle-open').hidden||!discardWorkshop(session,fence.kits[activeKit]))return;
+ if($('scuttle-open').inert||!discardWorkshop(session,fence.kits[activeKit]))return;
  coverScuttle();state=session.state;home();refresh();setView('venture');
 };
 
@@ -861,7 +970,7 @@ function startTunedSave(draft){
   if(!values||!$('tuning-dialog').open)return;
   confirm('Start a new save?',()=>{
     try{
-      // Generate the first Fence offers on reload, after reading the new tuning.
+      // Initialize the Hideout on reload with the new tuning.
       writeSave({...freshState(),lesson:tutorial?.lessonForSave(null,review),pointsVersion:1,tuning:values,saveId:crypto.getRandomValues(new Uint32Array(4)).join('-')},true);
     }catch{
       $('tuning-dialog').close();
@@ -870,7 +979,7 @@ function startTunedSave(draft){
     }
     replacingSave=true;
     location.reload();
-  },'This replaces your current puzzle, quests, packs, upgrades and treasure with a fresh game using these settings.');
+  },'This replaces your puzzles, ventures, packs, Haul and Fence progress with a fresh game using these settings.');
 }
 $('tuning-sheet').onload=()=>{
   $('tuning-sheet').contentWindow.connectGame?.(DEFAULT_TUNING,tuning,startTunedSave,()=>{
@@ -898,7 +1007,11 @@ function renderGuide(section){
 for(const button of $('guide-sections').children)button.onclick=()=>renderGuide(button.dataset.guide);
 function renderMenuScreen(){
  if($('help-dialog').open)renderGuide($('guide-sections').querySelector('[aria-pressed=true]').dataset.guide);
- if($('title-screen').open)$('campfire').innerHTML=campfire(fence.kits.length);
+ const scene=$('campfire'),count=String(fence.kits.length);
+ if($('title-screen').open&&scene.dataset.crew!==count){
+  scene.innerHTML=campfire(fence.kits.length);
+  scene.dataset.crew=count;
+ }
 }
 for(const [button,dialog] of [['open-help','help-dialog'],['open-title','title-screen']]){
  $(button).onclick=()=>{
@@ -935,16 +1048,21 @@ function renderWorkspaceSections(){
   $(content).hidden=!workspaceSections[name];
  }
 }
+function toggleWorkspaceSection(name){
+ workspaceSections[name]=!workspaceSections[name];
+ if(workspaceSections[name])workspaceSections[name==='bag'?'fence':'bag']=false;
+ renderWorkspaceSections();
+}
 for(const name of Object.keys(workspaceSections))$(name+'-toggle').onclick=()=>{
- cancelPointer();workspaceSections[name]=!workspaceSections[name];renderWorkspaceSections();
+ cancelPointer();toggleWorkspaceSection(name);
 };
 function renderDetails(){
  const prepared=workshopComplete(state);
  const canPreview=!prepared&&state.stage!=='construction'&&result.loops.length>0;
  if(!canPreview)craftExpanded=false;
- $('craft-board').hidden=prepared;
- $('scuttle-action').hidden=!prepared;
- $('craft-preview').hidden=!prepared&&(rosterOpen||!craftExpanded);
+ $('craft-board').hidden=prepared&&commitPhase!=='rolling';
+ $('prepared-actions').hidden=!prepared;
+ $('craft-preview').hidden=commitPhase==='rolling'||(!prepared&&(rosterOpen||!craftExpanded));
  $('craft-preview').classList.toggle('prepared',prepared);
  $('preview-title').textContent=prepared?'Prepared':'Crafting';
  const kit=$('loops-toggle');
@@ -986,14 +1104,16 @@ function renderAction(){
   const action=slotAction(questSlot);
   $('quest-detail').dataset.action=action.toLowerCase();
   if(action!==displayedAction){coverOpen=false;displayedAction=action;}
-  const ready=workshopComplete(state);
-  $('action-cover').parentElement.hidden=action==='Embark'&&!ready;
-  const disabled=action==='Embark'&&!ready;
+  const controls=$('venture-action');
+  const target=action==='Embark'?$('prepared-actions'):document.querySelector('.slot-bar');
+  if(controls.parentElement!==target)target.append(controls);
+  const disabled=action==='Embark'&&!workshopComplete(state);
+  controls.hidden=disabled;
   if(disabled)coverOpen=false;
   $('action-cover').textContent=action;$('quest-action').textContent=action;
   $('action-cover').setAttribute('aria-label',`Uncover ${action}`);
   $('action-cover').disabled=disabled;$('quest-action').disabled=disabled;
-  $('action-cover').hidden=coverOpen;$('action-open').hidden=!coverOpen;
+  setCoverOpen('action',coverOpen);
 }
 $('action-cover').onclick=()=>{coverScuttle();cancelPointer();const intended=displayedAction;syncQuest();if(intended!==displayedAction)return;coverOpen=true;renderAction();};
 $('close-cover').onclick=()=>{coverOpen=false;renderAction();};
@@ -1037,11 +1157,29 @@ function updateIllustration(){
    quest:slot,pendingMs:now-questWalls[index],now:performance.now()});
  }
 }
+const fatigueMarkup=(value,index='total')=>`<span class="fatigue" role="img" aria-label="Fatigue ${glyphValue(value)}"><i aria-hidden="true">Z<sup>z</sup></i><b data-fatigue="${index}">${glyphValue(value)}</b></span>`;
+let recovery=null;
+function animateRecovery(now){
+ const {badge,counters}=recovery;
+ const frame=recoveryFrame(questSlot,now-questWall,reducedMotion);
+ if(counters.length){
+  const values=frame?.values??questSlot.loops.map(loop=>loop.laps);
+  const total=values.reduce((a,b)=>a+b,0);
+  for(const el of counters){
+   const key=el.dataset.fatigue;
+   const text=glyphValue(key==='total'?total:values[key]);
+   if(el.textContent!==text)el.textContent=text;
+  }
+  if(!frame?.values)recovery.counters=[];
+ }
+ if(frame)badge.style.opacity=frame.opacity;
+ else{badge.remove();recovery=null;}
+}
 function renderTracks(q){
   const ticks=[];
   for(let tick=Math.max(1,q.tick-3);tick<=(q.phase==='home'?q.tick:q.tick+24);tick++)ticks.push(tick);
   const windowMarkup=beats=>`<div class="track-window"><div class="playhead"></div><div class="beat-strip">${beats}</div></div>`;
-  const ruler=`<div class="track-ruler"><div class="track-label-spacer"></div>${windowMarkup(ticks.map(tick=>`<span class="beat ${tick%10===0?'tick-major':tick%5===0?'tick-five':'tick-dot'}" style="left:${(tick-q.tick)*56}px" aria-label="Tick ${tick}">${tick%5===0?tick:'·'}</span>`).join(''))}</div>`;
+  const ruler=`<div class="track-ruler"><div class="track-label-spacer">Step</div>${windowMarkup(ticks.map(tick=>`<span class="beat ${tick%10===0?'tick-major':tick%5===0?'tick-five':'tick-dot'}" style="left:${(tick-q.tick)*56}px" aria-label="Step ${tick}">${tick%5===0?tick:'·'}</span>`).join(''))}</div>`;
   const tracks=trackWindow(q);
   const rows=loopRanks(q).map(({index,rank})=>{
     const beats=ticks.map(tick=>{
@@ -1051,7 +1189,7 @@ function renderTracks(q){
         : '<span class="empty-beat" aria-hidden="true"></span>';
       return `<span class="beat" style="left:${(tick-q.tick)*56}px">${content}</span>`;
     }).join('');
-    return `<div class="track-row">${loopLabel(rank)}${windowMarkup(beats)}</div>`;
+    return `<div class="track-row"><div class="track-loop">${loopLabel(rank)}${fatigueMarkup(q.loops[index].laps,index)}</div>${windowMarkup(beats)}</div>`;
   }).join('');
   $('quest-tracks').innerHTML=q.loops.length?ruler+rows:'';
   animateTracks();
@@ -1069,29 +1207,37 @@ function duration(ticks){
   return minutes<60?`${minutes}m ${seconds}s`:`${Math.floor(minutes/60)}h ${minutes%60}m ${seconds}s`;
 }
 function renderQuest(){
-  $('fence-summary').innerHTML=treasureMarkup(fenceTreasure);
-  $('fence-summary').setAttribute('aria-label',`Treasure: ${fenceTreasure}`);
   renderFence();renderSlotPicker();
   updateIllustration();
   const q=questSlot;
   const returning=q?.phase==='returning';
   const returnTime=returning?glyphValue(Math.ceil(q.remaining/1000))+' sec':'';
-  const loot=q?treasureMarkup(q.phase==='home'?q.secured:q.treasure):'';
+  const carried=q?.phase==='home'?q.secured:q?.treasure;
+  const loot=q?carriedTreasure(carried):'';
   const stage=q&&questStage(q);
   updateVentureProgress(q,stage);
   const progress=q?`${glyphValue(q.damage)}/${glyphValue(stage.target)}`:'';
   const stageLabel=stage&&`Stage ${glyphValue(stage.level)}-${stage.index+1}`;
+  const total=q?.loops.reduce((sum,loop)=>sum+loop.laps,0);
+  const now=lesson?.pausedAt??Date.now();
+  const recovering=q?.phase==='questing'&&tuning.fatigueRecovery&&recoveryFrame(q,now-questWall,reducedMotion);
+  const relief=recovering?`<b id="fatigue-relief">−${tuning.fatigueRecovery}%</b>`:'';
   $('slot-summary').innerHTML=!q?(workshopComplete(state)?'Pending assignment':'Home'):q.phase==='home'?`${loot} · Home`:
     returning?`Returning… ${returnTime} · ${loot}`:
-    `${stageLabel} · ${progress} · ${loot}`;
+    `<span class="venture-stats">${loot}<span class="recovery-row">${fatigueMarkup(total)}${relief}</span><span>${stageLabel} · ${progress}</span></span>`;
   const summary=$('slot-summary');
-  summary.setAttribute('aria-label',q?`${returning?'Returning in '+returnTime:stageLabel+', '+q.damage+' of '+stage.target+' Sneak'}, ${q.treasure} treasure`:summary.textContent);
+  summary.setAttribute('aria-label',q?`${q.phase==='home'?'Home':returning?'Returning in '+returnTime:stageLabel+', '+q.damage+' of '+stage.target+' Sneak, '+total+' fatigue'}, ${carried} treasure`:summary.textContent);
   if(!q?.loops.length||q.phase!=='questing')slotExpanded=false;
   renderDetails();
+  const toggle=$('slot-toggle');
+  if(toggle.disabled)toggle.removeAttribute('aria-label');
+  else toggle.setAttribute('aria-label',summary.getAttribute('aria-label')+', Action Track');
   renderAction();
   summary.classList.remove('compact');
   if(currentView==='venture'&&summary.scrollWidth>summary.clientWidth+1)summary.classList.add('compact');
   if(q&&currentView==='venture'&&!rosterOpen&&slotExpanded)renderTracks(q);
+  recovery=recovering?{badge:$('fatigue-relief'),counters:document.querySelectorAll('[data-fatigue]')}:null;
+  if(recovery)animateRecovery(now);
 }
 function syncQuest(now=Date.now()){
  if(lesson?.current)return;
@@ -1105,7 +1251,7 @@ function syncQuest(now=Date.now()){
 }
 function portraitStatus(slot){
  if(slot?.phase==='returning')return `<span aria-label="Returning">${duration(Math.ceil(estimateReturnMs(slot)/1000))}</span>`;
- if(slot?.phase==='questing')return treasureMarkup(slot.treasure);
+ if(slot?.phase==='questing')return carriedTreasure(slot.treasure);
  return '<span role="img" aria-label="Home">'+homeIcon+'</span>';
 }
 function renderSlotPicker(){
@@ -1116,8 +1262,8 @@ function renderSlotPicker(){
  picker.hidden=!rosterOpen;
  $('portrait').hidden=rosterOpen;
  $('portrait').setAttribute('aria-expanded',String(rosterOpen));
- $('adventurer-name').textContent=adventurerName(activeKit);
- $('activity').innerHTML=portraitStatus(questSlot);
+ $('portrait').setAttribute('aria-label',adventurerName(activeKit)+', adventurers');
+ $('activity').innerHTML=questSlot?.phase==='questing'?'':portraitStatus(questSlot);
  $('portrait').dataset.phase=questSlot?.phase??'home';
  if(!rosterOpen)return;
  adventurers.forEach((name,index)=>{
@@ -1170,62 +1316,6 @@ $('quest-slots').onclick=e=>{
  const button=e.target.closest('[data-quest-slot]');
  if(button&&!button.disabled)selectQuest(Number(button.dataset.questSlot));
 };
-$('fence-goal').insertAdjacentHTML('afterbegin',investmentIcon);
-let displayedOffers=null;
-function renderInvestment(){
- const goal=levelGoal(fence.level);
- const credit=packDrag?.spare&&packDrag.target?.id==='invest-pack'?packById(packDrag.pack).price:0;
- const preview=$('investment-preview');
- const progress=fence.progress;
- preview.style.left=100*progress/goal+'%';
- preview.style.width=100*Math.min(investmentValue(credit),goal-progress)/goal+'%';
- $('fence-progress').max=goal;
- $('fence-progress').value=progress;
- $('fence-progress').setAttribute('aria-valuetext',`${fence.progress} invested toward ${goal}`);
- $('fence-goal-value').textContent=glyphValue(goal);
- $('invest-label').textContent=credit?`Invest +${investmentLabel(credit)}`:'Invest';
-}
-function renderFence(){
- const prize=nextPrize(fence);
- $('fence-level').textContent=fence.level;
- renderInvestment();
- const badge=$('fence-next');
- badge.dataset.rarity=prize.rarity;
- const levelLabel=glyphValue(prize.level);
- $('fence-prize-level').textContent=levelLabel;
- badge.classList.toggle('compact',prize.label.length+levelLabel.length>11);
- badge.classList.toggle('long-level',levelLabel.length>3);
- $('fence-next-label').textContent=prize.label;
- if(displayedOffers!==fence.offers){
-  displayedOffers=fence.offers;
-  $('fence-offers').replaceChildren(...fence.offers.map((offer,index)=>{
-   const row=document.createElement('article');
-   row.className='fence-offer';
-   if(!offer){row.innerHTML='<div class="pack-empty"></div><button disabled>Sold</button>';return row;}
-   const pack=offer.pack,button=document.createElement('button');
-   button.className='primary';button.dataset.offer=index;
-   button.innerHTML=`Buy · ${treasureMarkup(pack.price)}`;
-   button.setAttribute('aria-label',`Buy ${pack.rarity} level ${pack.level} pack for ${pack.price} treasure`);
-   row.append(createPackCard(pack,drawTile,{offer:true}),button);
-   return row;
-  }));
- }
- const full=spares(fence).length>=fence.inventoryCapacity;
- for(const button of $('fence-offers').querySelectorAll('[data-offer]')){
-  button.disabled=full||fenceTreasure<fence.offers[button.dataset.offer].pack.price;
- }
- const price=rerollPrice(fence);
- $('fence-reroll').disabled=fenceTreasure<price;
- $('fence-reroll').innerHTML=`Reroll · ${treasureMarkup(price)}`;
- $('reroll-credit').innerHTML='+'+investmentIcon;
- $('reroll-credit').append(investmentLabel(price));
- $('reroll-credit').setAttribute('aria-label',`+${investmentLabel(price)} investment`);
- const cost=levelUpPrice(fence),button=$('fence-level-up');
- button.disabled=!cost||fenceTreasure<cost;
- button.innerHTML=`Level Up · ${treasureMarkup(cost)}`;
- button.classList.toggle('compact',glyphValue(cost).length>3);
- button.setAttribute('aria-label',`Level up Fence for ${cost} treasure`);
-}
 function applyTrade(next,treasure){
  const faster=tickSpeed(fence.level)!==tickSpeed(next.level);
  // Stage clock changes with the investment so a failed write leaves every
@@ -1240,38 +1330,52 @@ function applyTrade(next,treasure){
  questWalls=walls;questSlot=slots[activeKit];
  if(faster)refreshFenceSpeed();
  registerPacks(fence.packs);ensureWorkspaces(workspaces,fence.kits);renderBag();updateControls();
+ return true;
 }
-function fenceTrade(choice){
- syncQuest();
- const trade=tradeAtFence(fence,fenceTreasure,choice);
- if(trade)applyTrade(trade.fence,trade.treasure);
-}
-$('fence-offers').onclick=e=>{const button=e.target.closest('[data-offer]');if(button&&!button.disabled)fenceTrade(Number(button.dataset.offer));};
-$('fence-reroll').onclick=()=>fenceTrade('reroll');
-$('fence-level-up').onclick=()=>fenceTrade('level-up');
 setInterval(syncQuest,50);
 
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{type:'module'}).catch(()=>toast('Offline mode is unavailable in this browser.'));
 window.addEventListener('framechange',resize);new ResizeObserver(resize).observe(canvas);refresh();
 const firstCircuit=lesson&&!lesson.skipped&&!lesson.banked;
 setView(lesson?.view??(firstCircuit||state.stage!=='construction'?'venture':'outfit'));
-// Open synchronously so neither lessons nor pending unlocks can precede the title.
+// SVG campfire layers need an explicit load signal on browsers without
+// SVGImageElement.decode. Install listeners in the same turn as insertion.
+function titleImageReady(image){
+ if(typeof image.decode==='function')return image.decode();
+ if(image.complete)return Promise.resolve();
+ return new Promise(resolve=>{
+  image.addEventListener('load',resolve,{once:true});
+  image.addEventListener('error',resolve,{once:true});
+ });
+}
 async function launch(){
  const title=$('title-screen');
- if(!fixture){
-  title.showModal();
-  renderMenuScreen();
-  if(!reducedMotion){
-   const art=[...title.querySelectorAll('img,image')];
-   // Slow or missing artwork must never block access to a save.
-   await Promise.race([
-    Promise.allSettled(art.map(image=>image.decode?.())),
-    new Promise(resolve=>setTimeout(resolve,1800))
-   ]);
-   if(title.open)title.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'});
-  }
- }
- document.body.classList.remove('launching');
+ const reveal=()=>document.body.classList.remove('launching');
+ if(fixture){reveal();return;}
+ // Keep lessons and reward dialogs behind the title throughout loading.
+ title.showModal();
+ renderMenuScreen();
+ const art=[...title.querySelectorAll('img,image')];
+ // A stalled connection must not block access to the save. Keep the artwork
+ // grouped even if Continue needs to become available first.
+ const fallback=setTimeout(()=>{
+  title.classList.add('awaiting-art');
+  reveal();
+ },4000);
+ title.addEventListener('close',()=>{
+  clearTimeout(fallback);
+  title.classList.remove('revealing','revealing-art','awaiting-art');
+  reveal();
+ },{once:true});
+ await Promise.allSettled(art.map(titleImageReady));
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ clearTimeout(fallback);
+ if(!title.open)return;
+ const late=title.classList.contains('awaiting-art');
+ title.classList.remove('awaiting-art');
+ title.classList.add(late?'revealing-art':'revealing');
+ reveal();
+ title.querySelector('button').focus({preventScroll:true});
 }
 launch();
 requestAnimationFrame(drawFrame);

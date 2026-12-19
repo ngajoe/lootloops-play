@@ -1,15 +1,15 @@
 import {adventurers,featureLevels,species,specialties} from './unlocks.js';
 import {GLYPHS} from './glyphs.js';
 import {attributeIcon} from './attribute-icons.js';
-import {RUSH_COST,RARITIES,SUPPORT_COPIES,wireMultiplier} from './progression.js';
+import {RUSH_COST,RARITIES,rarityName,SUPPORT_COPIES,wireMultiplier} from './progression.js';
 
 export const descriptions={
  sword:'Adds its value to the current challenge.',
  exfil:'Removes its value in Heat during a fortress. Unused Cover does not carry over.',
- sprint:`Spends ${RUSH_COST} Rush to double tick speed for one interval. All loops benefit.`,
+ sprint:`Spend ${RUSH_COST} Rush to halve the wait for the next step on every loop.`,
  riposte:'Adds Sneak at the shown value. Doubles against Fortresses.',
- swipe:'Adds Sneak. If the challenge ends on this tick, earn 50% more treasure once.',
- distract:'Adds Sneak to every remaining challenge in the set. Future challenges keep at least 1 health.',
+ swipe:'Adds Sneak. A winning step with Swipe steals one extra treasure. Up to two per stage.',
+ distract:'Adds Sneak to every remaining challenge in the stage. Future challenges keep at least 1 health.',
  focus:'Boosts the next glyph in this loop by the shown percentage. Repeats until the glyph type changes.',
  panache:'Boosts the next non-Panache glyph in every other loop by the shown percentage. Pending bonuses add together.'
 };
@@ -90,7 +90,7 @@ function packRows(level,seen){
  const intro=entry(packIcon,'Tile packs','The left tile is the signature. The right shows the support tile and its copy count. Equipped packs refill every puzzle.');
  const ranks=Object.entries(RARITIES).map(([rank,{share}],i)=>{
   const marks=`<span class="pack-marks ${rank}" aria-hidden="true">${'<i></i>'.repeat(i+1)}</span>`;
-  return entry(marks,rank[0].toUpperCase()+rank.slice(1),
+  return entry(marks,rarityName(rank),
    `${SUPPORT_COPIES.join('–')} supports · The signature gets ${share.join('–')}% of base power.`);
  }).join('');
  const tiles=Object.entries(tileTypes).map(([key,tile])=>{

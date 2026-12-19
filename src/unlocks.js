@@ -24,7 +24,7 @@ export const BROCK_HEAT_BONUS=50;
 export const specialties={
   Bramble:{accent:'#ff9480',title:'The Bold',effect:`+${BRAMBLE_CAPACITY_BONUS}% maximum Heat`,live:true},
   Pip:{accent:'#ffcb68',title:'The Hoarder',effect:'4 packs · +1 support tile per pack',live:true},
-  Clover:{accent:'#99bcff',title:'The Swift',effect:'+10% tick speed per extra rewarding loop',live:true},
+  Clover:{accent:'#99bcff',title:'The Swift',effect:'+10% step speed per extra rewarding loop',live:true},
   Willa:{accent:'#d2a7eb',title:'The Unshackled',effect:'9 columns · Wrap left/right',live:true},
   Vesper:{accent:'#f394b6',title:'The Nightshade',effect:'+20% loop power per flower',live:true},
   Brock:{accent:'#e7ad80',title:'The Gentle',effect:`Higher Heat · Up to +${BROCK_HEAT_BONUS}% Sneak`,live:true},
@@ -43,7 +43,9 @@ const features={
 };
 const wireNames={straight:'Double straight',direction:'Directional',alternate:'Alt gauge',both:'Dual wire'};
 export const SPEED_BONUS=15;
+export const FORGE_LEVEL=4;
 const tracks=[
+  {kind:'facility',rarity:'Rare',due:level=>level===FORGE_LEVEL&&{name:'The Forge'}},
   {kind:'recruit',rarity:'Legendary',due:level=>{
     const index=kitLevels.indexOf(level);
     return index<0?null:{name:adventurers[index],index};
@@ -85,15 +87,14 @@ export function stashCapacity(level){
   rewardAt(level);
   return 5+stash[level];
 }
+const previewTypes={facility:'Facility',stash:'Stash Slot',speed:'Game Speed',recruit:'Adventurer'};
 export function nextPrize(fence){
   for(let level=fence.level+1;;level++){
     const reward=rewardAt(level);
     if(!reward||(reward.kind==='recruit'&&reward.index<fence.questCapacity))continue;
-    const revealed=level===fence.level+1;
-    let label=reward.name;
-    if(reward.kind==='speed')label=`+${SPEED_BONUS}% Speed`;
-    if(!revealed&&reward.kind==='recruit')label='Adventurer';
-    if(!revealed&&reward.kind==='feature')label=GLYPHS[reward.key]?'New Glyph':'New Wire';
+    const label=reward.kind==='feature'
+      ? (wireNames[reward.key]?'Tile Type':'Glyph Type')
+      : previewTypes[reward.kind];
     return {level,rarity:reward.rarity,label};
   }
 }

@@ -4,35 +4,27 @@ export const SET_SIZE=8;
 export const EXFIL_COST=10;
 export const RUSH_COST=10;
 const fortressDefaults={heatSeconds:10,heatGrowth:5,coverGrowth:5,fatigueRecovery:50};
-export const DEFAULT_TUNING=Object.freeze({target:40,difficulty:15,loot:12,increase:20,base:10,growth:15,packPercent:70,rerollPercent:10,fencePercent:50,...fortressDefaults});
+const economyDefaults={sealedPercent:120,forgePercent:50,goalPercent:100};
+export const DEFAULT_TUNING=Object.freeze({
+ target:40,difficulty:15,increase:20,base:10,growth:15,...economyDefaults,...fortressDefaults
+});
 export let tuning=DEFAULT_TUNING;
 export let BASE_SNEAK=tuning.base;
 
 // One active save per game page. Draft edits never reach these bindings.
 export function validateTuning(values){
   const result={};
-  // Saved independent Fence curves retain their original units and pricing.
-  const defaults={...DEFAULT_TUNING};
-  if(values?.fencePercent===undefined&&(values?.fenceGrowth!==undefined||values?.investPercent!==undefined)){
-    delete defaults.fencePercent;
-    defaults.fenceGrowth=15;
-    defaults.packPercent=80;
-  }
-  for(const key of Object.keys(defaults)){
-    if(Object.hasOwn(fortressDefaults,key)){
-      const value=values?.[key]===undefined?defaults[key]:values[key];
-      if(!Number.isInteger(value)||value<(key==='heatSeconds'?1:0)||value>(key==='heatSeconds'?120:100))return null;
-      result[key]=value;
-      continue;
-    }
-    const percent=key.endsWith('Percent');
-    // Legacy investPercent was a share of treasure, not a growth rate.
-    const optional=percent||key==='fenceGrowth';
-    const value=optional&&values?.[key]===undefined?defaults[key]:values?.[key];
-    const amount=['target','loot','base'].includes(key);
-    if(percent ? !Number.isInteger(value)||value<1||value>1000 :
-      amount ? !Number.isInteger(value)||value<1||value>100000 :
-      !Number.isFinite(value)||value<0||value>50)return null;
+  // Preserve existing combat and growth settings. Older shop-only inputs
+  // have different units and must not be interpreted as Haul multipliers.
+  for(const key of Object.keys(DEFAULT_TUNING)){
+    const optional=Object.hasOwn(fortressDefaults,key)||Object.hasOwn(economyDefaults,key);
+    const value=optional&&values?.[key]===undefined?DEFAULT_TUNING[key]:values?.[key];
+    const range={
+      target:[1,100000],base:[1,100000],heatSeconds:[1,120],
+      sealedPercent:[25,500],forgePercent:[10,100],goalPercent:[10,500]
+    }[key]??[0,Object.hasOwn(fortressDefaults,key)?100:50];
+    const growth=['growth','difficulty','increase'].includes(key);
+    if(!Number.isFinite(value)||(!growth&&!Number.isInteger(value))||value<range[0]||value>range[1])return null;
     result[key]=value;
   }
   return Object.freeze(result);
@@ -41,40 +33,12 @@ export function loadTuning(values){
   tuning=validateTuning(values)??DEFAULT_TUNING;
   BASE_SNEAK=tuning.base;
 }
-export function growthSum(first,percent,level){
-  const rate=percent/100;
-  return rate?first*Math.expm1(level*Math.log1p(rate))/rate:first*level;
-}
-export function cumulative(level){
-  return growthSum(tuning.loot,tuning.increase,level);
-}
-export function packLevel(balance){
-  if(!Number.isFinite(balance)||balance<1)return 1;
-  // A flat treasure curve can make even small balances buy many levels.
-  let low=1,high=2;
-  while(high<Number.MAX_SAFE_INTEGER&&Math.round(cumulative(high))<=balance){
-    low=high;high=Math.min(high*2,Number.MAX_SAFE_INTEGER);
-  }
-  if(Math.round(cumulative(high))<=balance)return high;
-  while(high-low>1){
-    const middle=low+Math.floor((high-low)/2);
-    if(Math.round(cumulative(middle))<=balance)low=middle;
-    else high=middle;
-  }
-  return low;
-}
 export function challenge(defeated){
   const level=Math.floor(defeated/SET_SIZE)+1,index=defeated%SET_SIZE;
   const boss=index===SET_SIZE-1;
   const raw=tuning.target*(boss?5:1)*(1+tuning.difficulty/100)**(level-1);
   const target=Math.ceil(raw-raw*Number.EPSILON);
-  const start=cumulative(level-1);
-  // Split 75% among regulars. Round the running total so the boss closes
-  // the set at the exact cumulative payout used for pack prices.
-  const regularPool=.75*tuning.loot*(1+tuning.increase/100)**(level-1);
-  const total=n=>Math.round(start+regularPool*(n/(SET_SIZE-1)));
-  const end=boss?Math.round(cumulative(level)):total(index+1);
-  return {level,index,boss,target,loot:end-total(index)};
+  return {level,index,boss,target};
 }
 
 const {direction,alternate,both}=featureLevels;
@@ -92,7 +56,8 @@ export function rollWiring(level,random){
   const type=roll<directional?'direction':roll<directional+alternate?'alternate':
     roll<directional+alternate+both?'both':null;
   if(!type)return null;
-  const signature=random() < ({direction:.75,alternate:.25,both:.8})[type];
+  // Only direction needs a choice between signature and supports.
+  const signature=type==='alternate' || random() < (type==='both' ? .8 : .75);
   const wire={};
   if(type!=='alternate')wire.direction=random()<.5?1:-1;
   if(type!=='direction')wire.altCell=random()<.5?0:1;
@@ -106,7 +71,8 @@ export const roundPoints=Math.round;
 
 const specialtyLevels=['riposte','swipe','focus','distract','panache'];
 const coreSignatures=['sword','sprint','exfil'];
-const ordinaryShapes=[0,1,2,3,5,6,7,8];
+// Two entries per hook, one per double bend. Shape 4 has its own signature roll.
+const ordinaryShapes=[0,1,1,2,3,3,5,5,6,7,7,8];
 // Start at one fifth of the mature chance and reach full weight four levels later.
 const ramp=(level,unlock)=>Math.max(0,Math.min(5,level-unlock+1))/5;
 
@@ -126,6 +92,9 @@ function rollShape(roll,straightChance=0){
 }
 
 export const SUPPORT_COPIES=[3,6];
+// Display names are independent of saved pack keys.
+const rarityNames={ordinary:'Ordinary',strong:'Superior',excellent:'Exquisite',exceptional:'Sublime'};
+export const rarityName=key=>rarityNames[key]??rarityNames.ordinary;
 export const RARITIES={
   ordinary:   {until:.55, share:[30,40], power:100, premium:100},
   strong:     {until:.85, share:[40,50], power:110, premium:115},
@@ -133,15 +102,16 @@ export const RARITIES={
   exceptional:{until:1,   share:[60,70], power:130, premium:160},
 };
 
-export function rollPack(id,level,random=Math.random){
+export function rollPack(id,level,random=Math.random,{tier,discovery=level}={}){
   const integer=([min,max])=>min+Math.floor(random()*(max-min+1));
-  const wiring=rollWiring(level,random);
-  const signatureType=rollSignature(level,random());
+  const pool=Math.min(level,discovery);
+  const wiring=rollWiring(pool,random);
+  const signatureType=rollSignature(pool,random());
   const supportType=['sword','sword','sword','sprint','exfil'][Math.floor(random()*5)];
-  const signatureShape=rollShape(random(),ramp(level,featureLevels.straight)/9);
+  const signatureShape=rollShape(random(),ramp(pool,featureLevels.straight)/9);
   const supportShape=rollShape(random());
   const roll=random();
-  const rarity=Object.keys(RARITIES).find(key=>roll<RARITIES[key].until);
+  const rarity=tier??Object.keys(RARITIES).find(key=>roll<RARITIES[key].until);
   const rule=RARITIES[rarity];
   // The sum of two uniform rolls gives a triangular distribution around 40.
   const budget=34+integer([0,6])+integer([0,6]);
@@ -173,7 +143,9 @@ export function sneakPower(level){
 function designTiles(level,signatureType,signatureShape,supportType,supportShape,
                      supports,signaturePower,supportPower,wiring){
   function design(attribute,power,signature,shape){
-    const wire=wiring?.signature===signature?wiring.wire:{};
+    const wire={};
+    if(wiring?.wire.altCell!=null)wire.altCell=wiring.wire.altCell;
+    if(wiring?.signature===signature&&wiring.wire.direction)wire.direction=wiring.wire.direction;
     const patterns=[Math.floor(shape/3),shape%3];
     const scale=power/10;
     const sneak=sneakPower(level)*scale;

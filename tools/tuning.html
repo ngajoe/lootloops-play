@@ -76,13 +76,13 @@ summary b{float:right;font-size:13px}
  table{font-size:12px;white-space:normal}
  th{font-size:11px;line-height:1.2}
  td,th{padding:7px 3px}
- #report:is([data-view=runs],[data-view=packs],[data-view=fence]) table,
- #report:is([data-view=runs],[data-view=packs],[data-view=fence]) tbody{display:block}
- #report:is([data-view=runs],[data-view=packs],[data-view=fence]) thead{display:none}
- #report:is([data-view=runs],[data-view=packs],[data-view=fence]) tr{display:grid;grid-template-columns:repeat(3,1fr);padding:8px 0;border-top:1px solid #415462}
- #report:is([data-view=runs],[data-view=packs],[data-view=fence]) td{text-align:left;border:0;font-size:13px}
+ #report:is([data-view=runs],[data-view=packs],[data-view=loot],[data-view=forge],[data-view=fence]) table,
+ #report:is([data-view=runs],[data-view=packs],[data-view=loot],[data-view=forge],[data-view=fence]) tbody{display:block}
+ #report:is([data-view=runs],[data-view=packs],[data-view=loot],[data-view=forge],[data-view=fence]) thead{display:none}
+ #report:is([data-view=runs],[data-view=packs],[data-view=loot],[data-view=forge],[data-view=fence]) tr{display:grid;grid-template-columns:repeat(3,1fr);padding:8px 0;border-top:1px solid #415462}
+ #report:is([data-view=runs],[data-view=packs],[data-view=loot],[data-view=forge],[data-view=fence]) td{text-align:left;border:0;font-size:13px}
  #report:is([data-view=runs],[data-view=fence]) td:first-child{grid-column:1/-1;font-weight:bold;padding:2px 3px}
- #report:is([data-view=runs],[data-view=packs],[data-view=fence]) td::before{content:attr(data-label);display:block;color:#acc2c4;font-size:11px}
+ #report:is([data-view=runs],[data-view=packs],[data-view=loot],[data-view=forge],[data-view=fence]) td::before{content:attr(data-label);display:block;color:#acc2c4;font-size:11px}
 }
 </style>
 <main>
@@ -100,16 +100,16 @@ summary b{float:right;font-size:13px}
 <article><h2>Challenge</h2>
 <label><span>Regular and fortress growth<small><b id="difficulty-factor"></b> of the previous stage’s targets</small></span><span class="rate"><input id="difficulty" type="number" min="0" max="50" step="1" inputmode="numeric" value="15" required>%</span></label>
 </article>
-<article><h2>Treasure</h2>
-<label><span>Stage payout growth<small><b id="increase-factor"></b> of the previous stage’s payout</small></span><span class="rate"><input id="increase" type="number" min="0" max="50" step="1" inputmode="numeric" value="20" required>%</span></label>
+<article><h2>Haul</h2>
+<label><span>Pack value growth<small><b id="increase-factor"></b> of the previous level’s unrounded pack value</small></span><span class="rate"><input id="increase" type="number" min="0" max="50" step="1" inputmode="numeric" value="20" required>%</span></label>
 </article>
 <article><h2>Packs</h2>
 <label><span>Sneak growth at equal power<small><b id="growth-factor"></b> of the previous pack level’s Sneak</small></span><span class="rate"><input id="growth" type="number" min="0" max="50" step="1" inputmode="numeric" value="15" required>%</span></label>
 </article>
-<article><h2>Fence</h2>
-<label><span>Base pack price<small><b id="packPercent-factor"></b> of cumulative treasure through the pack level</small></span><span class="rate"><input id="packPercent" type="number" min="1" max="1000" required>%</span></label>
-<label><span>Reroll cost<small><b id="rerollPercent-factor"></b> of cumulative treasure through the Fence level</small></span><span class="rate"><input id="rerollPercent" type="number" min="1" max="1000" required>%</span></label>
-<label><span><span id="goal-label">Fence investment</span><small><b id="goal-factor"></b> <span id="goal-basis"></span><br><span id="investment-series"></span></small></span><span class="rate"><input id="fencePercent" type="number" min="1" max="1000" step="1" inputmode="numeric" required>%</span></label>
+<article><h2>Fence and Forge</h2>
+<label><span>Sealed Invest credit<small>Share of an Ordinary pack’s value at 40 power, before rounding</small></span><span class="rate"><input id="sealedPercent" type="number" min="25" max="500" required>%</span></label>
+<label><span>Forge credit<small>Share of the unrounded Invest value for either pack type</small></span><span class="rate"><input id="forgePercent" type="number" min="10" max="100" required>%</span></label>
+<label><span>Fence level goal<small>Share of five sealed packs at this level plus five at the next level<br><span id="investment-series"></span></small></span><span class="rate"><input id="goalPercent" type="number" min="10" max="500" required>%</span></label>
 </article>
 </section>
 <details id="fortress-controls">
@@ -124,9 +124,10 @@ summary b{float:right;font-size:13px}
 <nav id="views" aria-label="Balance charts">
 <button data-view="fortress" aria-pressed="true">Heat</button>
 <button data-view="challenge">Sneak</button>
-<button data-view="loot">Loot</button>
+<button data-view="loot">Haul</button>
 <button data-view="packs">Packs</button>
 <button data-view="fence">Fence</button>
+<button data-view="forge">Forge</button>
 <button data-view="runs" hidden>Runs</button>
 </nav>
 <article id="report">
@@ -138,22 +139,22 @@ summary b{float:right;font-size:13px}
 </article>
 </main>
 <script type="module">
-import {DEFAULT_TUNING,loadTuning,challenge,cumulative,SET_SIZE,tuning,RARITIES,SUPPORT_COPIES,sneakPower,coverPower} from '../src/progression.js';
-import {rewardAt,kitLevels,tickSpeed,BRAMBLE_CAPACITY_BONUS,BROCK_HEAT_BONUS} from '../src/unlocks.js';
-import {packPrice,rerollPrice,levelGoal,levelUpPrice} from '../src/fence.js';
+import {DEFAULT_TUNING,loadTuning,challenge,rarityName,SET_SIZE,tuning,RARITIES,SUPPORT_COPIES,sneakPower,coverPower} from '../src/progression.js';
+import {rewardAt,FORGE_LEVEL,kitLevels,tickSpeed,BRAMBLE_CAPACITY_BONUS,BROCK_HEAT_BONUS} from '../src/unlocks.js';
+import {packPrice,sealedCredit,levelGoal,forgeCosts} from '../src/fence.js';
 import {heatCapacity,recoveredFatigue,RETURN_MS} from '../src/quest.js';
 import {glyphValue as num} from '../src/attribute-icons.js';
 const byId=id=>document.getElementById(id);
 const inputs=[...document.querySelectorAll('input')];
 inputs.forEach(input=>{input.inputMode='numeric';input.step=1});
-const goalInput=byId('fencePercent');
+
 let baseline=DEFAULT_TUNING,view='fortress',readRuns,runs=[];
 const settings=()=>({...baseline,...Object.fromEntries(inputs.map(input=>[input.id,input.valueAsNumber]))});
-const levels=[1,2,5,10,15,20,30,40,50,75,100];
+const levels=[1,2,3,4,5,10,15,20,30,40,50,75,100,120];
 const milestones=Array.from({length:kitLevels.at(-1)-1},(_,i)=>i+1).filter(level=>rewardAt(level+1));
 const fenceLevels=[...new Set([...levels,...milestones])].sort((a,b)=>a-b);
 const pct=n=>num(n)+'%';
-const bank=level=>Math.round(cumulative(level));
+
 const regular=level=>challenge((level-1)*SET_SIZE).target;
 const boss=level=>challenge(level*SET_SIZE-1).target;
 const sneak=level=>Math.max(1,Math.round(sneakPower(level-1)));
@@ -179,36 +180,44 @@ const charts={
   };
  },
  loot(){
-  const repeated=5*bank(10);
-  let equivalent=1;
-  while(bank(equivalent)<repeated)equivalent++;
   return {
-   title:'Treasure earned per stage',basis:'From stage 1 · Full clears before Swipe, Panic or spending',
-   bars:levels.map(l=>['S'+l,bank(l)-bank(l-1)]),
-   columns:['Stage','Fortress loot','Stage loot','Cumulative'],
-   rows:levels.map(l=>[l,challenge(l*SET_SIZE-1).loot,bank(l)-bank(l-1),bank(l)]),
-   note:'Five runs through stage 10 · '+num(repeated)+' treasure  |  One run reaches that total at stage '+equivalent
+   title:'Invest value of a full stage',basis:'Three village treasures and two fortress treasures. Swipe adds up to two more. Skipped stages give none.',
+   bars:levels.map(l=>['S'+l,5*sealedCredit(l)]),
+   columns:['Stage','Sealed','Ordinary','Five sealed','With two Swipes','Panic'],
+   rows:levels.map(l=>[l,sealedCredit(l),packPrice({level:l}),5*sealedCredit(l),7*sealedCredit(l),sealedCredit(l)]),
+   note:'Panic leaves one treasure from this stage. All earlier stages stay intact. Ordinary assumes 40 power.'
   };
  },
  packs(){
   const ranks=Object.entries(RARITIES);
-  const name=k=>k[0].toUpperCase()+k.slice(1);
+  const name=rarityName;
   const power=r=>40*r.power/100;
   const sig=r=>power(r)*(r.share[0]+r.share[1])/200;
   return {
    title:'Signature and support power',basis:'Base roll 40 · Midpoint share · '+SUPPORT_COPIES.join('–')+' identical supports · Before wiring',
    bars:ranks.map(([key,r])=>[name(key),power(r),num(sig(r))+' + '+num(power(r)-sig(r)),sig(r)]),
-   columns:['Rarity','Power','Signature','Each ×3','Each ×6','Price'],
-   rows:ranks.map(([key,r])=>[name(key),power(r),r.share.join('–')+'%',...SUPPORT_COPIES.map(n=>(power(r)-sig(r))/n),'+'+pct(r.premium-100)]),
-   note:'Price premium applies to the original roll. Extra supports split the same pool.'
+   columns:['Rarity','Power','Signature','Each ×3','Each ×6','Value','Lv1 Invest','Lv1 Forge'],
+   rows:ranks.map(([key,r])=>[name(key),power(r),r.share.join('–')+'%',...SUPPORT_COPIES.map(n=>(power(r)-sig(r))/n),'+'+pct(r.premium-100),packPrice({level:1,rarity:key}),packPrice({level:1,rarity:key},true)]),
+   note:'Value premium applies to the original roll. Extra supports split the same pool.'
   };
  },
  fence(){
   return {
-   title:'Investment to next Fence level',basis:'40 base power · Pack at current level · Level Up from zero credit',
-   bars:levels.map(level=>['Lv '+level,levelGoal(level)]),
-   columns:['Level','Ordinary','Reroll','Invest','Level Up','Reward','Speed'],
-   rows:fenceLevels.map(level=>[level+' → '+(level+1),packPrice({level}),rerollPrice({level}),levelGoal(level),levelUpPrice({level,progress:0}),rewardAt(level+1)?.name??'—',pct(tickSpeed(level+1)*100)])
+   title:'Investment to next Fence level',basis:'The two stacks show the credit for five sealed packs each. Apply the goal percentage to their sum.',
+   bars:levels.map(l=>['Lv '+l,levelGoal(l)]),
+   columns:['Level','This ×5','Next ×5','Goal','Reward','Speed'],
+   rows:fenceLevels.map(l=>[l+' → '+(l+1),5*sealedCredit(l),5*sealedCredit(l+1),levelGoal(l),rewardAt(l+1)?.name??'—',pct(tickSpeed(l+1)*100)]),
+   note:'Game speed includes all upgrades at the new level. Excess investment carries forward.'
+  };
+ },
+ forge(){
+  const open=levels.filter(l=>l>=FORGE_LEVEL);
+  return {
+   title:'Forge thresholds',basis:'At each Fence level, bars show the cost of Sublime. Each tier has a single total cost.',
+   bars:open.map(l=>['Lv '+l,forgeCosts(l)[3]]),
+   columns:['Fence','Sealed','Ordinary credit',...Object.keys(RARITIES).map(rarityName),'Sealed to Sublime'],
+   rows:open.map(l=>[l,sealedCredit(l,true),packPrice({level:l},true),...forgeCosts(l),Math.ceil(forgeCosts(l)[3]/sealedCredit(l,true))]),
+   note:'Credit assumes a same-level sacrifice. Ordinary uses 40 power. The Forge keeps unused credit when the Fence levels up.'
   };
  },
  runs(){
@@ -217,9 +226,9 @@ const charts={
    title:'Recorded runs · '+runs.length+' / 20',basis:'Latest first · Highest fortress cleared in each run · Original settings',
    bars:runs.map((r,i)=>['#'+(i+1)+' '+r.adventurer,best(r),best(r)<r.startingFortress?'—':num(best(r)),r.startingFortress-1]),
    columns:['Run','Gear Lv','Loops','Start','Cover used','Banked','Outcome'],
-   rows:runs.map((r,i)=>[i+1,r.gearLevel??'—',r.loops.filter(l=>l.actions.length).length,r.startingFortress,r.coverRemoved,r.result.banked,
+   rows:runs.map((r,i)=>[i+1,r.gearLevel??'—',r.loops.filter(l=>l.actions.length).length,r.startingFortress,r.coverRemoved,r.result.haul?r.result.banked:'—',
      r.result.outcome==='home'?(r.result.departure==='panic'?'Panic':'Returned'):r.result.outcome]),
-   note:runs.length?'Gold marks skipped fortresses. Cover used measures Heat removed.':'No recorded runs'
+   note:runs.length?'Gold marks skips. Banked counts treasures. Earlier currency runs show a dash.':'No recorded runs'
   };
  }
 };
@@ -258,9 +267,9 @@ function renderChart(){
 }
 function render(){
  for(const input of inputs){
-  const factor=byId(input===goalInput?'goal-factor':input.id+'-factor');
+  const factor=byId(input.id+'-factor');
   if(!factor)continue;
-  const growth=['difficulty','increase','growth','fenceGrowth'].includes(input.id);
+  const growth=['difficulty','increase','growth'].includes(input.id);
   factor.textContent=input.validity.valid?pct((growth?100:0)+input.valueAsNumber):'—';
  }
  const invalid=inputs.find(input=>!input.validity.valid);
@@ -299,12 +308,6 @@ document.addEventListener('input', event => {
 });
 function apply(values) {
   baseline = values;
-  const legacy=values.fenceGrowth!==undefined;
-  goalInput.id=legacy?'fenceGrowth':'fencePercent';
-  goalInput.min=legacy?0:1;
-  goalInput.max=legacy?50:1000;
-  byId('goal-label').textContent=legacy?'Fence growth':'Fence investment';
-  byId('goal-basis').textContent=legacy?'of the previous increment, starting at 15':'of treasure from this stage and the previous three, minimum 15';
   inputs.forEach(input => input.value = Math.round(values[input.id]));
   render();
 }
@@ -328,7 +331,7 @@ function download(name, value) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 }
-byId('save').onclick = () => download('lootloops-tuning.json',{revision:'cover-heat-v1',fenceModel:baseline.fenceGrowth!==undefined?'independent-fence-growth':'four-set-investment', parameters:settings()});
+byId('save').onclick = () => download('lootloops-tuning.json',{revision:'haul-v1', parameters:settings()});
 apply(DEFAULT_TUNING);
 </script>
 </html>

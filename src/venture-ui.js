@@ -1,7 +1,29 @@
-import {attributeIcon,glyphValue} from './attribute-icons.js';
+import {attributeIcon,sealedPackIcon,glyphValue} from './attribute-icons.js';
 import {heatRate,inFortress,maxHeat,ventureProgress} from './quest.js';
 const statusIcon=path=>`<svg class="status-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg>`;
 export const homeIcon=statusIcon('M2 11 12 3 22 11 M5 9v12h5v-7h4v7h5V9');
+
+export function carriedTreasure(value){
+ return `<span class="treasure-count" aria-label="${value} treasure carried">${sealedPackIcon}${glyphValue(value)}</span>`;
+}
+
+// Use the actual winning step, including any laps it just completed.
+// Only the counters interpolate. Quest timing and saved fatigue never change.
+export function recoveryFrame(q,partial,reducedMotion){
+ const age=q.elapsed-q.clearedAt+Math.max(0,partial);
+ if(!(age>=0&&age<1900))return null;
+ const last=q.run?.fortresses?.at(-1);
+ const before=last?.fatigue;
+ if(!before?.some(Boolean))return null;
+ const opacity=reducedMotion?1:Math.min(age/90,1,(1900-age)/1150);
+ const duration=Math.min(650,q.nextTickMs);
+ const counting=!reducedMotion&&last.tick===q.tick&&age<duration;
+ const values=counting?before.map((from,i)=>{
+  const end=q.loops[i].laps;
+  return end+Math.round((from-end)*(1-age/duration));
+ }):null;
+ return {opacity,values};
+}
 
 const progressColors={sneak:'#ffcf58',fortress:'#ff6441',exfil:'#5db8ff'};
 export function ventureMeter(track,reducedMotion){
@@ -46,6 +68,7 @@ export function kitSummary(name,count,level,best=0){
 // Keep the DOM stable between beats. Both portrait sizes use the slot's clock,
 // including any fractional wait left over when the browser resumed.
 const displays=new WeakMap();
+const clearFadeMs=340;
 export function updateMeter(host,q,partial){
  let view=displays.get(host);
  if(!view||view.q!==q){
@@ -59,9 +82,9 @@ export function updateMeter(host,q,partial){
   if(view.meter){
    const meter=view.meter;
    view.meter=null;
-   if(q.clearedAt!=null&&time-q.clearedAt<1300){
+   if(q.clearedAt!=null&&time-q.clearedAt<clearFadeMs){
     meter.classList.add('cleared');
-    setTimeout(()=>meter.remove(),1300);
+    setTimeout(()=>meter.remove(),clearFadeMs);
    }else meter.remove();
   }
   return;
@@ -74,7 +97,7 @@ export function updateMeter(host,q,partial){
   if(view.meter&&view.level!==q.defeated){
    const old=view.meter;
    old.classList.add('cleared');
-   setTimeout(()=>old.remove(),1300);
+   setTimeout(()=>old.remove(),clearFadeMs);
   }else view.meter?.remove();
   host.append(meter);
   Object.assign(view,{meter,level:q.defeated,fill:meter.querySelector('.alert-fill')});

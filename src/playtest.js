@@ -29,7 +29,7 @@ export function runRecord(q,outcome=q.phase,partialMs=0){
   result:{outcome,departure:q.panicAt!=null?'panic':q.returnTick!=null?'return':null,
     questMs:q.elapsed+partialMs-returnMs,returnMs,ticks:q.returnTick??q.tick,
     defeated:q.defeated,stage:questStage(q),damage:q.damage,heat:q.heat+pending*heatRate(q)/1000,fortressMs:q.fortressMs+pending,
-    earned:q.earned??q.treasure,carried:q.treasure,banked:q.secured}
+    haul:{...q.haul},earned:q.earned??q.treasure,carried:q.treasure,banked:q.secured}
  };
 }
 // Reserve space for ongoing adventures. Evict completed puzzles by embark time.
@@ -42,7 +42,7 @@ export function playtestData(completed,slots,walls,now){
  slots.forEach((q,i)=>{
   if(q?.run)runs.push(runRecord(q,q.phase,Math.max(0,now-walls[i])));
  });
- return {format:'lootloops-heat-v1',exportedAt:new Date(now).toISOString(),
+ return {format:'lootloops-haul-v1',exportedAt:new Date(now).toISOString(),
    glyphs:{sword:'Sneak',exfil:'Cover',sprint:'Rush'},
    runs:runs.sort((a,b)=>b.committedAt.localeCompare(a.committedAt))};
 }

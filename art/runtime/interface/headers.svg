@@ -11,9 +11,12 @@
   <path d="M5 10l11 6 11-6M9 26v-7h14v7z" fill="#366557"/>
   <path d="M14 12h4v5h-4z" fill="#fff0bd"/>
  </g>
- <g transform="translate(0 64)" fill="#9acbff">
-  <path d="M2 14l1-5q1-4 6-4h14q5 0 6 4l1 5v14H2z"/>
-  <path d="M8 6v21m16-21v21M2 14h28M3 18h26" fill="none"/>
-  <path d="M13 13h6v8h-6z" fill="#fff0bd"/>
+ <g transform="translate(0 64)">
+  <rect x="4" y="1" width="24" height="30" rx="4" fill="#9acbff"/>
+  <rect x="6.5" y="3.5" width="19" height="25" rx="2" fill="#1d364b" stroke="none"/>
+  <path d="M14 5h2.5l-1.5 4h-2.5zm4 0h2.5L19 9h-2.5z" fill="#fff0bd" stroke="none"/>
+  <rect x="8" y="10.5" width="8" height="16.5" rx="2" fill="#cae6ff" stroke="none"/>
+  <rect x="17.5" y="10.5" width="6.5" height="12" rx="1.5" fill="#9acbff" stroke="none"/>
+  <path d="M17.5 24H24v3h-6.5z" fill="#9acbff" stroke="none"/>
  </g>
 </svg>

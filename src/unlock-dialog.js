@@ -1,4 +1,5 @@
-import {attributeIcon,glyphValue} from './attribute-icons.js';
+import {forgeExample,qualityRow} from './market.js';
+import {attributeIcon,sealedPackIcon,glyphValue} from './attribute-icons.js';
 import {GLYPHS} from './glyphs.js';
 import {CHARACTER_ART} from './illustrations.js';
 import {descriptions,portrait,tileTypes} from './field-guide.js';
@@ -7,7 +8,7 @@ import {SPEED_BONUS,rewardAt,specialties,stashCapacity,tickSpeed} from './unlock
 
 const comparisons={
  riposte:['Challenge','10 Sneak','Fortress','20 Sneak'],
- swipe:['Treasure','10','Winning tick','15'],
+ swipe:['Fortress',sealedPackIcon+' 2','With Swipe',sealedPackIcon+' 3'],
  focus:['Sneak','10','Focus 20','12'],
  panache:['Other loop','10 Sneak','Panache 100','20 Sneak']
 };
@@ -15,8 +16,14 @@ const gameRate=level=>glyphValue(tickSpeed(level)*100)+'%';
 
 export function unlockDetails({level,slots=stashCapacity(level)}){
  const {kind,key,name,index}=rewardAt(level);
+ if(kind==='facility')return {
+  type:'facility',category:'New facility',title:name,color:'#d5aeff',
+  picture:forgeExample,
+  copy:'Sacrifice treasures or unused packs to forge a new pack at your Fence level.',
+  detail:'The more you contribute, the rarer the pack you can forge.'
+ };
  if(kind==='stash')return {
-  type:'stash',category:'Stash upgrade',title:'+1 Stash slot',color:'#d2e3ef',
+  type:'stash',category:'Equipment Stash',title:'+1 Stash slot',color:'#d2e3ef',
   comparison:['Before',glyphValue(slots-1)+' slots','Now',glyphValue(slots)+' slots']
  };
  if(kind==='speed')return {
@@ -50,7 +57,7 @@ export function unlockDetails({level,slots=stashCapacity(level)}){
 }
 
 export function showUnlockDialog(dialog,entry,drawTile){
- const {type,category,title,color,picture,copy,comparison,bonus,tiles}=unlockDetails(entry);
+ const {type,category,title,color,picture,copy,detail,comparison,bonus,tiles}=unlockDetails(entry);
  dialog.style.setProperty('--tint',color);
  dialog.dataset.type=type;
  const pair=comparison?`<div class="comparison"><div>${comparison[0]}<b>${comparison[1]}</b></div>
@@ -58,6 +65,7 @@ export function showUnlockDialog(dialog,entry,drawTile){
  dialog.innerHTML=`<header><strong>${category}</strong><span>Fence <span class="level-prefix">Lv</span>${glyphValue(entry.level)}</span></header>
   ${picture?`<div class="picture">${picture}</div>`:''}
   <form method="dialog"><h2 id="unlock-title">${title}</h2>${copy?`<p>${copy}</p>`:''}
+  ${detail?`<p>${detail}</p><div class="tiers">${qualityRow}</div>`:''}
   ${bonus?`<strong class="bonus">${bonus}</strong>`:''}${pair}<button class="primary" autofocus>Continue</button></form>`;
  if(tiles){
   const ctx=dialog.querySelector('canvas').getContext('2d');

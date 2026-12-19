@@ -26,6 +26,16 @@ function shape(key) {
   return `<path fill="${color}" fill-rule="evenodd" d="${path}"/>` +
     (inset ? `<path fill="black" d="${inset}"/>` : '');
 }
+// The sealed Stash pack marks carried loot. The star coin marks value.
+export const sealedPackIcon=`<svg class="icon-sealed-pack" viewBox="0 0 26 32" aria-hidden="true">
+ <rect x="1" y="1" width="24" height="30" rx="4" fill="#51311f" stroke="#f4cd90" stroke-width="2"/>
+ <rect x="4" y="5" width="8" height="22" rx="2" fill="#c58a50"/>
+ <rect x="15" y="5" width="7" height="17" rx="2" fill="#c58a50"/>
+ <path d="M15 24H22V27H15Z" fill="#c58a50"/>
+ <path d="M11 0H15V32H11ZM0 14H26V18H0Z" fill="#ffe0a4"/>
+ <circle cx="13" cy="16" r="7" fill="#d73528" stroke="#702017" stroke-width="1.5"/>
+ <path d="M13 11Q14 15 18 16Q14 17 13 21Q12 17 8 16Q12 15 13 11Z" fill="#fff0bc"/>
+</svg>`;
 export function attributeIcon(key) {
   return `<svg class="attribute-icon icon-${key}" viewBox="0 0 32 32" aria-hidden="true">${shape(key)}</svg>`;
 }

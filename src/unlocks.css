@@ -19,6 +19,7 @@
 #unlock[data-type="adventurer"] p{font-size:17px}
 #unlock .bonus{color:var(--tint);font-size:21px}
 #unlock .comparison{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:14px 0;background:#101d21;border-radius:9px;font-size:17px;color:#a6b9bd;font-weight:600}
+#unlock .icon-sealed-pack{width:1em;height:1.23em;vertical-align:-.22em}
 #unlock .comparison span{font-size:28px}
 #unlock .comparison b{display:block;font-size:25px;color:white;margin-top:2px}
 #unlock .comparison div:last-child b{color:var(--tint)}

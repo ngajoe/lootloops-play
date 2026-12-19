@@ -1,5 +1,5 @@
 import {BRAMBLE_ART,ALERT_ART,CHARACTER_ART} from './illustrations.js';
-import {attributeBadge,attributeIcon} from './attribute-icons.js';
+import {attributeBadge,attributeIcon, sealedPackIcon} from './attribute-icons.js';
 import {createPackCard,investmentIcon} from './pack-card.js';
 import {PACKS} from './packs.js';
 import {analyze} from './engine.js';
@@ -17,23 +17,23 @@ export const lessons={
  ]},
  glyphs:{title:'Activating Glyphs',pages:[
   ['Light up a tile','A loop through the middle of a tile activates its glyph for the entire tile. Now every loop passing through will earn its bonus.','active'],
-  ['Three ways to help','Sneak defeats challenges and earns treasure. Rush speeds up progress. Cover reduces Heat in fortresses.','glyphs']
+  ['Three ways to help','Sneak clears villages and fortresses. Rush speeds up progress. Cover reduces Heat in fortresses.','glyphs']
  ]},
  ready:{title:'Ready to Depart',pages:[
   ['Check your loops','Your forecast shows what your loops produce in 60 seconds. Embark to begin your adventure or Scuttle to build a new circuit.',BRAMBLE_ART.ready[0]]
  ]},
  venture:{title:'On Adventure',pages:[
-  ['Follow the beat','Each loop advances one step per beat. Every completed lap adds another beat of rest. Longer loops tire less often.','beats'],
-  ['Bring the treasure home',`Choose Return to bring your treasure home in ${RETURN_MS/1000} seconds. Abandoning leaves it all behind.`,BRAMBLE_ART.exfil[0]]
+  ['The Action Track','Each loop moves one step at a time. Every lap adds one more step of rest. Longer loops tire less often.','beats'],
+  ['Bring your treasure home',`Each stage hides three treasures in villages and two in the fortress. Return takes ${RETURN_MS/1000} seconds. Abandon comes home immediately and forfeits this venture’s loot.`,BRAMBLE_ART.exfil[0]]
  ]},
  fortress:{title:'The Fortress',pages:[
   ['Heat',`Heat builds up in each stage’s final challenge, the fortress. Cover pushes it back. Bramble can handle ${BRAMBLE_CAPACITY_BONUS}% more Heat than the rest of the crew.`,CHARACTER_ART.Bramble.fortress.sword[0]],
-  ['Panic',()=>`When Heat fills the bar, your adventurer flees with half the treasure. Clear the fortress to reset Heat${tuning.fatigueRecovery?' and reduce fatigue by '+tuning.fatigueRecovery+'% on every loop':''}.`,ALERT_ART.Bramble]
+  ['Panic',()=>`At full Heat you flee with one treasure from this stage and everything from earlier stages. Clear the fortress to reset Heat${tuning.fatigueRecovery?' and reduce fatigue by '+tuning.fatigueRecovery+'% on every loop':''}.`,ALERT_ART.Bramble]
  ]},
  fence:{title:'The Hideout',pages:[
-  ['Pack your next kit','Each pack contains a powerful signature tile and one or more copies of a support tile. Swap packs from your Stash to change your next circuit.','kit'],
-  ['The Fence','Spend treasure on stronger packs. Higher levels improve glyph power. Rarer packs concentrate more power in their signature.','offers'],
-  ['Invest','Give up unwanted packs to level up the Fence and unlock new adventurers, glyphs and equipment.','invest']
+  ['Pack your next kit','Each pack contains a powerful signature tile and one or more copies of a support tile. Swap packs from your Equipment Stash to change your next circuit.','kit'],
+  ['Your Haul','Drag a treasure into a free Equipment Stash slot to open it. The lowest level opens first. Each treasure holds one pack.','haul'],
+  ['Invest','Drag a treasure or spare pack to Invest to level up the Fence. Sealed treasures earn extra credit on average. All takes only the lowest level.','invest']
  ]}
 };
 
@@ -96,11 +96,12 @@ function diagram(kind,drawTile){
  return canvas;
 }
 
-function illustrate(host,art,drawTile,offers){
+function illustrate(host,art,drawTile){
  if(['rotate','loop','active'].includes(art))host.append(diagram(art,drawTile));
- else if(art==='kit'||art==='offers'||art==='invest'){
-  const packs=art==='kit'?PACKS.slice(0,3):art==='invest'?[PACKS[5]]:offers.slice(0,3).map(o=>o.pack);
-  for(const pack of packs)host.append(createPackCard(pack,drawTile,{offer:art==='offers'}));
+ else if(art==='kit'||art==='haul'||art==='invest'){
+  const packs=art==='kit'?PACKS.slice(0,3):[PACKS[5]];
+  if(art==='haul')host.innerHTML=sealedPackIcon+'<span class="exchange">→</span>';
+  for(const pack of packs)host.append(createPackCard(pack,drawTile));
   if(art==='invest')host.insertAdjacentHTML('beforeend','<span class="exchange">→</span>'+investmentIcon);
  }else if(art==='glyphs'){
   host.innerHTML=['Sneak','Rush','Cover'].map((label,i)=>'<strong>'+attributeIcon(['sword','sprint','exfil'][i])+label+'</strong>').join('');
@@ -129,14 +130,14 @@ export function tutorialDialog(drawTile,onChange){
   const action=e.target.closest('button')?.dataset.action;
   if(action)onChange(action);
  };
- return (progress,offers)=>{
+ return (progress)=>{
   if(!progress.current){dialog.close();return;}
   const {title,pages}=lessons[progress.current],index=progress.page;
   const [heading,copy,art]=pages[index];
   find('header strong').textContent=title;
   const host=find('.lesson-art');
   host.replaceChildren();
-  illustrate(host,art,drawTile,offers);
+  illustrate(host,art,drawTile);
   find('h2').textContent=heading;
   find('p').textContent=typeof copy==='function'?copy():copy;
   find('footer span').innerHTML=pages.length===1?'':pages.map((_,i)=>'<i class="'+(index===i?'active':'')+'"></i>').join('');

@@ -106,7 +106,9 @@ function advanceClock(q,ms,cover=0){
    q.heat=maxHeat(q);
    q.panicAt=q.elapsed;
    q.earned=q.treasure;
-   q.treasure=Math.ceil(q.treasure/2);
+   const level=questStage(q).level;
+   const lost=Math.max(0,(q.haul[level]??0)-1);
+   if(lost){q.haul[level]=1;q.treasure-=lost;}
    beginExfil(q);
  }
 }
@@ -120,13 +122,18 @@ export function ventureRoll(seed,tick,index,key){
   h=Math.imul(h^(h>>>15),0x846ca68b);
   return ((h^(h>>>16))>>>0)/2**32;
 }
+// The six permutations of gaps 1, 2 and 4, expressed as village numbers.
+const drops=[[4,6,7],[1,5,7],[2,3,7],[2,6,7],[4,5,7],[1,3,7]];
+export function villageDrops(seed,level){
+ return drops[Math.floor(ventureRoll(seed,level,0,'haul')*drops.length)];
+}
 export function startQuest(analysis,speed=1,adventurer='Bramble',rules={}) {
   const gameSpeed=speed;
   speed=ventureSpeed(adventurer,analysis.loops,speed);
   return {
     gameSpeed,timingVersion:TIMING_VERSION,
     extraDraws:adventurer==='Sylvie'?rules.extraDraws??0:0,
-    seed:rules.seed??0,adventurer,phase:'questing',tick:0,defeated:0,damage:0,treasure:0,secured:0,remaining:0,sprint:0,speed,nextTickMs:TICK_MS/speed,
+    seed:rules.seed??0,adventurer,phase:'questing',tick:0,defeated:0,damage:0,haul:{},treasure:0,secured:0,remaining:0,sprint:0,speed,nextTickMs:TICK_MS/speed,
     loops:analysis.loops.map(loop=>({actions:structuredClone(loop.rewards),sharedCells:adventurer==='Flick'?[...(loop.sharedCells??[])]:[],startPort:loop.startPort,index:0,laps:0,wait:0,lastIndex:null,multiplier:1})),
     lastActions:[],lastEffects:{attack:0,exfil:0,sprint:0},
   };
@@ -284,12 +291,13 @@ function resolveTick(quest,sneakMultiplier) {
   quest.damage=roundPoints(quest.damage+attack);
   if(quest.damage>=stage.target){
     quest.defeated++;
-    quest.treasure+=stage.loot;
-    if(swipe){
-      // Round the cumulative 50% bonus, keeping odd awards fair across ticks.
-      const eligible=quest.swipeLoot||0;
-      quest.swipeLoot=eligible+stage.loot;
-      quest.treasure+=Math.round(quest.swipeLoot/2)-Math.round(eligible/2);
+    const regular=stage.boss?2:Number(villageDrops(quest.seed,stage.level).includes(stage.index+1));
+    const stolen=swipe&&(quest.swipes??0)<2?1:0;
+    quest.swipes=stage.boss?0:(quest.swipes??0)+stolen;
+    const gained=regular+stolen;
+    if(gained){
+      quest.haul[stage.level]=(quest.haul[stage.level]??0)+gained;
+      quest.treasure+=gained;
     }
     // Only earlier Distract contributions survive the challenge boundary.
     quest.damage=quest.futureDamage?.[quest.defeated]||0;

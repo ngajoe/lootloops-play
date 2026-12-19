@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101b20"><meta name="description" content="Build circuits and lead a woodland crew on treasure heists.">
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./icons/icon-192.png"><link rel="stylesheet" href="./src/style.css"><link rel="stylesheet" href="./src/unlocks.css"><title>LootLoops</title>
+<style>body.launching,body.launching #title-screen{visibility:hidden}</style>
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./icons/icon-192.png"><link rel="stylesheet" href="./src/style.css"><link rel="stylesheet" href="./src/unlocks.css"><link rel="stylesheet" href="./src/market.css"><title>LootLoops</title>
 </head>
 <body class="launching">
 <header class="titlebar">
@@ -38,15 +39,18 @@
   </button>
   <div id="fence-content">
     <div class="fence-market">
-      <div>
-        <div id="fence-offers"></div>
-        <div class="reroll-row">
-          <button id="fence-reroll" aria-describedby="reroll-credit">Reroll</button>
-          <span id="reroll-credit"></span>
-        </div>
-      </div>
-      <div class="investment-column">
-        <button id="invest-pack" aria-label="Invest selected Stash pack">
+      <span id="forge-title" class="market-title forge">Forge</span>
+      <span id="haul-title" class="market-title haul">Haul</span>
+      <span class="market-title invest">Invest</span>
+      <button id="forge-all" data-destination="forge" class="bulk" hidden></button>
+      <button id="forge-pack" data-source="forge" data-destination="forge" class="parcel forge"></button>
+      <button id="haul-pack" data-source="haul" class="parcel haul"></button>
+      <button id="invest-all" data-destination="invest" class="bulk" hidden></button>
+      <span id="forge-down" class="cue forge"></span>
+      <span id="haul-down" class="cue haul"></span>
+      <span id="haul-left" class="cue side"></span>
+      <span id="haul-right" class="cue side"></span>
+        <button id="invest-pack" class="parcel invest" data-destination="invest" aria-label="Invest selected Stash pack">
           <svg viewBox="0 0 48 48" width="54" height="54" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
             <g class="broken-pack">
               <g fill="currentColor" fill-opacity=".14">
@@ -58,16 +62,13 @@
             <g class="invest-lock"><rect x="12" y="20" width="24" height="18" rx="4"/><path d="M17 20v-5a7 7 0 0 1 14 0v5M24 27v4"/></g>
           </svg>
           <span class="invest-caption">
-            <small aria-hidden="true">DRAG HERE TO</small>
-            <strong id="invest-label">Invest</strong>
+            <small aria-hidden="true">DRAG HERE</small>
           </span>
         </button>
-        <button id="fence-level-up" disabled>Level Up</button>
+
         <span id="fence-next">
-          <span id="fence-next-level"><span class="level-prefix">Lv</span><span id="fence-prize-level"></span></span>
           <span id="fence-next-label"></span>
         </span>
-      </div>
     </div>
   </div>
 </section>
@@ -78,7 +79,7 @@
   </section>
   <section id="outfit-inventory" aria-labelledby="inventory-heading">
     <div class="inventory-bar">
-      <h2 id="inventory-heading" class="fixed-section-heading">Stash 0/5</h2>
+      <h2 id="inventory-heading" class="fixed-section-heading">Equipment Stash 0/5</h2>
       <button type="button" id="inventory-sort" aria-controls="pack-inventory">
         <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M9 16V2M3 8l6-6 6 6"/></svg>
         <span id="inventory-sort-label">Value</span>
@@ -92,29 +93,35 @@
   <div id="quest-slots" hidden role="group" aria-label="Adventurers"></div>
   <section id="quest-detail" aria-label="Selected adventurer">
    <button id="portrait" aria-controls="quest-slots" aria-expanded="false">
-    <strong id="adventurer-name"></strong><span id="activity"></span>
+    <span id="activity"></span>
    </button>
    <div class="adventurer-rows">
-    <div class="slot-bar">
-     <button id="slot-toggle" aria-expanded="false" aria-controls="adventure-detail"><span id="venture-progress" aria-hidden="true" hidden><span></span></span><span id="slot-summary">Home</span><span class="chevron" aria-hidden="true">⌄</span></button>
-    <div class="slot-action" id="scuttle-action" hidden>
-    <button id="scuttle-cover" class="covered" aria-label="Uncover Scuttle">Scuttle</button>
-    <div id="scuttle-open" hidden><button id="scuttle">Scuttle</button><button id="close-scuttle" aria-label="Close Scuttle cover">×</button></div>
-    </div>
-    <div class="slot-action">
-      <button id="action-cover" class="covered" aria-label="Uncover Embark">Embark</button>
-      <div id="action-open" hidden><button id="quest-action" class="primary">Embark</button><button id="close-cover" aria-label="Close action cover">×</button></div>
-    </div>
-    </div>
     <button id="loops-toggle" aria-expanded="false" aria-controls="craft-preview"><span id="workshop-summary"></span><span class="chevron" aria-hidden="true">⌄</span></button>
+    <div class="slot-bar">
+     <button id="slot-toggle" aria-expanded="false" aria-controls="adventure-detail"><span id="venture-progress" aria-hidden="true" hidden><span></span></span><span id="slot-summary">Home</span>
+       <svg class="track-toggle-icon" viewBox="0 0 48 28" aria-hidden="true" fill="currentColor">
+        <path d="M6 9h5v10H6zm8-5h5v20h-5zm8 4h5v12h-5z"/>
+        <path class="track-arrow" d="m32 11 6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+       </svg></button>
+    <div class="slot-action" id="venture-action">
+      <button id="action-cover" class="covered" aria-controls="action-open" aria-expanded="false" aria-label="Uncover Embark">Embark</button>
+      <div id="action-open" inert><button id="quest-action" class="primary">Embark</button><button id="close-cover" aria-label="Close action cover">×</button></div>
+    </div>
+    </div>
    </div>
   </section>
   <section id="adventure-detail" hidden>
-   <h2>Adventure</h2><div id="quest-tracks"></div>
+   <h2>Action Track</h2><div id="quest-tracks"></div>
   </section>
   <section id="craft-preview" hidden>
    <h2 id="preview-title">Crafting</h2>
    <div id="workshop-detail" aria-label="Circuit summary"><div id="circuits"></div></div>
+   <div id="prepared-actions" hidden>
+    <div class="slot-action" id="scuttle-action">
+     <button id="scuttle-cover" class="covered" aria-controls="scuttle-open" aria-expanded="false" aria-label="Uncover Scuttle">Scuttle</button>
+     <div id="scuttle-open" inert><button id="scuttle">Scuttle</button><button id="close-scuttle" aria-label="Close Scuttle cover">×</button></div>
+    </div>
+   </div>
   </section>
   <section id="craft-board" aria-label="Board">
   <section class="workbench" aria-label="Circuit construction grid">
@@ -141,8 +148,8 @@
 <dialog id="unlock" aria-labelledby="unlock-title"></dialog>
 <dialog id="confirm-dialog"><h2 id="confirm-title"></h2><p id="confirm-description">Previously committed snapshots remain saved on this device.</p><div class="dialog-actions"><button id="cancel-confirm">Cancel</button><button id="accept-confirm" class="primary">Continue</button></div></dialog>
 <dialog id="title-screen" aria-labelledby="game-title">
-  <img id="title-sky" src="./art/runtime/title/sky.webp" alt="">
-  <h1 id="game-title"><img src="./art/concepts/lootloops-logo-study-v2.webp" alt="LootLoops" width="540" height="270"></h1>
+  <img id="title-sky" fetchpriority="high" src="./art/runtime/title/sky.webp" alt="">
+  <h1 id="game-title"><img fetchpriority="high" src="./art/concepts/lootloops-logo-study-v2.webp" alt="LootLoops" width="540" height="270"></h1>
   <div id="campfire"></div>
   <form method="dialog"><button class="primary" autofocus>Continue</button></form>
 </dialog>
