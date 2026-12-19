@@ -24,8 +24,8 @@ export function unlockDetails({level,crew,slots=stashCapacity(level)}){
  if(kind==='facility')return {
   type:'facility',category:'New facility',title:name,color:'#d5aeff',
   picture:forgeExample,
-  copy:'Sacrifice treasures or unused packs to forge a new pack at your Fence level.',
-  detail:'The more you contribute, the rarer the pack you can forge.'
+  copy:'You can Forge a Pack at the current Fence level by discarding used Packs or new Treasure.',
+  detail:'Discarding more will increase the new Pack\'s quality. Any leftover credit will carry over.'
  };
  if(kind==='stash')return {
   type:'stash',category:'Equipment Stash',title:'+1 Stash slot',color:'#d2e3ef',

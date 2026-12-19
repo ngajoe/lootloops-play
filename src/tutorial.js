@@ -3,9 +3,7 @@ import {attributeBadge,attributeIcon, sealedPackIcon} from './attribute-icons.js
 import {createPackCard,investmentIcon} from './pack-card.js';
 import {PACKS} from './packs.js';
 import {analyze} from './engine.js';
-import {BRAMBLE_CAPACITY_BONUS} from './unlocks.js';
-import {tuning} from './progression.js';
-import {RETURN_MS,inFortress} from './quest.js';
+import {inFortress} from './quest.js';
 
 export const lessons={
  build:{title:'Building a Circuit',pages:[
@@ -23,17 +21,17 @@ export const lessons={
   ['Check your loops','Your forecast shows what your loops produce in 60 seconds. Embark to begin your adventure or Scuttle to build a new circuit.',BRAMBLE_ART.ready[0]]
  ]},
  venture:{title:'On Adventure',pages:[
-  ['The Action Track','Each loop moves one step at a time. Every lap adds one more step of rest. Longer loops tire less often.','beats'],
-  ['Bring your treasure home',`Each stage hides three treasures in villages and two in the fortress. Return takes ${RETURN_MS/1000} seconds. Abandon comes home immediately and forfeits this venture’s loot.`,BRAMBLE_ART.exfil[0]]
+  ['The Action Track','Sneaking is hard work: Each loop takes one step longer after every lap as the adventurer tires. The bar gives a five-step summary.','beats'],
+  ['Bring your treasure home',"You'll keep your five best treasures and convert the rest to Spoils that level up your Hideout. Returning takes a bit of time, but you can Abandon all your goods to get home immediately.",BRAMBLE_ART.exfil[0]]
  ]},
  fortress:{title:'The Fortress',pages:[
-  ['Heat',`Heat builds up in each stage’s final challenge, the fortress. Cover pushes it back. Bramble can handle ${BRAMBLE_CAPACITY_BONUS}% more Heat than the rest of the crew.`,CHARACTER_ART.Bramble.fortress.sword[0]],
-  ['Panic',()=>`At full Heat you flee with one treasure from this stage and everything from earlier stages. Clear the fortress to reset Heat${tuning.fatigueRecovery?' and reduce fatigue by '+tuning.fatigueRecovery+'% on every loop':''}.`,ALERT_ART.Bramble]
+  ['Heat','Heat builds in the stage Fortress, but Cover can lower this amount.',CHARACTER_ART.Bramble.fortress.sword[0]],
+  ['Panic','If the Heat meter fills, your adventurer panics! You lose all but one Treasure and half of your Spoils.',ALERT_ART.Bramble]
  ]},
  fence:{title:'The Hideout',pages:[
-  ['Pack your next kit','Each pack contains a powerful signature tile and one or more copies of a support tile. Swap packs from your Equipment Stash to change your next circuit.','kit'],
-  ['Your Haul','Drag a treasure into a free Equipment Stash slot to open it. The lowest level opens first. Each treasure holds one pack.','haul'],
-  ['Invest','Drag treasure or spare packs to Invest to level up the Fence. A drag spends the lowest stack, or just one pack if it’s your last level.','invest']
+  ['Pack your next kit','Each pack has one signature tile and several support tiles. You can swap Packs with your Stash to improve your kit.','kit'],
+  ['Your Haul','Drag a Treasure to your Stash to reveal it, or you may Invest it directly.','haul'],
+  ['Invest','Investing Spoils and Packs makes your Hideout better, opening new options and attracting new talent.','invest']
  ]}
 };
 

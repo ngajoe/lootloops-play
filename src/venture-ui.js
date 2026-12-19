@@ -1,5 +1,6 @@
+import {CARRY_LIMIT} from "./progression.js";
 import {attributeIcon,sealedPackIcon,glyphValue} from './attribute-icons.js';
-import {heatRate,inFortress,maxHeat,ventureProgress} from './quest.js';
+import {estimateReturnMs,heatRate,inFortress,maxHeat,ventureProgress} from './quest.js';
 const statusIcon=path=>`<svg class="status-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg>`;
 export const homeIcon=statusIcon('M2 11 12 3 22 11 M5 9v12h5v-7h4v7h5V9');
 
@@ -104,4 +105,143 @@ export function updateMeter(host,q,partial){
  }
  const progress=(q.heat+Math.max(0,partial)*q.gameSpeed*heatRate(q)/1000)/maxHeat(q);
  view.fill.style.transform=`scaleX(${Math.max(0,Math.min(1,progress))})`;
+}
+
+// Five completed steps, including rests. Each hit is already capped at the
+// actual damage it dealt, including Distract on future challenges.
+export function recentOutput(q){
+ const totals=[0,0,0];
+ for(const step of q.history??[]){
+  if(step.tick<=(q.returnTick??q.tick)-5)continue;
+  totals[0]+=step.sneak??0;
+  totals[1]+=step.cover??0;
+  totals[2]+=step.rush??0;
+ }
+ return totals.map(Math.round);
+}
+
+const lock='<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#ffe2a0" stroke="#271d18" stroke-width="1.5"/><path d="M7 9V7a3 3 0 0 1 6 0v2" stroke="#382712" stroke-width="2" fill="none"/><rect x="5" y="8" width="10" height="7" rx="1.5" fill="#382712"/></svg>';
+function levels(haul){
+ return Object.entries(haul).reverse().flatMap(([level,n])=>Array(Math.min(n,CARRY_LIMIT)).fill(Number(level))).slice(0,CARRY_LIMIT);
+}
+
+function pilferEffect(icon,success,reduced){
+ for(const node of icon.querySelectorAll('i'))node.remove();
+ for(const anim of icon.getAnimations({subtree:true}))anim.cancel();
+ icon.querySelector('svg').animate([{opacity:1,filter:'drop-shadow(0 0 6px #ffd53e)'},{opacity:1,offset:.55},{opacity:.35}],{duration:520});
+ if(reduced)return;
+ icon.querySelector('b span').animate([{transform:'translateX(-100%)'},{transform:'translateX(100%)'}],{duration:380});
+ if(!success)return;
+ for(let i=0;i<14;i++){
+  const star=document.createElement('i'),angle=i*2.4;
+  icon.append(star);
+  const x=Math.cos(angle)*(i%2?42:30),y=Math.sin(angle)*20;
+  const burst=star.animate([{opacity:0},{opacity:1,offset:.22},{opacity:0,transform:`translate(${x}px,${y}px) rotate(80deg) scale(.25)`}],
+   {duration:580,delay:40*(i%3),fill:'both',easing:'ease-out'});
+  burst.onfinish=()=>star.remove();
+ }
+}
+
+export function ventureReadout(summary,meters,reduced){
+ meters.innerHTML=['sword','exfil','sprint'].map(key=>`<span class="output ${key}">${attributeIcon(key)}<span></span></span>`).join('')+
+  `<span class="pilfer">${attributeIcon('swipe')}<b><span></span></b></span>`;
+ const counters=meters.querySelectorAll('.output>span'),pilfer=meters.lastElementChild;
+ let run,previousTick,previousEarned,previousValues,slots,amount,loss,label,panic;
+ function init(){
+  summary.innerHTML=`<div class="carry">${'<span class="cargo"></span>'.repeat(CARRY_LIMIT)}<em></em>
+   <span class="spoils">${attributeIcon('treasure')}<b></b><strong hidden>−50%</strong></span></div><div class="stage-line"></div>`;
+  slots=summary.querySelectorAll('.cargo');
+  amount=summary.querySelector('.spoils b');
+  loss=summary.querySelector('.spoils strong');
+  label=summary.lastElementChild;
+  previousValues=null;panic=false;
+ }
+ function frame(q,partial){
+  if(run!==q.loops)return;
+  // Tie the lift to the return clock so switching views or pausing stays in sync.
+  if(!reduced&&q.phase==='returning'&&q.remaining-partial<=800){
+   const elapsed=800-q.remaining+partial;
+   let delay=0;
+   function lift(item){
+    const t=Math.min(1,Math.max(0,(elapsed-delay)/500));
+    item.style.transform=`translateY(${-24*t}px)`;
+    item.style.opacity=1-t*t;
+    delay+=55;
+   }
+   for(const slot of slots)if(slot.firstElementChild)lift(slot.firstElementChild);
+   if(q.spoils)lift(amount.parentElement);
+  }
+  if(q.phase==='questing'){
+   const heat=inFortress(q)?(q.heat+Math.max(0,partial)*q.gameSpeed*heatRate(q)/1000)/maxHeat(q):0;
+   summary.style.setProperty('--risk',Math.min(1,heat));
+  }else if(panic){
+   const age=Math.max(0,q.elapsed+partial-q.panicAt);
+   const t=reduced?1:Math.min(1,Math.max(0,(age-120)/1150));
+   const value=glyphValue(q.spoils+(q.beforePanic.spoils-q.spoils)*(1-t)**2);
+   if(amount.textContent!==value)amount.textContent=value;
+   loss.hidden=!q.beforePanic.spoils||age>=2100;
+   if(!loss.hidden)loss.style.opacity=reduced?1:Math.min(1,age/160,(2100-age)/500);
+   if(age>=2100)panic=false;
+  }
+ }
+ function render(q,stage,partial,active,idle){
+  if(!q){
+   run=null;summary.textContent=idle;summary.removeAttribute('aria-label');return;
+  }
+  const fresh=run!==q.loops;
+  if(fresh){init();run=q.loops;}
+  const returning=q.phase==='returning',earned=q.earned??q.treasure;
+  const gain=fresh?0:Math.min(CARRY_LIMIT,Math.max(0,earned-previousEarned));
+  const startPanic=q.beforePanic&&q.panicAt!=null&&!panic&&q.elapsed+partial-q.panicAt<2100;
+  const carried=levels(q.haul);
+  if(fresh||gain||startPanic||returning!==summary.classList.contains('returning')){
+   summary.classList.toggle('returning',returning);
+   panic=Boolean(startPanic);
+   const before=panic?levels(q.beforePanic.haul):[];
+   slots.forEach((slot,i)=>{
+    const lost=i>=carried.length&&before[i];
+    const level=carried[i]??before[i];
+    slot.replaceChildren();
+    if(!level)return;
+    const card=document.createElement('span');
+    card.innerHTML=sealedPackIcon+'<b>'+glyphValue(level)+'</b><i>'+(i?triangle(true):lock)+'</i>';
+    slot.append(card);
+    if(lost){
+     const age=q.elapsed+partial-q.panicAt;
+     if(reduced||age>800){card.remove();return;}
+     card.className="lost";
+     const fade=card.animate([{opacity:1},{opacity:0,transform:'translateY(-7px)'}],{duration:530,delay:75*(4-i)-age,fill:'both'});
+     fade.onfinish=()=>card.remove();
+    }else if(gain&&active&&!reduced){
+     card.animate([i<gain?{opacity:0,transform:'scale(.75)'}:{transform:`translateX(-${gain*35}px)`},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
+    }
+   });
+   amount.textContent=glyphValue(q.spoils??0);
+  }
+  const values=recentOutput(q);
+  const step=q.history?.at(-1);
+  const changed=active&&!fresh&&q.tick!==previousTick&&!returning;
+  counters.forEach((node,i)=>{
+   if(previousValues?.[i]===values[i])return;
+   const text=glyphValue(values[i]),old=node.firstElementChild;
+   node.replaceChildren();
+   const next=document.createElement('b');next.textContent=text;node.append(next);
+   if(!changed||reduced||!old)return;
+   const dy=values[i]>previousValues[i]?100:-100;
+   const timing={duration:Math.min(245,q.nextTickMs*.8),easing:'ease-out'};
+   node.append(old);
+   old.animate([{transform:'none'},{transform:`translateY(${-dy}%)`}],timing).onfinish=()=>old.remove();
+   next.animate([{transform:`translateY(${dy}%)`},{transform:'none'}],timing);
+   if(dy>0)next.animate([{color:'var(--flash)',textShadow:'0 0 9px var(--flash)'},{color:'inherit',textShadow:'none'}],{duration:420});
+  });
+  if(changed&&step?.swipe)pilferEffect(pilfer,step.stolen,reduced);
+  previousValues=values;previousTick=q.tick;previousEarned=earned;
+  const stageText=`${glyphValue(stage.level)}-${stage.index+1} · ${glyphValue(q.damage)}/${glyphValue(stage.target)}`;
+  label.textContent=returning?`Returning… ${Math.ceil(estimateReturnMs(q)/1000)}s`:'Stage '+stageText;
+  label.classList.toggle('long',!returning&&stageText.length>20);
+  summary.setAttribute('aria-label',label.textContent+', treasure levels '+(carried.join(', ')||'none')+', '+(q.spoils??0)+' Spoils');
+  meters.setAttribute('aria-label',`Last five steps, ${values[0]} Sneak, ${values[1]} Cover, ${values[2]} Rush${step?.swipe?(step.stolen?', Swipe succeeded':', Swipe activated'):''}`);
+  frame(q,partial);
+ }
+ return {render,frame};
 }

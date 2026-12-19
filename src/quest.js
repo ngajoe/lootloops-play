@@ -1,4 +1,4 @@
-import {challenge,SET_SIZE,roundPoints,RUSH_COST,tuning} from './progression.js';
+import {CARRY_LIMIT,saleValue,challenge,SET_SIZE,roundPoints,RUSH_COST,tuning} from './progression.js';
 
 import {affinities,AFFINITY_BONUS,BRAMBLE_CAPACITY_BONUS,BROCK_HEAT_BONUS} from './unlocks.js';
 
@@ -58,6 +58,19 @@ function heatDue(q){
  const roll=q.extraDraws?(q.nextRollAt??1000)-q.fortressMs:Infinity;
  return Math.min(time,roll)/q.gameSpeed;
 }
+// Numeric object keys enumerate in ascending order. Sell the lowest first.
+export function limitHaul(q){
+ q.earned??=q.treasure;
+ q.spoils??=0;
+ for(const level of Object.keys(q.haul)){
+  if(q.treasure<=CARRY_LIMIT)break;
+  const sold=Math.min(q.haul[level],q.treasure-CARRY_LIMIT);
+  q.spoils+=sold*saleValue(level);
+  q.treasure-=sold;
+  q.haul[level]-=sold;
+  if(!q.haul[level])delete q.haul[level];
+ }
+}
 function advanceClock(q,ms,cover=0){
  if(!q.expedition)return;
  q.elapsed+=ms;
@@ -79,10 +92,12 @@ function advanceClock(q,ms,cover=0){
  if(q.heat+1e-8>=maxHeat(q)){
    q.heat=maxHeat(q);
    q.panicAt=q.elapsed;
-   q.earned=q.treasure;
-   const level=questStage(q).level;
-   const lost=Math.max(0,(q.haul[level]??0)-1);
-   if(lost){q.haul[level]=1;q.treasure-=lost;}
+   q.earned??=q.treasure;
+   q.beforePanic={haul:q.haul,spoils:q.spoils??0};
+   const best=Object.keys(q.haul).at(-1);
+   q.haul=best?{[best]:1}:{};
+   q.treasure=best?1:0;
+   q.spoils=Math.ceil(q.beforePanic.spoils/2);
    beginExfil(q);
  }
 }
@@ -107,7 +122,7 @@ export function startQuest(analysis,speed=1,adventurer='Bramble',rules={}) {
   return {
     gameSpeed,
     extraDraws:adventurer==='Sylvie'?rules.extraDraws??0:0,
-    seed:rules.seed??0,adventurer,phase:'questing',tick:0,defeated:0,damage:0,haul:{},treasure:0,secured:0,remaining:0,sprint:0,speed,nextTickMs:TICK_MS/speed,
+    seed:rules.seed??0,adventurer,phase:'questing',tick:0,defeated:0,damage:0,haul:{},treasure:0,spoils:0,secured:0,remaining:0,sprint:0,speed,nextTickMs:TICK_MS/speed,
     loops:analysis.loops.map(loop=>({actions:structuredClone(loop.rewards),sharedCells:adventurer==='Flick'?[...(loop.sharedCells??[])]:[],startPort:loop.startPort,index:0,laps:0,wait:0,lastIndex:null,multiplier:1})),
     lastActions:[],lastEffects:{attack:0,exfil:0,sprint:0},
   };
@@ -200,6 +215,7 @@ export function tickQuest(quest){
   }
   if(fortress&&quest.defeated===previous)advanceClock(quest,ms,quest.lastEffects.exfil);
   else quest.elapsed+=ms;
+  quest.history.at(-1).cover=quest.lastCoverRemoved;
  }
  return true;
 }
@@ -252,14 +268,17 @@ function resolveTick(quest,sneakMultiplier) {
   quest.tick++;
   quest.sprint=roundPoints(quest.sprint+sprint);
   quest.history??=[];
-  quest.history.push({tick:quest.tick,actions:quest.lastActions});
-  quest.history=quest.history.filter(row=>row.tick>=quest.tick-3);
+  const step={tick:quest.tick,actions:quest.lastActions,sneak:Math.min(attack,stage.target-quest.damage),rush:sprint,swipe,stolen:0,cover:0};
+  quest.history.push(step);
+  quest.history=quest.history.filter(row=>row.tick>=quest.tick-4);
   if(distract && !stage.boss){
     quest.futureDamage??={};
     for(let i=1;i<SET_SIZE-stage.index;i++){
       const next=quest.defeated+i;
       const progress=roundPoints((quest.futureDamage[next]||0)+distract);
-      quest.futureDamage[next]=Math.min(challenge(next+(quest.skipped||0)*SET_SIZE).target-1,progress);
+      const applied=Math.min(challenge(next+(quest.skipped||0)*SET_SIZE).target-1,progress);
+      step.sneak+=applied-(quest.futureDamage[next]||0);
+      quest.futureDamage[next]=applied;
     }
   }
   quest.damage=roundPoints(quest.damage+attack);
@@ -268,10 +287,13 @@ function resolveTick(quest,sneakMultiplier) {
     const regular=stage.boss?2:Number(villageDrops(quest.seed,stage.level).includes(stage.index+1));
     const stolen=swipe&&(quest.swipes??0)<2?1:0;
     quest.swipes=stage.boss?0:(quest.swipes??0)+stolen;
+    step.stolen=stolen;
     const gained=regular+stolen;
     if(gained){
       quest.haul[stage.level]=(quest.haul[stage.level]??0)+gained;
+      quest.earned=(quest.earned??quest.treasure)+gained;
       quest.treasure+=gained;
+      limitHaul(quest);
     }
     // Only earlier Distract contributions survive the challenge boundary.
     quest.damage=quest.futureDamage?.[quest.defeated]||0;
@@ -310,8 +332,8 @@ function skipIdle(quest,count){
   quest.nextTickMs=(stock>=count?SPRINT_TICK_MS:TICK_MS)/(quest.speed??1);
   quest.lastCoverRemoved=0;
   quest.lastActions=[];quest.lastEffects={attack:0,exfil:0,sprint:0};
-  quest.history=(quest.history||[]).filter(row=>row.tick>=quest.tick-3);
-  for(let tick=quest.tick-Math.min(4,count)+1;tick<=quest.tick;tick++)quest.history.push({tick,actions:[]});
+  quest.history=(quest.history||[]).filter(row=>row.tick>=quest.tick-4);
+  for(let tick=quest.tick-Math.min(5,count)+1;tick<=quest.tick;tick++)quest.history.push({tick,actions:[],sneak:0,rush:0,swipe:false,stolen:0,cover:0});
 }
 export function advanceQuest(quest,ticks) {
   let changed=false;

@@ -108,10 +108,11 @@ summary b{float:right;font-size:13px}
 </article>
 <article><h2>Fence and Forge</h2>
 <label><span>Sealed Invest credit<small>Share of an Ordinary pack’s value at 40 power, before rounding</small></span><span class="rate"><input id="sealedPercent" type="number" min="25" max="500" required>%</span></label>
+<label><span>Spoils per sale<small>Share of the lowest-level treasure’s unrounded Invest value when you exceed five. Crew Bonus applies on arrival.</small></span><span class="rate"><input id="salePercent" type="number" min="1" max="100" required>%</span></label>
 <label><span>Forge credit<small>Share of the unrounded Invest value for either pack type</small></span><span class="rate"><input id="forgePercent" type="number" min="10" max="100" required>%</span></label>
 <label><span>Base Fence goal<small>Share of five sealed packs at this level plus five at the next level<br><span id="investment-series"></span></small></span><span class="rate"><input id="goalPercent" type="number" min="10" max="500" required>%</span></label>
 <label><span>Fence surcharge<small>Add this share of the base goal for each Fence level above 1</small></span><span class="rate"><input id="goalGrowth" type="number" min="0" max="100" required>%</span></label>
-<label><span>Crew Bonus<small>From Fence Lv 8, compound Invest and Forge credit once per adventurer whose best Fortress exceeds the Fence level</small></span><span class="rate"><input id="crewPercent" type="number" min="0" max="100" required>%</span></label>
+<label><span>Crew Bonus<small>From Fence Lv 8, compound Invest, Forge and Spoils once per adventurer whose best Fortress exceeds the Fence level</small></span><span class="rate"><input id="crewPercent" type="number" min="0" max="100" required>%</span></label>
 </article>
 </section>
 <details id="fortress-controls">
@@ -141,7 +142,7 @@ summary b{float:right;font-size:13px}
 </article>
 </main>
 <script type="module">
-import {DEFAULT_TUNING,loadTuning,challenge,rarityName,SET_SIZE,tuning,RARITIES,SUPPORT_COPIES,sneakPower,coverPower} from '../src/progression.js';
+import {saleValue,DEFAULT_TUNING,loadTuning,challenge,rarityName,SET_SIZE,tuning,RARITIES,SUPPORT_COPIES,sneakPower,coverPower} from '../src/progression.js';
 import {CREW_LEVEL,rewardAt,FORGE_LEVEL,kitLevels,tickSpeed,BRAMBLE_CAPACITY_BONUS,BROCK_HEAT_BONUS} from '../src/unlocks.js';
 import {crewMultiplier,goalSurcharge,packPrice,sealedCredit,levelGoal,forgeCosts} from '../src/fence.js';
 import {heatCapacity,recoveredFatigue,RETURN_MS} from '../src/quest.js';
@@ -186,9 +187,9 @@ const charts={
   return {
    title:'Invest value of a full stage',basis:'Three village treasures and two fortress treasures. Swipe adds up to two more. Skipped stages give none.',
    bars:levels.map(l=>['S'+l,5*sealedCredit(l)]),
-   columns:['Stage','Sealed','Ordinary','Five sealed','With two Swipes','Panic'],
-   rows:levels.map(l=>[l,sealedCredit(l),packPrice({level:l}),5*sealedCredit(l),7*sealedCredit(l),sealedCredit(l)]),
-   note:'Panic leaves one treasure from this stage. All earlier stages stay intact. Ordinary assumes 40 power.'
+   columns:['Stage','Sealed','Ordinary','Five sealed','Spoils per sale','With two Swipes'],
+   rows:levels.map(l=>[l,sealedCredit(l),packPrice({level:l}),5*sealedCredit(l),saleValue(l),5*sealedCredit(l)+2*saleValue(l)]),
+   note:'Assumes an empty start and no Crew Bonus. Panic keeps the highest-level treasure and half the Spoils, rounded up.'
   };
  },
  packs(){
@@ -210,17 +211,17 @@ const charts={
    bars:levels.map(l=>['Lv '+l,levelGoal(l)]),
    columns:['Level','Surcharge','Max Crew','Goal','Reward','Speed'],
    rows:fenceLevels.map(l=>[l+' → '+(l+1),pct(goalSurcharge(l)),pct((crewMultiplier(maxCrew(l))-1)*100),levelGoal(l),l+1===CREW_LEVEL?rewardAt(l+1).name+' + Crew Bonus':rewardAt(l+1)?.name??'—',pct(tickSpeed(l+1)*100)]),
-   note:'Game speed includes all upgrades at the new level. Excess investment carries forward.'
+   note:'Open Hideout to claim levels earned from Spoils. Excess investment carries forward.'
   };
  },
  forge(){
   const open=levels.filter(l=>l>=FORGE_LEVEL);
   return {
-   title:'Forge thresholds',basis:'At each Fence level, bars show the cost of Sublime. Each tier has a single total cost.',
+   title:'Forge thresholds',basis:'Bars show the total cost of a Sublime pack at each Fence level.',
    bars:open.map(l=>['Lv '+l,forgeCosts(l)[3]]),
    columns:['Fence','Sealed','Ordinary credit',...Object.keys(RARITIES).map(rarityName),'Sealed to Sublime'],
    rows:open.map(l=>[l,sealedCredit(l,true),packPrice({level:l},true),...forgeCosts(l),Math.ceil(forgeCosts(l)[3]/sealedCredit(l,true))]),
-   note:'Credit assumes a same-level sacrifice before Crew Bonus. Ordinary uses 40 power. The Forge keeps unused credit when the Fence levels up.'
+   note:'Same-level packs before Crew Bonus. Ordinary assumes 40 power. Unused credit carries over.'
   };
  },
  runs(){
@@ -228,8 +229,8 @@ const charts={
   return {
    title:'Recorded runs · '+runs.length+' / 20',basis:'Latest first · Highest fortress cleared in each run · Original settings',
    bars:runs.map((r,i)=>['#'+(i+1)+' '+r.adventurer,best(r),best(r)<r.startingFortress?'—':num(best(r)),r.startingFortress-1]),
-   columns:['Run','Gear Lv','Loops','Start','Cover used','Banked','Outcome'],
-   rows:runs.map((r,i)=>[i+1,r.gearLevel??'—',r.loops.filter(l=>l.actions.length).length,r.startingFortress,r.coverRemoved,r.result.haul?r.result.banked:'—',
+   columns:['Run','Gear Lv','Loops','Start','Cover used','Banked','Invested Spoils','Outcome'],
+   rows:runs.map((r,i)=>[i+1,r.gearLevel??'—',r.loops.filter(l=>l.actions.length).length,r.startingFortress,r.coverRemoved,r.result.haul?r.result.banked:'—',r.result.investedSpoils??'—',
      r.result.outcome==='home'?(r.result.departure==='panic'?'Panic':'Returned'):r.result.outcome]),
    note:runs.length?'Gold marks skips. Banked counts treasures. Earlier currency runs show a dash.':'No recorded runs'
   };

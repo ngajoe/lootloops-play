@@ -8,7 +8,7 @@ export const descriptions={
  exfil:'Removes its value in Heat during a fortress. Unused Cover does not carry over.',
  sprint:`Spend ${RUSH_COST} Rush to halve the wait for the next step on every loop.`,
  riposte:'Rolls at half the power of Sneak. Adds the shown value in villages and triple that in Fortresses.',
- swipe:'Adds Sneak. A winning step with Swipe steals one extra treasure. Up to two per stage.',
+ swipe:'Adds Sneak. A winning step with Swipe steals one extra treasure, up to two per stage.',
  distract:'Adds Sneak to every remaining challenge in the stage. Future challenges keep at least 1 health.',
  focus:'Boosts the next glyph in this loop by the shown percentage. Repeats until the glyph type changes.',
  panache:'Boosts the next non-Panache glyph in every other loop by the shown percentage. Pending bonuses add together.'
@@ -110,7 +110,7 @@ export function drawGuideTiles(list,drawTile){
 }
 
 export function crewRule(){
- return `Each adventurer whose best Fortress is above the Fence level boosts Invest and Forge credit by ${tuning.crewPercent}%. These bonuses compound.`;
+ return `Each adventurer with a Fortress record above the Fence level boosts Invest, Forge and Spoils by ${tuning.crewPercent}%. Bonuses compound.`;
 }
 
 export function guideRows(section,fence,seen=new Set()){

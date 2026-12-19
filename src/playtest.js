@@ -29,7 +29,7 @@ export function runRecord(q,outcome=q.phase,partialMs=0){
   result:{outcome,departure:q.panicAt!=null?'panic':q.returnTick!=null?'return':null,
     questMs:q.elapsed+partialMs-returnMs,returnMs,ticks:q.returnTick??q.tick,
     defeated:q.defeated,stage:questStage(q),damage:q.damage,heat:q.heat+pending*heatRate(q)/1000,fortressMs:q.fortressMs+pending,
-    haul:{...q.haul},earned:q.earned??q.treasure,carried:q.treasure,banked:q.secured}
+    haul:{...q.haul},earned:q.earned??q.treasure,carried:q.treasure,banked:q.secured,spoils:q.spoils??0,investedSpoils:q.investedSpoils??0}
  };
 }
 // Reserve space for ongoing adventures. Evict completed puzzles by embark time.

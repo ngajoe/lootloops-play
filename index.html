@@ -97,11 +97,7 @@
    <div class="adventurer-rows">
     <button id="loops-toggle" aria-expanded="false" aria-controls="craft-preview"><span id="workshop-summary"></span><span class="chevron" aria-hidden="true">⌄</span></button>
     <div class="slot-bar">
-     <button id="slot-toggle" aria-expanded="false" aria-controls="adventure-detail"><span id="venture-progress" aria-hidden="true" hidden><span></span></span><span id="slot-summary">Home</span>
-       <svg class="track-toggle-icon" viewBox="0 0 48 28" aria-hidden="true" fill="currentColor">
-        <path d="M6 9h5v10H6zm8-5h5v20h-5zm8 4h5v12h-5z"/>
-        <path class="track-arrow" d="m32 11 6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
-       </svg></button>
+     <div id="venture-readout"><span id="venture-progress" aria-hidden="true" hidden><span></span></span><div id="slot-summary">Home</div></div>
     <div class="slot-action" id="venture-action">
       <button id="action-cover" class="covered" aria-controls="action-open" aria-expanded="false" aria-label="Uncover Embark">Embark</button>
       <div id="action-open" inert><button id="quest-action" class="primary">Embark</button><button id="close-cover" aria-label="Close action cover">×</button></div>
@@ -110,7 +106,11 @@
    </div>
   </section>
   <section id="adventure-detail" hidden>
-   <h2>Action Track</h2><div id="quest-tracks"></div>
+   <button id="slot-toggle" class="venture-heading" aria-expanded="false" aria-controls="quest-tracks">
+    <strong><svg width="27" height="26" viewBox="0 0 27 26" fill="#a8e4c5" aria-hidden="true"><path d="M1 8h5v10H1zM11 2h5v22h-5zM21 5h5v16h-5z"/></svg>Action Track</strong>
+    <span id="step-totals"></span><span id="track-fatigue"></span><span class="chevron" aria-hidden="true">⌄</span>
+   </button>
+   <div id="quest-tracks" hidden></div>
   </section>
   <section id="craft-preview" hidden>
    <h2 id="preview-title">Crafting</h2>
@@ -155,7 +155,7 @@
     <div class="title-details">
       <strong id="title-level"></strong>
       <span id="title-treasure"></span>
-      <small>Design by ngajoe · Build 10</small>
+      <small>Design by ngajoe · Build 11</small>
     </div>
   </form>
 </dialog>

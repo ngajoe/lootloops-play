@@ -1,4 +1,4 @@
-import {rollPack,tuning,SET_SIZE,RARITIES} from './progression.js';
+import {referenceValue,sealedValue,rollPack,tuning,SET_SIZE,RARITIES} from './progression.js';
 import {GLYPHS} from './glyphs.js';
 import {PACKS,defaultLoadout,recruitKit} from './packs.js';
 
@@ -6,7 +6,7 @@ import {CREW_LEVEL,FORGE_LEVEL,adventurerName,kitLevels,rewardAt} from './unlock
 export {nextPrize} from './unlocks.js';
 
 // Invest and Forge each round the original value once, per pack.
-export const referenceValue=level=>10*(1+tuning.increase/100)**(level-1);
+export {referenceValue};
 export const goalSurcharge=level=>(level-1)*tuning.goalGrowth;
 export const crewMultiplier=count=>(1+tuning.crewPercent/100)**count;
 export const contributes=(level,best)=>level>=CREW_LEVEL&&best>level;
@@ -14,13 +14,13 @@ export function crewCount(fence,bests={}){
  return fence.kits.filter((_,index)=>contributes(fence.level,bests[adventurerName(index)])).length;
 }
 const credit=(value,forge,count)=>Math.max(1,Math.round(value*crewMultiplier(count)*(forge?tuning.forgePercent/100:1)));
-export const sealedCredit=(level,forge=false,count=0)=>credit(referenceValue(level)*tuning.sealedPercent/100,forge,count);
+export const sealedCredit=(level,forge=false,count=0)=>credit(sealedValue(level),forge,count);
 export const levelGoal=level=>Math.round(5*(sealedCredit(level)+sealedCredit(level+1))*tuning.goalPercent*(100+goalSurcharge(level))/10000);
 export function packPrice({level=0,budget=40,rarity='ordinary'},forge=false,count=0){
   const value=(level?referenceValue(level):5)*budget/40*RARITIES[rarity].premium/100;
   return credit(value,forge,count);
 }
-export const forgeCosts=level=>[1.5,3,6,12].map(factor=>Math.round(referenceValue(level)*factor));
+export const forgeCosts=level=>[0.75,1.5,3,6].map(factor=>Math.round(referenceValue(level)*factor));
 export function forgeStatus(fence){
   const costs=forgeCosts(fence.level),balance=fence.forge;
   const index=costs.findLastIndex(cost=>balance>=cost);
@@ -78,7 +78,7 @@ export function equipPack(fence,id,kit,slot){
   target[slot]=id;
   return true;
 }
-function advanceFence(fence){
+export function advanceFence(fence){
   while(fence.progress>=levelGoal(fence.level)){
     fence.progress-=levelGoal(fence.level);
     fence.level++;
@@ -108,13 +108,7 @@ export function contribution(fence,source,forge=false,crew=0){
  const front=frontHaul(fence);
  if(sealed?(!front.count||source.level!==front.level):!pack)return null;
  const unit=sealed?sealedCredit(front.level,forge,crew):packPrice(pack,forge,crew);
- // Snapshot the displayed quantity at pickup. A homecoming mid-drag
- // must not turn a single sacrifice into a whole stack.
- const stack=sealed&&source.count!=null?source:front;
- let count=sealed&&stack.total>stack.count?Math.min(front.count,stack.count):1;
- if(forge)count=Math.min(count,Math.ceil((forgeCosts(fence.level).at(-1)-fence.forge)/unit));
- if(!Number.isSafeInteger(count)||count<1||!Number.isFinite(unit*count))return null;
- return {level:sealed?front.level:pack.level,count,credit:count*unit};
+ return {level:sealed?front.level:pack.level,count:1,credit:unit};
 }
 export function tradeAtFence(fence,source,destination,random=Math.random,crew=0){
  const next=structuredClone(fence);
@@ -155,13 +149,15 @@ export function retirePack(fence,id){
  return tradeAtFence(fence,{kind:'stash',id},'invest')?.fence??null;
 }
 
-// The caller persists the returned treasure, cleared slot and unlocks together.
-export function settleHomeQuest(treasure,slot,fence){
+// The caller persists the returned treasure, cleared slot and progress together.
+export function settleHomeQuest(treasure,slot,fence,bests={}){
   if(slot?.phase!=='home')return {treasure,slot};
   if(fence){
     fence.bossCleared=Math.max(fence.bossCleared,slot.best??0,Math.floor((slot.defeated||0)/SET_SIZE));
     for(const [level,count] of Object.entries(slot.haul??{}))addHaul(fence.haul,level,count);
-    advanceFence(fence);
+    slot.investedSpoils=Math.round((slot.spoils??0)*crewMultiplier(crewCount(fence,bests)));
+    // Overflow progress is the durable pending upgrade until Hideout opens.
+    fence.progress+=slot.investedSpoils;
   }
   return {treasure:treasure+(slot.secured||0),slot:null};
 }

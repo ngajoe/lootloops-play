@@ -2,7 +2,7 @@ import {renderMarket,animateTrade} from './market.js';
 import {startRecording,runRecord,recentRuns,playtestData} from './playtest.js';
 import {openSave} from './save.js';
 import {showUnlockDialog} from './unlock-dialog.js';
-import {kitSummary,warning,homeIcon,carriedTreasure,updateMeter,ventureMeter,recoveryFrame} from './venture-ui.js';
+import {ventureReadout,kitSummary,warning,homeIcon,carriedTreasure,updateMeter,ventureMeter,recoveryFrame} from './venture-ui.js';
 import {PINWHEEL,crossingsInView,circuitTiles,legalGhost,enclosedGaps} from './crossings.js';
 import {campfire,guideRows,discoverTile,drawGuideTiles} from './field-guide.js';
 import {createPackCard} from './pack-card.js';
@@ -10,7 +10,7 @@ import {DEFAULT_TUNING,tuning,loadTuning,validateTuning,roundPoints} from './pro
 import {arrowhead,strandColor} from './wire-art.js';
 import {activity,ventureSummary,kitLocked,ensureWorkspaces,restoreWorkspaces,workspaceRecords} from './ventures.js';
 import {adventurers,kitLevels,adventurerName,specialties,tickSpeed} from './unlocks.js';
-import {settleHomeQuest,freshFence,tradeAtFence,spares,sortedInventory,INVENTORY_SORTS,equipPack,forgeStatus,frontHaul,contribution,contributes,crewCount} from './fence.js';
+import {advanceFence,levelGoal,settleHomeQuest,freshFence,tradeAtFence,spares,sortedInventory,INVENTORY_SORTS,equipPack,forgeStatus,frontHaul,contribution,contributes,crewCount} from './fence.js';
 import {GLYPHS} from './glyphs.js';
 import {attributeIcon,attributeBadge,attributeLabel,drawAttributeBadge,drawReward,glyphValue,glyphTint} from './attribute-icons.js';
 import {frame,installFrame,installWordmark,localPoint} from './layout.js';
@@ -24,7 +24,7 @@ import {kitPack,kitCount,averagePackLevel,packById,validLoadout,registerPacks} f
 import { trackWindow, previewAfterSeconds, beatOffset, circuitBeats, circuitTickMs } from './loop-tracks.js';
 import {installIllustrations,CHARACTER_ART} from './illustrations.js';
 import { slotAction, prepareExpedition, restoreSlot, restoreWalls, resumeSlots, retimeSlots } from './quest-slot.js';
-import { questStage, setQuestSpeed, beginExfil, estimateReturnMs, TICK_MS, inFortress, EXTRA_HEAT_CHANCE, affinityGlyph, attackGlyph } from './quest.js';
+import { limitHaul, questStage, setQuestSpeed, beginExfil, estimateReturnMs, TICK_MS, inFortress, EXTRA_HEAT_CHANCE, affinityGlyph, attackGlyph } from './quest.js';
 
 let fenceTreasure=0,questWall=Date.now(),questSlot=null,currentView='outfit',slotExpanded=false,coverOpen=false,displayedAction=null;
 let fence=freshFence(),questSlots=[null],questWalls=[questWall];
@@ -102,6 +102,7 @@ try {
     delete saved.workspaces;
     const restored=restoreSlot(saved);questSlots=saved.questSlots??[null];
     questSlots.forEach((q,i)=>{if(q){q.adventurer=adventurerName(i);
+      if(q.phase==='questing'&&q.haul)limitHaul(q);
       q.personalBest=Math.max(q.personalBest??0,q.best??0,bests[q.adventurer]??0);
       setQuestSpeed(q,tickSpeed(fence.level));}});
     while(questSlots.length<fence.questCapacity)questSlots.push(null);
@@ -136,8 +137,8 @@ function refreshFenceSpeed(){
  for(const q of questSlots)if(q)questLoopRanks.delete(q.loops);
  renderCircuitPreview();
 }
-function bankReturnedQuest(now=Date.now()){
- const previousLevel=fence.level,previousTreasure=fenceTreasure;
+function bankReturnedQuest(){
+ const previousTreasure=fenceTreasure;
  questSlots[activeKit]=questSlot;
  questSlots.forEach((slot,index)=>{
   if(slot)fortressLevels[slot.adventurer]=slot.best;
@@ -147,22 +148,27 @@ function bankReturnedQuest(now=Date.now()){
    const header=document.querySelector(`[data-toggle-kit="${index}"]`);
    if(header)header.innerHTML=kitMarkup(index)+'<span class="chevron" aria-hidden="true">⌄</span>';
   }
-  if(slot?.phase==='home'&&slot.run)completedRuns.unshift(runRecord(slot));
+ });
+ questSlots.forEach((slot,index)=>{
   if(lesson&&slot?.phase==='home'&&slot.secured>0)lesson.banked=true;
-  const settled=settleHomeQuest(fenceTreasure,slot,fence);fenceTreasure=settled.treasure;
+  const settled=settleHomeQuest(fenceTreasure,slot,fence,bests);fenceTreasure=settled.treasure;
+  if(slot?.phase==='home'&&slot.run)completedRuns.unshift(runRecord(slot));
   if(slot&&!settled.slot&&index===activeKit){slotExpanded=false;coverOpen=false;}
   questSlots[index]=settled.slot;
  });
  completedRuns=recentRuns(completedRuns,questSlots);
  questSlot=questSlots[activeKit];
  if(previousTreasure!==fenceTreasure&&$('title-screen').open)renderMenuScreen();
- if(previousLevel!==fence.level){
-  retimeSlots(questSlots,questWalls,tickSpeed(fence.level),now);
-  refreshFenceSpeed();
-  renderMenuScreen();
-  while(questSlots.length<fence.questCapacity){questSlots.push(null);questWalls.push(Date.now());}
-  registerPacks(fence.packs);ensureWorkspaces(workspaces,fence.kits);renderBag();
- }
+}
+// Apply all earned levels together only while the player can see Hideout.
+// A failed write leaves the banked progress intact for the next visit.
+let upgradeWriteFailed=false;
+function claimHideoutLevels(){
+ if(currentView!=='outfit'||upgradeWriteFailed||document.hidden||fence.progress<levelGoal(fence.level))return;
+ if(packDrag||showingTrade||!$('app-menu').hidden||document.querySelector('dialog[open]'))return;
+ const next=structuredClone(fence);
+ advanceFence(next);
+ upgradeWriteFailed=!applyTrade(next,fenceTreasure);
 }
 function saveRecord(workshop=state,slots=questSlots,progress=fence,treasure=fenceTreasure){
  rememberViewport();
@@ -532,7 +538,7 @@ dragHost.addEventListener('pointerdown',e=>{
  const kind=card.dataset.source??(spare?'stash':'kit');
  const pack=Number(card.dataset.pack);
  const source={kind,id:pack};
- if(kind==='haul')Object.assign(source,frontHaul(fence));
+ if(kind==='haul')source.level=frontHaul(fence).level;
  if(kind==='forge'){
   const {tier}=forgeStatus(fence);
   if(!tier||spares(fence).length>=fence.inventoryCapacity)return;
@@ -721,9 +727,11 @@ function syncBoardMap({x,y,zoom}) {
 function drawFrame(time) {
   const clockNow=lesson?.pausedAt??Date.now();syncQuest(clockNow);
   if(lesson&&!commitPhase)presentLesson(clockNow);
+  claimHideoutLevels();
   if(fence.pendingUnlocks?.length)presentUnlock();
   animateTracks(clockNow);
   if(recovery)animateRecovery(clockNow);
+  if(currentView==='venture'&&questSlot)readout.frame(questSlot,clockNow-questWall);
   updateIllustration();
   if(currentView!=='venture'||(workshopComplete(state)&&commitPhase!=='rolling')){
     lastTraceFrame=undefined;
@@ -1079,11 +1087,13 @@ function renderDetails(){
   kit.removeAttribute('aria-label');
   kit.setAttribute('aria-expanded',String(craftExpanded));
  }
- $('adventure-detail').hidden=rosterOpen||!slotExpanded;
+ $('adventure-detail').hidden=rosterOpen||!questSlot?.loops.length;
+ $('quest-tracks').hidden=rosterOpen||!slotExpanded;
  $('slot-toggle').disabled=rosterOpen||!questSlot?.loops.length||questSlot.phase!=='questing';
  $('slot-toggle').setAttribute('aria-expanded',String(!rosterOpen&&slotExpanded));
 }
 function setView(view){
+ upgradeWriteFailed=false;
  coverScuttle();cancelPointer();syncQuest();currentView=view;coverOpen=false;closeMenu();
  if(view==='venture'&&!visitedVentures){
   rosterOpen=fence.kits.length>1;
@@ -1209,59 +1219,36 @@ function duration(ticks){
   const minutes=Math.floor(ticks/60),seconds=ticks%60;
   return minutes<60?`${minutes}m ${seconds}s`:`${Math.floor(minutes/60)}h ${minutes%60}m ${seconds}s`;
 }
-let displayedTreasureRun=null,displayedTreasure=0,treasureGlowUntil=0;
+const readout=ventureReadout($('slot-summary'),$('step-totals'),reducedMotion);
 function renderQuest(){
   renderFence();renderSlotPicker();
   updateIllustration();
   const q=questSlot;
-  const returning=q?.phase==='returning';
-  const returnTime=returning?glyphValue(Math.ceil(q.remaining/1000))+' sec':'';
-  const carried=q?.phase==='home'?q.secured:q?.treasure;
-  const loot=q?carriedTreasure(carried):'';
+  const now=lesson?.pausedAt??Date.now();
   const stage=q&&questStage(q);
   updateVentureProgress(q,stage);
-  const progress=q?`${glyphValue(q.damage)}/${glyphValue(stage.target)}`:'';
-  const stageLabel=stage&&`Stage ${glyphValue(stage.level)}-${stage.index+1}`;
-  const total=q?.loops.reduce((sum,loop)=>sum+loop.laps,0);
-  const now=lesson?.pausedAt??Date.now();
-  const recovering=q?.phase==='questing'&&tuning.fatigueRecovery&&recoveryFrame(q,now-questWall,reducedMotion);
-  const relief=recovering?`<b id="fatigue-relief">−${tuning.fatigueRecovery}%</b>`:'';
-  $('slot-summary').innerHTML=!q?(workshopComplete(state)?'Pending assignment':'Home'):q.phase==='home'?`${loot} · Home`:
-    returning?`Returning… ${returnTime} · ${loot}`:
-    `<span class="venture-stats">${loot}<span class="recovery-row">${fatigueMarkup(total)}${relief}</span><span>${stageLabel} · ${progress}</span></span>`;
-  const summary=$('slot-summary');
-  const clock=performance.now();
-  if(q!==displayedTreasureRun||carried<displayedTreasure)treasureGlowUntil=0;
-  else if(carried>displayedTreasure&&currentView==='venture')treasureGlowUntil=clock+720;
-  displayedTreasureRun=q;
-  displayedTreasure=carried??0;
-  // Another member can step while the glow is fading and rebuild this row.
-  if(!reducedMotion&&clock<treasureGlowUntil){
-   summary.querySelector('.treasure-count')?.animate([
-    {color:'#fff8bd',textShadow:'0 0 5px #fff4ae,0 0 15px #ffb328'},
-    {color:'#ffde77',textShadow:'0 0 9px #ffb328',offset:.45},
-    {textShadow:'0 0 0 transparent'}
-   ],{duration:720,delay:treasureGlowUntil-clock-720});
-  }
-  summary.setAttribute('aria-label',q?`${q.phase==='home'?'Home':returning?'Returning in '+returnTime:stageLabel+', '+q.damage+' of '+stage.target+' Sneak, '+total+' fatigue'}, ${carried} treasure`:summary.textContent);
   if(!q?.loops.length||q.phase!=='questing')slotExpanded=false;
   renderDetails();
-  const toggle=$('slot-toggle');
-  if(toggle.disabled)toggle.removeAttribute('aria-label');
-  else toggle.setAttribute('aria-label',summary.getAttribute('aria-label')+', Action Track');
   renderAction();
-  summary.classList.remove('compact');
-  if(currentView==='venture'&&summary.scrollWidth>summary.clientWidth+1)summary.classList.add('compact');
-  if(q&&currentView==='venture'&&!rosterOpen&&slotExpanded)renderTracks(q);
-  recovery=recovering?{badge:$('fatigue-relief'),counters:document.querySelectorAll('[data-fatigue]')}:null;
-  if(recovery)animateRecovery(now);
+  const active=currentView==='venture'&&!rosterOpen;
+  readout.render(q,stage,now-questWall,active,workshopComplete(state)?'Pending assignment':'Home');
+  recovery=null;
+  if(!q)return;
+  const total=q.loops.reduce((sum,loop)=>sum+loop.laps,0);
+  const recovering=q.phase==='questing'&&tuning.fatigueRecovery&&recoveryFrame(q,now-questWall,reducedMotion);
+  $('track-fatigue').innerHTML=fatigueMarkup(total)+(recovering?`<b id="fatigue-relief">−${tuning.fatigueRecovery}%</b>`:'');
+  if(active&&slotExpanded)renderTracks(q);
+  if(recovering){
+   recovery={badge:$('fatigue-relief'),counters:document.querySelectorAll('[data-fatigue]')};
+   animateRecovery(now);
+  }
 }
 function syncQuest(now=Date.now()){
  if(lesson?.current)return;
  questSlots[activeKit]=questSlot;questWalls[activeKit]=questWall;
- const changed=resumeSlots(questSlots,questWalls,now,time=>{
+ const changed=resumeSlots(questSlots,questWalls,now,()=>{
   questWall=questWalls[activeKit];
-  bankReturnedQuest(time);
+  bankReturnedQuest();
  });
  questWall=questWalls[activeKit];
  if(changed){save();updateControls();}

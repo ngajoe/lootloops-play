@@ -57,9 +57,11 @@ export function renderMarket(fence,reclaimed,drag,crew=0){
  const toForge=contribution(fence,offered,true,crew);
  const toInvest=contribution(fence,offered,false,crew);
  const credit=drag?.target?.dataset.destination==='invest'?toInvest?.credit??0:0;
+ const ready=fence.progress>=goal;
+ $('show-fence').classList.toggle('level-ready',ready);
  const preview=$('investment-preview');
- preview.style.left=100*fence.progress/goal+'%';
- preview.style.width=100*Math.min(credit,goal-fence.progress)/goal+'%';
+ preview.style.left=100*Math.min(fence.progress,goal)/goal+'%';
+ preview.style.width=100*Math.min(credit,Math.max(0,goal-fence.progress))/goal+'%';
  const badge=$('crew-bonus');
  badge.hidden=fence.level<CREW_LEVEL;
  if(!badge.hidden){
@@ -73,8 +75,9 @@ export function renderMarket(fence,reclaimed,drag,crew=0){
  $('fence-progress').value=fence.progress;
  $('fence-progress').setAttribute('aria-valuetext',`${fence.progress} invested toward ${goal}`);
  paint($('fence-goal'),coin+glyphValue(fence.progress)+' / '+glyphValue(goal));
- paint($('fence-summary'),lv(fence.level)+' · '+coin+glyphValue(reclaimed)+' · '+sealedPackIcon+glyphValue(front.total));
- $('fence-summary').setAttribute('aria-label',`Fence level ${fence.level}, ${reclaimed} treasures reclaimed, ${front.total} ${front.total===1?"pack":"packs"} in Haul`);
+ const level=ready?'<span class="upgrade-level">'+cue+lv(fence.level)+'</span>':lv(fence.level);
+ paint($('fence-summary'),level+' · '+coin+glyphValue(reclaimed)+' · '+sealedPackIcon+glyphValue(front.total));
+ $('fence-summary').setAttribute('aria-label',`Fence level ${fence.level}${ready?', level up ready':''}, ${reclaimed} treasures reclaimed, ${front.total} ${front.total===1?"pack":"packs"} in Haul`);
  $('fence-next').dataset.rarity=prize.rarity;
  $('fence-next-label').textContent='+ '+prize.label;
  $('invest-pack').disabled=!!lockedOut;
@@ -95,7 +98,7 @@ export function renderMarket(fence,reclaimed,drag,crew=0){
  for(const [target,payment,side] of [[forge,toForge,'left'],[$('invest-pack'),toInvest,'right']]){
   const hint=$('haul-'+side);
   hint.hidden=!payment||!!source&&!hauling;
-  if(!hint.hidden)paint(hint,cue+'<b>×'+glyphValue(payment.count)+'</b>');
+  if(!hint.hidden)paint(hint,cue);
   let quote=target.querySelector('.drop-quote');
   if(!source||!payment){quote?.remove();continue;}
   if(!quote){
@@ -103,8 +106,8 @@ export function renderMarket(fence,reclaimed,drag,crew=0){
    quote.className='drop-quote';
    target.append(quote);
   }
-  paint(quote,`<span>${lv(payment.level)} Pack</span><b>×${glyphValue(payment.count)}</b><strong>+${coin}${glyphValue(payment.credit)}</strong>`);
-  target.setAttribute('aria-label',`${target===forge?'Forge':'Invest'} ${payment.count} level ${payment.level} ${payment.count===1?"pack":"packs"} for ${payment.credit}`);
+  paint(quote,`<span>${lv(payment.level)} Pack</span><strong>+${coin}${glyphValue(payment.credit)}</strong>`);
+  target.setAttribute('aria-label',`${target===forge?'Forge':'Invest'} one level ${payment.level} pack for ${payment.credit}`);
  }
  for(const [id,visible] of [['forge-down',status.tier&&!full&&!source],['haul-down',front.count&&!full]]){
   const hint=$(id);hint.hidden=!visible;
