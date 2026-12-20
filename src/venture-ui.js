@@ -146,7 +146,7 @@ export function ventureReadout(summary,meters,reduced){
  meters.innerHTML=['sword','exfil','sprint'].map(key=>`<span class="output ${key}">${attributeIcon(key)}<span></span></span>`).join('')+
   `<span class="pilfer">${attributeIcon('swipe')}<b><span></span></b></span>`;
  const counters=meters.querySelectorAll('.output>span'),pilfer=meters.lastElementChild;
- let run,previousTick,previousEarned,previousValues,slots,amount,loss,label,panic;
+ let run,previousTick,previousEarned,previousValues,slots,amount,loss,label,panic,warnings=[];
  function init(){
   summary.innerHTML=`<div class="carry">${'<span class="cargo"></span>'.repeat(CARRY_LIMIT)}<em></em>
    <span class="spoils">${attributeIcon('treasure')}<b></b><strong hidden>−50%</strong></span></div><div class="stage-line"></div>`;
@@ -173,7 +173,7 @@ export function ventureReadout(summary,meters,reduced){
   }
   if(q.phase==='questing'){
    const heat=inFortress(q)?(q.heat+Math.max(0,partial)*q.gameSpeed*heatRate(q)/1000)/maxHeat(q):0;
-   summary.style.setProperty('--risk',Math.min(1,heat));
+   for(const warning of warnings)warning.style.opacity=Math.min(1,heat);
   }else if(panic){
    const age=Math.max(0,q.elapsed+partial-q.panicAt);
    const t=reduced?1:Math.min(1,Math.max(0,(age-120)/1150));
@@ -216,6 +216,7 @@ export function ventureReadout(summary,meters,reduced){
      card.animate([i<gain?{opacity:0,transform:'scale(.75)'}:{transform:`translateX(-${gain*35}px)`},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
     }
    });
+   warnings=summary.querySelectorAll('.cargo .triangle');
    amount.textContent=glyphValue(q.spoils??0);
   }
   const values=recentOutput(q);

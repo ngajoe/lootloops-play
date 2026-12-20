@@ -1,5 +1,5 @@
 import {roundPoints} from './progression.js';
-import { affinityGlyph, scoreKey, applyBonus, startQuest, tickQuest, ventureSpeed, TICK_MS } from './quest.js';
+import { affinityGlyph, scoreKey, applyBonus, advanceLoops, startQuest, tickQuest, ventureSpeed, TICK_MS } from './quest.js';
 // Crafting has no running quest. Each beat travels from one award to the
 // next, including both halves of a long wire and any empty cells in between.
 export function circuitBeats({path,rewards,nightshades=[]}){
@@ -102,7 +102,12 @@ export function trackWindow(q,ahead=24){
   }
   for(const row of q.history||[])add(row.tick,row.actions,q);
   if(q.phase!=='questing')return rows;
-  const copy=structuredClone({...q,snapshot:undefined,run:undefined});
-  for(let i=0;i<ahead&&copy.phase==='questing'&&tickQuest(copy)&&copy.phase==='questing';i++)add(copy.tick,copy.lastActions,copy);
+  // Keep the current encounter until it actually changes. A predicted ending
+  // or fatigue recovery would reveal the outcome ahead of the playhead.
+  const copy={...q,loops:structuredClone(q.loops)};
+  for(let i=0;i<ahead;i++){
+    advanceLoops(copy);
+    add(copy.tick,copy.lastActions,copy);
+  }
   return rows;
 }

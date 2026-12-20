@@ -28,7 +28,8 @@ import { limitHaul, questStage, setQuestSpeed, beginExfil, estimateReturnMs, TIC
 
 let fenceTreasure=0,questWall=Date.now(),questSlot=null,currentView='outfit',slotExpanded=false,coverOpen=false,displayedAction=null;
 let fence=freshFence(),questSlots=[null],questWalls=[questWall];
-const $=id=>document.getElementById(id), canvas=$('board'), ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id), canvas=$('board'), effects=$('board-effects'), ctx=effects.getContext('2d');
+let boardCache,overlayCache;
 const portraitStates=new Map();
 const renderIllustration=installIllustrations($('portrait'),portraitStates);
 // Tuning's iframe has its own document. Leave its dialog controls alone too.
@@ -137,6 +138,7 @@ function refreshFenceSpeed(){
  for(const q of questSlots)if(q)questLoopRanks.delete(q.loops);
  renderCircuitPreview();
 }
+let marketChanged=true;
 function bankReturnedQuest(){
  const previousTreasure=fenceTreasure;
  questSlots[activeKit]=questSlot;
@@ -145,6 +147,8 @@ function bankReturnedQuest(){
   const record=slot?.personalBest??slot?.best;
   if(slot&&record>(bests[slot.adventurer]??0)){
    bests[slot.adventurer]=record;
+   if(index===activeKit)$('workshop-summary').innerHTML=kitMarkup(activeKit);
+   marketChanged=true;
    const header=document.querySelector(`[data-toggle-kit="${index}"]`);
    if(header)header.innerHTML=kitMarkup(index)+'<span class="chevron" aria-hidden="true">⌄</span>';
   }
@@ -152,6 +156,7 @@ function bankReturnedQuest(){
  questSlots.forEach((slot,index)=>{
   if(lesson&&slot?.phase==='home'&&slot.secured>0)lesson.banked=true;
   const settled=settleHomeQuest(fenceTreasure,slot,fence,bests);fenceTreasure=settled.treasure;
+  if(slot?.phase==='home')marketChanged=true;
   if(slot?.phase==='home'&&slot.run)completedRuns.unshift(runRecord(slot));
   if(slot&&!settled.slot&&index===activeKit){slotExpanded=false;coverOpen=false;}
   questSlots[index]=settled.slot;
@@ -182,7 +187,7 @@ function writeSave(record,backup=false){
 }
 function save(){if(replacingSave)return false;bankReturnedQuest();try{writeSave(saveRecord());return true;}catch{toast('Could not save changes on this device.');return false;}}
 function scoreMarkup(totals){return Object.entries(ATTRIBUTES).filter(([key])=>['sword','sprint','exfil'].includes(key)).map(([key,a])=>`<span class="score score-${key}" aria-label="${a.label}: ${totals[key]||0}">${attributeIcon(key)}<b style="color:${glyphTint(key)}">${glyphValue(totals[key]||0)}</b></span>`).join('');}
-function updateControls(){
+function updateControls(ghostOnly=false){
   const extra=extraAvailable(state);
   const bagCount=state.stage==='construction'?kitCount(fence.kits[activeKit],session.adventurer):state.bag.length;
   const first=state.stage==='construction';
@@ -217,7 +222,7 @@ function updateControls(){
   }
   $('trash-tile').disabled=locked||!state.hand;
 
-  renderQuest();
+  if(!ghostOnly)renderQuest();
   $('board').setAttribute('aria-label',`Circuit grid. ${state.hand?'Ghost at '+state.hand.x+', '+state.hand.y+'.':'Cursor at '+cursor.x+', '+cursor.y+'.'}`);
 }
 function refresh(){
@@ -472,7 +477,8 @@ $('inventory-sort').addEventListener('click',()=>{
  renderSortLabel();
 });
 function renderFence(){
- renderMarket(fence,fenceTreasure,packDrag,crewCount(fence,bests));
+ marketChanged=false;
+ renderMarket(fence,packDrag,crewCount(fence,bests));
 }
 function dropTarget(g){
  const hit=document.elementFromPoint(g.x,g.y);
@@ -639,7 +645,8 @@ $('bag-builder').addEventListener('click',e=>{
 function resize({anchorTop=false}={}){
   const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
   const first=!width,oldW=width,oldH=height;width=canvas.clientWidth;height=canvas.clientHeight;
-  const dpr=(devicePixelRatio||1)*frame.scale;canvas.width=width*dpr;canvas.height=height*dpr;
+  const dpr=(devicePixelRatio||1)*frame.scale;canvas.width=effects.width=width*dpr;canvas.height=effects.height=height*dpr;
+  boardCache=null;
   if(first)home();
   else{
     camera.x+=(width-oldW)/2;
@@ -730,15 +737,20 @@ function drawFrame(time) {
   claimHideoutLevels();
   if(fence.pendingUnlocks?.length)presentUnlock();
   animateTracks(clockNow);
-  if(recovery)animateRecovery(clockNow);
-  if(currentView==='venture'&&questSlot)readout.frame(questSlot,clockNow-questWall);
+  if(recovery&&currentView==='venture'&&!rosterOpen&&questSlot)animateRecovery(clockNow);
+  if(currentView==='venture'&&!rosterOpen&&questSlot)readout.frame(questSlot,clockNow-questWall);
   updateIllustration();
-  if(currentView!=='venture'||(workshopComplete(state)&&commitPhase!=='rolling')){
+  if(currentView!=='venture'||$('title-screen').open||(workshopComplete(state)&&commitPhase!=='rolling')){
     lastTraceFrame=undefined;
     requestAnimationFrame(drawFrame);
     return;
   }
-  const dpr=(window.devicePixelRatio||1)*frame.scale;
+  drawBoard(time);
+  requestAnimationFrame(drawFrame);
+}
+// The board canvas owns the map, grid and placed tiles. The transparent
+// layer above it can animate without repainting every wire and glow.
+function drawPlacedBoard(ctx,dpr){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,width,height);
   syncBoardMap(camera);
@@ -761,36 +773,10 @@ function drawFrame(time) {
   ctx.stroke();
   ctx.restore();
   ctx.save();ctx.translate(camera.x,camera.y);ctx.scale(camera.zoom,camera.zoom);
-  const bubbles=[], dots=[], pulses=new Map();
-  const tickMs=circuitTickMs(result.loops,tickSpeed(fence.level),session.adventurer);
-  if(lastTraceFrame!==undefined&&!lesson?.current)traceBeat+=(time-lastTraceFrame)/tickMs;
-  lastTraceFrame=time;
-  if(tracing && !reducedMotion) for(const beats of traces) {
-    const beat=beats[Math.floor(traceBeat)%beats.length];
-    if(!beat)continue;
-    const {reward,segments}=beat;
-    const fraction=traceBeat%1,progress=fraction*segments.length,t=progress%1;
-    const {from:[x,y,a],to:[,,b],nightshade}=segments[Math.floor(progress)],[ax,ay]=ends[a],[bx,by]=ends[b];
-    if(reward){
-      const [rx,ry,port]=segments[0].from,[dx,dy]=ends[port];
-      const age=fraction*tickMs;
-      bubbles.push({reward,x:(rx+dx)*SIZE,y:(ry+dy)*SIZE,age:Math.max(age,bubbleDuration*fraction)});
-      const pulse=Math.max(0,1-age/Math.min(320,tickMs));
-      pulses.set(reward.id,Math.max(pulses.get(reward.id)||0,pulse));
-    }
-    const straight=(a+2)%4===b;
-    const u=1-t;
-    function position(start,end){
-      if(straight)return u*start+t*end;
-      if(nightshade)return .5+u*u*(u+3*t*flowerControl)*(start-.5)+t*t*(t+3*u*flowerControl)*(end-.5);
-      return u*u*start+u*t+t*t*end;
-    }
-    dots.push([(x+position(ax,bx))*SIZE,(y+position(ay,by))*SIZE]);
-  }
   const field=state.field??(session.adventurer==='Vesper'&&state.stage==='construction'?PINWHEEL:null);
   if(field){
     for(const cross of crossingsInView(field,left,top,right,bottom)){
-      drawTile(ctx,cross,SIZE,result,false,false,pulses.get(cross.id));
+      drawTile(ctx,cross,SIZE,result);
     }
   }
   const repeat=wrapping();
@@ -802,18 +788,69 @@ function drawFrame(time) {
       ctx.save();ctx.lineWidth=2;ctx.strokeStyle='#8bc7bd';ctx.setLineDash([9,7]);
       ctx.beginPath();ctx.moveTo(-4*SIZE,top*SIZE);ctx.lineTo(-4*SIZE,bottom*SIZE);ctx.stroke();ctx.restore();
     }
+    for(const tile of state.board)drawTile(ctx,visibleTile(tile),SIZE,result);
+    ctx.restore();
+  }
+  ctx.restore();
+  return {...camera,result,dpr,first,last,repeat,visibleTile};
+}
+function drawBoard(time){
+  const dpr=(window.devicePixelRatio||1)*frame.scale;
+  const dirty=!boardCache||boardCache.result!==result||boardCache.dpr!==dpr||
+    boardCache.x!==camera.x||boardCache.y!==camera.y||boardCache.zoom!==camera.zoom;
+  if(dirty)boardCache=drawPlacedBoard(canvas.getContext('2d'),dpr);
+  const {first,last,repeat,visibleTile}=boardCache;
+  const focus=!state.hand&&!state.committedAt&&canvas.matches(':focus-visible');
+  const animated=tracing&&!reducedMotion&&traces.length>0;
+  if(!dirty&&!animated&&overlayCache&&overlayCache.hand===state.hand&&overlayCache.focus===focus&&
+     overlayCache.x===cursor.x&&overlayCache.y===cursor.y)return;
+  overlayCache={hand:state.hand,focus,x:cursor.x,y:cursor.y};
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,width,height);
+  ctx.save();ctx.translate(camera.x,camera.y);ctx.scale(camera.zoom,camera.zoom);
+  const bubbles=[], dots=[], pulses=new Map();
+  const tickMs=circuitTickMs(result.loops,tickSpeed(fence.level),session.adventurer);
+  if(lastTraceFrame!==undefined&&!lesson?.current)traceBeat+=(time-lastTraceFrame)/tickMs;
+  lastTraceFrame=time;
+  if(animated) for(const beats of traces) {
+    const beat=beats[Math.floor(traceBeat)%beats.length];
+    if(!beat)continue;
+    const {reward,segments}=beat;
+    const fraction=traceBeat%1,progress=fraction*segments.length,t=progress%1;
+    const {from:[x,y,a],to:[,,b],nightshade}=segments[Math.floor(progress)],[ax,ay]=ends[a],[bx,by]=ends[b];
+    if(reward){
+      const [rx,ry,port]=segments[0].from,[dx,dy]=ends[port];
+      const age=fraction*tickMs;
+      bubbles.push({reward,x:(rx+dx)*SIZE,y:(ry+dy)*SIZE,age:Math.max(age,bubbleDuration*fraction)});
+      const pulse=Math.max(0,1-age/Math.min(320,tickMs));
+      if(pulse>0)pulses.set(reward.id,Math.max(pulses.get(reward.id)||0,pulse));
+    }
+    const straight=(a+2)%4===b;
+    const u=1-t;
+    function position(start,end){
+      if(straight)return u*start+t*end;
+      if(nightshade)return .5+u*u*(u+3*t*flowerControl)*(start-.5)+t*t*(t+3*u*flowerControl)*(end-.5);
+      return u*u*start+u*t+t*t*end;
+    }
+    dots.push([(x+position(ax,bx))*SIZE,(y+position(ay,by))*SIZE]);
+  }
+  for(let copy=first;copy<=last;copy++){
+    ctx.save();ctx.translate(copy*WRAP_WIDTH*SIZE,0);
     for(const gap of gaps)drawGap(ctx,gap);
-    for(const tile of state.board)drawTile(ctx,visibleTile(tile),SIZE,result,false,false,pulses.get(tile.id));
+    if(pulses.size)for(const tile of state.board){
+      const pulse=pulses.get(tile.id);
+      if(pulse)drawTile(ctx,visibleTile(tile),SIZE,result,false,false,pulse);
+    }
     for(const [px,py] of dots){
       ctx.beginPath();ctx.arc(px,py,4,0,Math.PI*2);ctx.fillStyle='#f1ffe5';ctx.shadowColor='#a8e4c5';ctx.shadowBlur=9;ctx.fill();ctx.shadowBlur=0;
     }
     if(!state.board.length)drawStartMarker(ctx,validGhost);
     if(state.hand)drawTile(ctx,visibleTile(state.hand),SIZE,{},true,!validGhost);
-    else if(canvas.matches(':focus-visible')&&!state.committedAt){ctx.strokeStyle='#a8e4c5';ctx.lineWidth=2;ctx.strokeRect((repeat?wrapX(cursor.x):cursor.x)*SIZE+3,cursor.y*SIZE+3,SIZE-6,SIZE-6);}
+    else if(focus){ctx.strokeStyle='#a8e4c5';ctx.lineWidth=2;ctx.strokeRect((repeat?wrapX(cursor.x):cursor.x)*SIZE+3,cursor.y*SIZE+3,SIZE-6,SIZE-6);}
     bubbles.forEach(drawBonusBubble);
     ctx.restore();
   }
-  ctx.restore();requestAnimationFrame(drawFrame);
+  ctx.restore();
 }
 function rotate(pivot){if(pointer||state.committedAt)return;if(rotateGhost(session,pivot))refresh();}
 // Commit is saved immediately. Only the visible panels wait for the animation.
@@ -885,7 +922,7 @@ function movePointer(e){
     }
   } else if(g.mode==='ghost'&&g.moved){
     const cell=eventCell(e),candidate=clampGhostPosition({...state.hand,x:cell.x-g.offset.x,y:cell.y-g.offset.y},camera,width,height,SIZE);
-    if(candidate.x!==state.hand.x||candidate.y!==state.hand.y){if(!g.recorded){remember(session);g.recorded=true;}state.hand=candidate;save();updateControls();}
+    if(candidate.x!==state.hand.x||candidate.y!==state.hand.y){if(!g.recorded){remember(session);g.recorded=true;}state.hand=candidate;save();updateControls(true);}
   } else if(g.mode==='pan'&&g.moved){camera.x+=(e.clientX-g.lastX)/frame.scale;camera.y+=(e.clientY-g.lastY)/frame.scale;constrainView();}
   g.lastX=e.clientX;g.lastY=e.clientY;
 }
@@ -894,7 +931,7 @@ function endPointer(e){
   const g=pointer;pointer=null;
   if(g.source.hasPointerCapture(e.pointerId))g.source.releasePointerCapture(e.pointerId);
   if(g.mode==='ghost'&&!g.moved&&!g.drawn){rotate({x:state.hand.x+g.offset.x,y:state.hand.y+g.offset.y});}
-  else if(g.mode==='ghost'){save();updateControls();}
+  else if(g.mode==='ghost'){save();updateControls(true);}
   else if(g.mode==='pan'&&g.moved)save();
 }
 function cancelPointer(){if(!pointer)return;const g=pointer;pointer=null;if(g.id!==undefined&&g.source?.hasPointerCapture(g.id))g.source.releasePointerCapture(g.id);save();updateControls();}
@@ -1157,6 +1194,7 @@ function loopRanks(q){
  return questLoopRanks.get(q.loops);
 }
 function updateIllustration(){
+ if(currentView!=='venture'||document.hidden||$('title-screen').open)return;
  const now=lesson?.pausedAt??Date.now();
  if(!rosterOpen)updateMeter($('portrait'),questSlot,now-questWall);
  else for(const [i,host] of Array.from($('quest-slots').children).entries()){
@@ -1188,29 +1226,68 @@ function animateRecovery(now){
  if(frame)badge.style.opacity=frame.opacity;
  else{badge.remove();recovery=null;}
 }
+// Keep each step's SVG while it travels across the playhead. Only new or
+// corrected forecasts (e.g. after a fortress clear) need new badge content.
+let trackRows=[],trackRanks;
 function renderTracks(q){
-  const ticks=[];
-  for(let tick=Math.max(1,q.tick-3);tick<=(q.phase==='home'?q.tick:q.tick+24);tick++)ticks.push(tick);
-  const windowMarkup=beats=>`<div class="track-window"><div class="playhead"></div><div class="beat-strip">${beats}</div></div>`;
-  const ruler=`<div class="track-ruler"><div class="track-label-spacer">Step</div>${windowMarkup(ticks.map(tick=>`<span class="beat ${tick%10===0?'tick-major':tick%5===0?'tick-five':'tick-dot'}" style="left:${(tick-q.tick)*56}px" aria-label="Step ${tick}">${tick%5===0?tick:'·'}</span>`).join(''))}</div>`;
+  const ranks=loopRanks(q);
+  if(trackRanks!==ranks){
+    trackRanks=ranks;
+    const windowMarkup='<div class="track-window"><div class="playhead"></div><div class="beat-strip"></div></div>';
+    const ruler='<div class="track-ruler"><div class="track-label-spacer">Step</div>'+windowMarkup+'</div>';
+    $('quest-tracks').innerHTML=ruler+ranks.map(({index,rank})=>
+      `<div class="track-row"><div class="track-loop">${loopLabel(rank)}${fatigueMarkup(q.loops[index].laps,index)}</div>${windowMarkup}</div>`
+    ).join('');
+    trackRows=Array.from($('quest-tracks').children,(row,i)=>({
+      strip:row.querySelector('.beat-strip'),counter:row.querySelector('[data-fatigue]'),
+      index:ranks[i-1]?.index,cells:new Map()
+    }));
+  }
   const tracks=trackWindow(q);
-  const rows=loopRanks(q).map(({index,rank})=>{
-    const beats=ticks.map(tick=>{
+  const start=Math.max(1,q.tick-3),end=q.tick+24;
+  const fortress=inFortress(q);
+  for(const {strip,counter,index,cells} of trackRows){
+    if(counter){
+      const laps=glyphValue(q.loops[index].laps);
+      if(counter.textContent!==laps)counter.textContent=laps;
+    }
+    for(const [tick,cell] of cells){
+      if(tick>=start&&tick<=end)continue;
+      cell.remove();cells.delete(tick);
+    }
+    for(let tick=start;tick<=end;tick++){
+      let cell=cells.get(tick);
+      if(!cell){
+        cell=document.createElement('span');
+        cell.className='beat';
+        cells.set(tick,cell);
+        strip.append(cell);
+        if(!counter){
+          cell.classList.add(tick%10===0?'tick-major':tick%5===0?'tick-five':'tick-dot');
+          cell.setAttribute('aria-label','Step '+tick);
+          cell.textContent=tick%5===0?tick:'·';
+        }
+      }
+      if(!counter)continue;
       const action=tracks.get(tick)?.[index];
-      const content=action?badge(action,action.attribute==='exfil'&&!inFortress(q)):action===null
+      const dim=action?.attribute==='exfil'&&!fortress;
+      const key=action?action.attribute+':'+action.value+':'+dim:action===null?'rest':'empty';
+      if(cell.stepKey===key)continue;
+      cell.stepKey=key;
+      cell.innerHTML=action?badge(action,dim):action===null
         ? '<span class="rest-beat" aria-label="Rest"><span aria-hidden="true">Z<sup>z</sup></span></span>'
         : '<span class="empty-beat" aria-hidden="true"></span>';
-      return `<span class="beat" style="left:${(tick-q.tick)*56}px">${content}</span>`;
-    }).join('');
-    return `<div class="track-row"><div class="track-loop">${loopLabel(rank)}${fatigueMarkup(q.loops[index].laps,index)}</div>${windowMarkup(beats)}</div>`;
-  }).join('');
-  $('quest-tracks').innerHTML=q.loops.length?ruler+rows:'';
+    }
+  }
   animateTracks();
 }
 function animateTracks(now=Date.now()){
-  if(!questSlot||currentView!=='venture'||!slotExpanded)return;
-  const offset=questSlot.phase==='home'?0:beatOffset(now-questWall,questSlot.nextTickMs||TICK_MS,reducedMotion);
-  $('quest-tracks').style.setProperty('--beat-offset',`${offset}px`);
+  if(!questSlot||currentView!=='venture'||rosterOpen||!slotExpanded)return;
+  const offset=beatOffset(now-questWall,questSlot.nextTickMs||TICK_MS,reducedMotion);
+  // The first visible cell starts half a step before its center. Move only
+  // the strips, avoiding an inherited style change on every SVG each frame.
+  const x=offset+56*Math.max(1-questSlot.tick,-3)-28;
+  for(const {strip} of trackRows)strip.style.transform='translateX('+x+'px)';
 }
 function duration(ticks){
   ticks=Math.ceil(ticks);
@@ -1222,6 +1299,9 @@ function duration(ticks){
 const readout=ventureReadout($('slot-summary'),$('step-totals'),reducedMotion);
 function renderQuest(){
   renderFence();renderSlotPicker();
+  renderFocusedQuest();
+}
+function renderFocusedQuest(){
   updateIllustration();
   const q=questSlot;
   const now=lesson?.pausedAt??Date.now();
@@ -1246,12 +1326,22 @@ function renderQuest(){
 function syncQuest(now=Date.now()){
  if(lesson?.current)return;
  questSlots[activeKit]=questSlot;questWalls[activeKit]=questWall;
+ const tick=questSlot?.tick,phase=questSlot?.phase;
  const changed=resumeSlots(questSlots,questWalls,now,()=>{
   questWall=questWalls[activeKit];
   bankReturnedQuest();
  });
  questWall=questWalls[activeKit];
- if(changed){save();updateControls();}
+ if(!changed)return;
+ save();
+ if(marketChanged)renderFence();
+ renderVentureSummary();
+ if(currentView!=='venture')return;
+ if(rosterOpen)refreshRosterStatus();
+ if(tick!==questSlot?.tick||phase!==questSlot?.phase){
+   if(!rosterOpen)refreshPortraitStatus();
+   renderFocusedQuest();
+ }
 }
 function portraitStatus(slot){
  if(slot?.phase==='returning')return `<span aria-label="Returning">${duration(Math.ceil(estimateReturnMs(slot)/1000))}</span>`;
@@ -1260,16 +1350,40 @@ function portraitStatus(slot){
 }
 function renderSlotPicker(){
  document.documentElement.style.setProperty('--venture-accent',specialties[adventurerName(activeKit)]?.accent??'#a8e4c5');
- $('quest-summary').innerHTML=ventureSummary(questSlots,fence.kits.length)
+ renderVentureSummary();
+ renderPickerRows();
+}
+function renderVentureSummary(){
+ const html=ventureSummary(questSlots,fence.kits.length)
   .map(([label,count])=>label==='Fortress'?`<b>${count} Fortress</b>`:`${count} ${label}`).join(' · ');
+ if($('quest-summary').innerHTML!==html)$('quest-summary').innerHTML=html;
+}
+const portraitValues=new WeakMap();
+function setPortraitStatus(node,value){
+ if(portraitValues.get(node)===value)return;
+ portraitValues.set(node,value);
+ node.innerHTML=value;
+}
+function refreshPortraitStatus(){
+ setPortraitStatus($('activity'),questSlot?.phase==='questing'?'':portraitStatus(questSlot));
+ $('portrait').dataset.phase=questSlot?.phase??'home';
+}
+function refreshRosterStatus(){
+ const buttons=$('quest-slots').children;
+ for(let i=0;i<fence.kits.length;i++){
+   const button=buttons[i],slot=questSlots[i];
+   const phase=slot?.phase??'home';
+   if(button.dataset.phase!==phase)button.dataset.phase=phase;
+   setPortraitStatus(button.querySelector('.roster-activity'),portraitStatus(slot));
+ }
+}
+function renderPickerRows(){
  const picker=$('quest-slots');
  picker.hidden=!rosterOpen;
  $('portrait').hidden=rosterOpen;
  $('portrait').setAttribute('aria-expanded',String(rosterOpen));
  $('portrait').setAttribute('aria-label',adventurerName(activeKit)+', adventurers');
- $('activity').innerHTML=questSlot?.phase==='questing'?'':portraitStatus(questSlot);
- $('portrait').dataset.phase=questSlot?.phase??'home';
- if(!rosterOpen)return;
+ if(!rosterOpen)return refreshPortraitStatus();
  adventurers.forEach((name,index)=>{
   let button=picker.children[index];
   if(!button){
@@ -1277,7 +1391,7 @@ function renderSlotPicker(){
    button.dataset.questSlot=index;
    picker.append(button);
   }
-  const board=workspaces[index],slot=questSlots[index];
+  const board=workspaces[index];
   if(!board){
    if(button.disabled)return;
    button.disabled=true;
@@ -1295,11 +1409,10 @@ function renderSlotPicker(){
    button.innerHTML=`<strong>${name}</strong><span class="roster-activity"></span>`;
    if(CHARACTER_ART[name])rosterIllustrations.set(index,installIllustrations(button,portraitStates));
   }
-  button.dataset.phase=slot?.phase??'home';
   button.style.setProperty('--character-accent',specialties[name]?.accent??'#a8e4c5');
   button.setAttribute('aria-pressed',String(index===activeKit));
-  button.querySelector('.roster-activity').innerHTML=portraitStatus(slot);
  });
+ refreshRosterStatus();
 }
 $('portrait').onclick=()=>{
  coverScuttle();cancelPointer();rosterOpen=true;coverOpen=false;renderQuest();

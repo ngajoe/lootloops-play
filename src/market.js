@@ -46,7 +46,7 @@ function paint(element,html){
  faces.set(element,html);
  element.innerHTML=html;
 }
-export function renderMarket(fence,reclaimed,drag,crew=0){
+export function renderMarket(fence,drag,crew=0){
  const front=frontHaul(fence),status=forgeStatus(fence),prize=nextPrize(fence);
  const forge=$('forge-pack'),haul=$('haul-pack'),goal=levelGoal(fence.level);
  const full=spares(fence).length>=fence.inventoryCapacity;
@@ -76,8 +76,8 @@ export function renderMarket(fence,reclaimed,drag,crew=0){
  $('fence-progress').setAttribute('aria-valuetext',`${fence.progress} invested toward ${goal}`);
  paint($('fence-goal'),coin+glyphValue(fence.progress)+' / '+glyphValue(goal));
  const level=ready?'<span class="upgrade-level">'+cue+lv(fence.level)+'</span>':lv(fence.level);
- paint($('fence-summary'),level+' · '+coin+glyphValue(reclaimed)+' · '+sealedPackIcon+glyphValue(front.total));
- $('fence-summary').setAttribute('aria-label',`Fence level ${fence.level}${ready?', level up ready':''}, ${reclaimed} treasures reclaimed, ${front.total} ${front.total===1?"pack":"packs"} in Haul`);
+ paint($('fence-summary'),level+' · '+sealedPackIcon+glyphValue(front.total));
+ $('fence-summary').setAttribute('aria-label',`Fence level ${fence.level}${ready?', level up ready':''}, ${front.total} ${front.total===1?"pack":"packs"} in Haul`);
  $('fence-next').dataset.rarity=prize.rarity;
  $('fence-next-label').textContent='+ '+prize.label;
  $('invest-pack').disabled=!!lockedOut;

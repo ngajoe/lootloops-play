@@ -187,11 +187,8 @@ export function tickQuest(quest){
  }
  const ms=quest.nextTickMs,fortress=inFortress(quest);
  const previous=quest.defeated;
- // All loops see the same Heat at the beat boundary, before any Cover.
- const beatHeat=fortress?Math.min(maxHeat(quest),quest.heat+ms*quest.gameSpeed*heatRate(quest)/1000):0;
- const sneakMultiplier=fortress&&quest.adventurer==='Brock'
-   ?1+BROCK_HEAT_BONUS/100*(beatHeat/maxHeat(quest)):1;
- resolveTick(quest,sneakMultiplier);
+ const beatHeat=stepHeat(quest);
+ resolveTick(quest,beatHeat);
  if(quest.expedition){
   if(fortress&&quest.defeated!==previous){
    const level=clearedFortress(quest);
@@ -224,8 +221,15 @@ export function questStage(quest){
   return challenge(quest.defeated+(quest.skipped||0)*SET_SIZE);
 }
 
-function resolveTick(quest,sneakMultiplier) {
-  if(quest.phase==='home')return false;
+// All loops see the same Heat at the step boundary, before any Cover.
+function stepHeat(q){
+  return inFortress(q)?Math.min(maxHeat(q),q.heat+q.nextTickMs*q.gameSpeed*heatRate(q)/1000):0;
+}
+
+// Advance the loops together without deciding a challenge, Panic or recovery.
+export function advanceLoops(quest,beatHeat=stepHeat(quest)) {
+  const sneakMultiplier=beatHeat&&quest.adventurer==='Brock'
+    ?1+BROCK_HEAT_BONUS/100*(beatHeat/maxHeat(quest)):1;
   const fast=quest.sprint>=RUSH_COST;
   quest.sprint=roundPoints(quest.sprint-(fast?RUSH_COST:0));
   quest.nextTickMs=(fast?SPRINT_TICK_MS:TICK_MS)/(quest.speed??1);
@@ -267,6 +271,11 @@ function resolveTick(quest,sneakMultiplier) {
   quest.lastEffects={attack:roundPoints(attack),exfil:roundPoints(exfil),sprint:roundPoints(sprint)};
   quest.tick++;
   quest.sprint=roundPoints(quest.sprint+sprint);
+  return {stage,attack,sprint,swipe,distract};
+}
+
+function resolveTick(quest,beatHeat) {
+  const {stage,attack,sprint,swipe,distract}=advanceLoops(quest,beatHeat);
   quest.history??=[];
   const step={tick:quest.tick,actions:quest.lastActions,sneak:Math.min(attack,stage.target-quest.damage),rush:sprint,swipe,stolen:0,cover:0};
   quest.history.push(step);
