@@ -116,6 +116,16 @@ const drops=[[4,6,7],[1,5,7],[2,3,7],[2,6,7],[4,5,7],[1,3,7]];
 export function villageDrops(seed,level){
  return drops[Math.floor(ventureRoll(seed,level,0,'haul')*drops.length)];
 }
+export function villageTreasureLevel(level,interval){
+  return Math.max(1,level-(interval===1?2:interval===2?1:0));
+}
+function stageDrops(seed,stage){
+  if(stage.boss)return [stage.level,stage.level+1];
+  const drops=villageDrops(seed,stage.level);
+  const i=drops.indexOf(stage.index+1);
+  if(i<0)return [];
+  return [villageTreasureLevel(stage.level,drops[i]-(drops[i-1]??0))];
+}
 export function startQuest(analysis,speed=1,adventurer='Bramble',rules={}) {
   const gameSpeed=speed;
   speed=ventureSpeed(adventurer,analysis.loops,speed);
@@ -293,13 +303,15 @@ function resolveTick(quest,beatHeat) {
   quest.damage=roundPoints(quest.damage+attack);
   if(quest.damage>=stage.target){
     quest.defeated++;
-    const regular=stage.boss?2:Number(villageDrops(quest.seed,stage.level).includes(stage.index+1));
+    const finds=stageDrops(quest.seed,stage);
     const stolen=swipe&&(quest.swipes??0)<2?1:0;
     quest.swipes=stage.boss?0:(quest.swipes??0)+stolen;
     step.stolen=stolen;
-    const gained=regular+stolen;
+    if(stolen)finds.push(stage.level);
+    const gained=finds.length;
     if(gained){
-      quest.haul[stage.level]=(quest.haul[stage.level]??0)+gained;
+      step.finds=finds;
+      for(const level of finds)quest.haul[level]=(quest.haul[level]??0)+1;
       quest.earned=(quest.earned??quest.treasure)+gained;
       quest.treasure+=gained;
       limitHaul(quest);

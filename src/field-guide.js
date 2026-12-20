@@ -8,7 +8,7 @@ export const descriptions={
  exfil:'Removes its value in Heat during a fortress. Unused Cover does not carry over.',
  sprint:`Spend ${RUSH_COST} Rush to halve the wait for the next step on every loop.`,
  riposte:'Rolls at half the power of Sneak. Adds the shown value in villages and triple that in Fortresses.',
- swipe:'Adds Sneak. A winning step with Swipe steals one extra treasure, up to two per stage.',
+ swipe:'Adds Sneak. A winning step steals one treasure at the current stage level, up to two per stage.',
  distract:'Adds Sneak to every remaining challenge in the stage. Future challenges keep at least 1 health.',
  focus:'Boosts the next glyph in this loop by the shown percentage. Repeats until the glyph type changes.',
  panache:'Boosts the next non-Panache glyph in every other loop by the shown percentage. Pending bonuses add together.'

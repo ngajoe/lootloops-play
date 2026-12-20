@@ -198,6 +198,9 @@ export function ventureReadout(summary,meters,reduced){
    summary.classList.toggle('returning',returning);
    panic=Boolean(startPanic);
    const before=panic?levels(q.beforePanic.haul):[];
+   // Only carried finds displace older packs. Newest wins a tie at the same level.
+   const finds=gain?q.history.filter(row=>row.tick>previousTick).flatMap(row=>row.finds??[]):[];
+   let shifts=0;
    slots.forEach((slot,i)=>{
     const lost=i>=carried.length&&before[i];
     const level=carried[i]??before[i];
@@ -213,7 +216,11 @@ export function ventureReadout(summary,meters,reduced){
      const fade=card.animate([{opacity:1},{opacity:0,transform:'translateY(-7px)'}],{duration:530,delay:75*(4-i)-age,fill:'both'});
      fade.onfinish=()=>card.remove();
     }else if(gain&&active&&!reduced){
-     card.animate([i<gain?{opacity:0,transform:'scale(.75)'}:{transform:`translateX(-${gain*35}px)`},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
+     const at=finds.indexOf(level);
+     if(at>=0){finds.splice(at,1);shifts++;}
+     if(!shifts)return;
+     const from=at>=0?{opacity:0,transform:'scale(.75)'}:{transform:`translateX(-${shifts*35}px)`};
+     card.animate([from,{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
     }
    });
    warnings=summary.querySelectorAll('.cargo .triangle');

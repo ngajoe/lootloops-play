@@ -145,7 +145,7 @@ summary b{float:right;font-size:13px}
 import {saleValue,DEFAULT_TUNING,loadTuning,challenge,rarityName,SET_SIZE,tuning,RARITIES,SUPPORT_COPIES,sneakPower,coverPower} from '../src/progression.js';
 import {CREW_LEVEL,rewardAt,FORGE_LEVEL,kitLevels,tickSpeed,BRAMBLE_CAPACITY_BONUS,BROCK_HEAT_BONUS} from '../src/unlocks.js';
 import {crewMultiplier,goalSurcharge,packPrice,sealedCredit,levelGoal,forgeCosts} from '../src/fence.js';
-import {heatCapacity,recoveredFatigue,RETURN_MS} from '../src/quest.js';
+import {villageTreasureLevel,heatCapacity,recoveredFatigue,RETURN_MS} from '../src/quest.js';
 import {glyphValue as num} from '../src/attribute-icons.js';
 const byId=id=>document.getElementById(id);
 const inputs=[...document.querySelectorAll('input')];
@@ -184,12 +184,18 @@ const charts={
   };
  },
  loot(){
+  const rows=levels.map(l=>{
+   const [low,mid,high]=[1,2,4].map(n=>villageTreasureLevel(l,n));
+   const full=sealedCredit(low)+sealedCredit(mid)+2*sealedCredit(high)+sealedCredit(l+1);
+   const stolen=4*sealedCredit(l)+sealedCredit(l+1)+saleValue(low)+saleValue(mid);
+   return [l,sealedCredit(l),packPrice({level:l}),full,saleValue(l),stolen];
+  });
   return {
-   title:'Invest value of a full stage',basis:'Three village treasures and two fortress treasures. Swipe adds up to two more. Skipped stages give none.',
-   bars:levels.map(l=>['S'+l,5*sealedCredit(l)]),
-   columns:['Stage','Sealed','Ordinary','Five sealed','Spoils per sale','With two Swipes'],
-   rows:levels.map(l=>[l,sealedCredit(l),packPrice({level:l}),5*sealedCredit(l),saleValue(l),5*sealedCredit(l)+2*saleValue(l)]),
-   note:'Assumes an empty start and no Crew Bonus. Panic keeps the highest-level treasure and half the Spoils, rounded up.'
+   title:'Invest value of a full stage',basis:'Village gaps of 1, 2 and 4 award levels −2, −1 and +0 (minimum Lv 1). Fortresses award +0 and +1. Swipe adds up to two at stage level.',
+   bars:rows.map(row=>['S'+row[0],row[3]]),
+   columns:['Stage','Sealed','Ordinary','Full stage','Spoils per sale','With two Swipes'],
+   rows,
+   note:'Starting empty, with no Crew Bonus. Two Swipes sell the two lowest finds for Spoils. Skipped stages give none.'
   };
  },
  packs(){

@@ -17,10 +17,10 @@ function starter(id,...design){
   }});
 }
 const starterDesigns=[
-  ['exfil',6,'sword',0],
+  ['sword',6,'exfil',0],
   ['sword',8,'sprint',5],
   ['sword',2,'exfil',3],
-  ['exfil',5,'sword',1],
+  ['sword',5,'sword',1],
   ['sword',1,'sword',8],
   ['sword',0,'sword',5,1],
   ['sprint',2,'exfil',7],

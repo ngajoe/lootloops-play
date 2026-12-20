@@ -73,21 +73,22 @@ export const referenceValue=level=>10*(1+tuning.increase/100)**(level-1);
 export const sealedValue=level=>referenceValue(level)*tuning.sealedPercent/100;
 export const saleValue=level=>Math.max(1,roundPoints(sealedValue(level)*tuning.salePercent/100));
 
-const specialtyLevels=['riposte','swipe','focus','distract','panache'];
-const coreSignatures=['sword','sprint','exfil'];
+const signatureShares={riposte:10,swipe:10,distract:10,focus:15,panache:15};
 // Two entries per hook, one per double bend. Shape 4 has its own signature roll.
 const ordinaryShapes=[0,1,1,2,3,3,5,5,6,7,7,8];
 // Start at one fifth of the mature chance and reach full weight four levels later.
 const ramp=(level,unlock)=>Math.max(0,Math.min(5,level-unlock+1))/5;
 
 function rollSignature(level,roll){
-  // Each specialty gets its own share. Core glyphs split the remainder.
-  let coreShare=1;
-  for(const key of specialtyLevels){
-    coreShare-=ramp(level,featureLevels[key])/8;
-    if(roll>=coreShare)return key;
+  // Locked attacks stay with Sneak. Split locked modifiers across Sneak and Rush.
+  let remaining=100,rush=35;
+  for(const [key,share] of Object.entries(signatureShares)){
+    const weight=share*ramp(level,featureLevels[key]);
+    remaining-=weight;
+    if(roll*100>=remaining)return key;
+    if(key==='focus'||key==='panache')rush-=weight/2;
   }
-  return coreSignatures[Math.floor(roll/coreShare*coreSignatures.length)];
+  return roll*100<remaining-rush?'sword':'sprint';
 }
 
 function rollShape(roll,straightChance=0){
@@ -111,7 +112,8 @@ export function rollPack(id,level,random=Math.random,{tier,discovery=level}={}){
   const pool=Math.min(level,discovery);
   const wiring=rollWiring(pool,random);
   const signatureType=rollSignature(pool,random());
-  const supportType=['sword','sword','sword','sprint','exfil'][Math.floor(random()*5)];
+  const supportRoll=random();
+  const supportType=supportRoll<.30?'sword':supportRoll<.50?'sprint':'exfil';
   const signatureShape=rollShape(random(),ramp(pool,featureLevels.straight)/9);
   const supportShape=rollShape(random());
   const roll=random();
