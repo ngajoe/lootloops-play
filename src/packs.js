@@ -28,15 +28,16 @@ const starterDesigns=[
 ];
 export const PACKS=Object.freeze(starterDesigns.map((design,i)=>starter(i+1,...design)));
 
-export function recruitKit(owner,level,nextId){
+export function recruitKit(owner,level,nextId,cycle=1){
  const designs={
   Pip:[1,2,3,4,6],Clover:[2,3,4,5,7],Willa:[1,2,4,6,8],
   Vesper:[1,3,5,6,7],Brock:[1,2,3,6,8],Flick:[1,2,4,5,7],Sylvie:[2,3,5,7,8]
  }[owner]??defaultLoadout();
- return designs.map(n=>({
-  ...buildPack(nextId(),level,...starterDesigns[n-1]),
-  rarity:'ordinary',price:PACKS[n-1].price
- }));
+ return designs.map(n=>{
+  const [signature,shape,support,bend,power]=starterDesigns[n-1];
+  return {...buildPack(nextId(),level,signature,shape,support,bend,power,null,cycle),
+   rarity:'ordinary',price:PACKS[n-1].price};
+ });
 }
 
 export function hasUniformSupports({tiles}){

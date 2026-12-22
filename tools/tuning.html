@@ -117,23 +117,23 @@ summary b{float:right;font-size:13px}
 </article>
 </main>
 <script type="module">
-import {DEFAULT_TUNING,tuning,validateTuning,loadTuning,encounter,gemEncounter,sneakPower,coverPower,referenceValue,saleValue} from '../src/progression.js';
+import {DEFAULT_TUNING,tuning,validateTuning,loadTuning,encounter,gemEncounter,packPowerLevel,heistUnlockLevel,sneakPower,coverPower,referenceValue,saleValue} from '../src/progression.js';
 import {sealedCredit,levelGoal,forgeCosts} from '../src/fence.js';
 import {glyphValue} from '../src/attribute-icons.js';
 const $=id=>document.getElementById(id);
 const groups=[
  ['Challenges',['difficulty','Challenge growth','Added to the previous level’s unrounded Village and Keep targets, compounding from 200 and 500. Also sets Gem difficulty.']],
- ['Glyphs',['growth','Sneak growth','Added to the previous level’s Sneak, compounding from 10.'],['coverGrowth','Cover growth','Added to the previous level’s Cover, compounding from 10.']],
+ ['Glyphs',['growth','Sneak growth','Added to the previous level’s Sneak, compounding from 10. Each Prestige adds one power level.'],['coverGrowth','Cover growth','Added to the previous level’s Cover, compounding from 10. Each Prestige adds one power level.']],
  ['Alert',['heatSeconds','Time to Alert','Seconds without Cover. Bramble has 20% more time.',1,120,'s'],['heatGrowth','Alert growth','Added to the previous level’s capacity and rate, compounding from 30 Alert.',0,100]],
  ['Treasure',['increase','Value growth','Added to the previous level’s reference value, compounding from 10. Prestige doubles the base.',0,300],['sealedPercent','Unopened value','Share of the same-level reference value.',25,500],['salePercent','Spoils','Share of the unrounded unopened value sold on overflow.',1,100]],
- ['Hideout',['goalGrowth','Investment growth','Added to the previous level’s unrounded goal, compounding from 105. Prestige leaves goals unchanged.',0,300]]
+ ['Hideout',['goalGrowth','Investment growth','Added to the previous level’s unrounded goal, compounding from 90. Prestige leaves goals unchanged.',0,300]]
 ];
 const keys=groups.flatMap(([, ...rows])=>rows.map(r=>r[0]));
 $('settings').innerHTML=groups.map(([name,...rows])=>'<article><h2>'+name+'</h2>'+rows.map(([key,label,note,min=0,max=50,unit='%'])=>
  '<label><span>'+label+'<small>'+note+'</small></span><span class="rate"><input type="number" inputmode="numeric" step="1" required id="'+key+'" min="'+min+'" max="'+max+'">'+unit+'</span></label>').join('')+'</article>').join('');
 const reports={
  challenge:['Patrol',['Level','Village','Keep','Max Alert','Alert/s'],l=>{const keep=encounter(l,true);return [l,encounter(l,false).target,keep.target,keep.capacity,keep.capacity/tuning.heatSeconds]}],
- packs:['Equipment',['Level','Sneak','Cover','Reference','Unopened','Spoils'],(l,p)=>[l,sneakPower(l),coverPower(l),referenceValue(l,p),sealedCredit(l,p),saleValue(l,p)]],
+ packs:['Equipment',['Level','Sneak','Cover','Reference','Unopened','Spoils'],(l,p)=>[l,sneakPower(packPowerLevel(l,p)),coverPower(packPowerLevel(l,p)),referenceValue(l,p),sealedCredit(l,p),saleValue(l,p)]],
  fence:['Hideout',['Level','Goal','Village pack','Keep pack','Pairs needed'],(l,p)=>{const v=sealedCredit(l-1,p),k=sealedCredit(l,p);return [l,levelGoal(l),v,k,Math.ceil(levelGoal(l)/(v+k))]}],
  forge:['Forge',['Level','Ordinary','Superior','Exquisite','Sublime'],(l,p)=>[l,...forgeCosts(l,p)]],
  heist:['Grand Heist',['Gem','Sneak','Max Alert','Alert/s'],(n,p)=>{const g=gemEncounter(p,n-1);return [n,g.target,g.capacity,g.capacity/tuning.heatSeconds]}]
@@ -153,7 +153,7 @@ function render(){
  $('report').dataset.view=view;
  for(const b of $('views').children)b.setAttribute('aria-pressed',String(b.dataset.id===view));
  const series=view==='challenge'?2:1;
- $('chart').innerHTML='<h2>'+cols[series]+'</h2>'+data.map(r=>'<div><span>'+cols[0]+' '+r[0]+'</span><span class="bar"><i style="width:'+100*r[series]/data.at(-1)[series]+'%"></i></span><strong>'+glyphValue(r[series])+'</strong></div>').join('');
+ $('chart').innerHTML='<h2>'+cols[series]+(view==='heist'?' · Unlock at Hideout Lv '+glyphValue(heistUnlockLevel(p)):view==='packs'?' · Pack Power +'+(p-1)+' Lv':'')+'</h2>'+data.map(r=>'<div><span>'+cols[0]+' '+r[0]+'</span><span class="bar"><i style="width:'+100*r[series]/data.at(-1)[series]+'%"></i></span><strong>'+glyphValue(r[series])+'</strong></div>').join('');
  document.querySelector('table').innerHTML='<thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+data.map(r=>'<tr>'+r.map((v,i)=>'<td data-label="'+cols[i]+'">'+glyphValue(v)+'</td>').join('')+'</tr>').join('')+'</tbody>';
 }
 function populate(values){for(const key of keys)$(key).value=values[key];render()}

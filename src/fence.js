@@ -8,7 +8,7 @@ export {nextPrize} from './unlocks.js';
 // Invest and Forge each round the original value once, per pack.
 export {referenceValue};
 export const sealedCredit=(level,cycle=1)=>Math.max(1,Math.round(sealedValue(level,cycle)));
-export const levelGoal=level=>Math.round(105*tuning.goalPercent/100*(1+tuning.goalGrowth/100)**(level-1));
+export const levelGoal=level=>Math.round(90*tuning.goalPercent/100*(1+tuning.goalGrowth/100)**(level-1));
 export function packPrice({level=0,budget=40,rarity='ordinary'},cycle=1){
  return Math.round(referenceValue(level,cycle)*budget/40*RARITIES[rarity].premium/100);
 }
@@ -31,7 +31,7 @@ function addHaul(target,level,count){
 function fillKits(fence){
   while(fence.kits.length<fence.questCapacity){
     const index=fence.kits.length;
-    const packs=recruitKit(adventurerName(index),0,()=>fence.nextPackId++);
+    const packs=recruitKit(adventurerName(index),0,()=>fence.nextPackId++,fence.prestige);
     for(const pack of packs)pack.price=packPrice(pack,fence.prestige);
     fence.packs.push(...packs);
     fence.kits.push(packs.map(pack=>pack.id));

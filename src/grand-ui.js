@@ -1,7 +1,7 @@
 import {attributeIcon,glyphValue} from './attribute-icons.js';
 import {adventurers,specialties,prestigeRewards} from './unlocks.js';
-import {tally,nextGem} from './heist.js';
-import {tuning} from './progression.js';
+import {tally,nextGem,heistUnlocked} from './heist.js';
+import {tuning,heistUnlockLevel} from './progression.js';
 
 
 export const gem=(kind='secured')=>`<svg class="gem ${kind}" viewBox="0 0 18 26" aria-hidden="true"><path fill="currentColor" stroke="#fff9" d="M9 1 17 6V20L9 25 1 20V6Z"/><path fill="#0003" stroke="#fff9" d="M9 5 13 8V18L9 21 5 18V8Z"/></svg>`;
@@ -26,9 +26,21 @@ export function closeGuards(){
   el.classList.remove('uncovered');el.setAttribute('aria-expanded','false');
  }
 }
+export function heistLock(fence){
+ const level=glyphValue(heistUnlockLevel(fence.prestige));
+ return `<span class="heist-lock" role="img" aria-label="Locked until Hideout level ${level}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11V8a6 6 0 1 1 12 0v3" fill="none" stroke="currentColor" stroke-width="3"/><rect x="2" y="10" width="20" height="13" rx="3" fill="currentColor"/><path d="M12 14v5" stroke="#171828" stroke-width="3"/></svg><span class="level-prefix">Lv</span>${level}</span>`;
+}
 export function heistBoard(fence,slots,visible){
  const {goal,secured,risk,active,won}=tally(fence,slots);
- update($('gem-summary'),gem()+secured+' / '+goal);
+ const locked=!won&&!heistUnlocked(fence);
+ const tab=$('show-grand');
+ if(tab.disabled!==locked){
+  tab.disabled=locked;
+  update($('heist'),'Grand Heist'+(locked?heistLock(fence):''));
+  $('heist').classList.toggle('level-locked',locked);
+ }
+ if(!locked)update($('gem-summary'),gem()+secured+' / '+goal);
+ else update($('gem-summary'),heistLock(fence));
  if(!visible)return;
  if(!$('grand-view').style.getPropertyValue('--table')){
   const table=new URL('./art/concepts/grand-heist-table.webp',document.baseURI);
@@ -52,6 +64,6 @@ export function heistBoard(fence,slots,visible){
  <table><thead><tr><th>Adventurer</th><th>Secured</th><th>At risk</th><th>In progress</th></tr></thead><tbody>${rows}</tbody></table>`);
  $('prestige').disabled=!won;
  update($('reset-strip'),'<div>'+('<span>'+alert+'THIS WILL RESET YOUR ADVENTURE</span>').repeat(6)+'</div>');
- update($('prizes'),`<div>${attributeIcon('treasure')} Treasure ×2</div><div>+3 Stash slots</div>${reward.glyph?'<div>New glyph</div>':''}${reward.wire||reward.forge?'<div>'+(reward.forge?'Forge':'New tile type')+'</div>':''}`);
+ update($('prizes'),`<div>Pack Power +1 Lv</div><div>+3 Stash slots</div>${reward.glyph?'<div>New glyph</div>':''}${reward.wire||reward.forge?'<div>'+(reward.forge?'Forge':'New tile type')+'</div>':''}`);
  update($('mystery'),reward.recruit?recruit+'New adventurer':'');
 }

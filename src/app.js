@@ -1,5 +1,5 @@
-import {guarded,closeGuards,heistBoard,gem} from './grand-ui.js';
-import {startHeist,nextGem,secureGems,pressOn,prestigeReset} from './heist.js';
+import {guarded,closeGuards,heistBoard,heistLock,gem} from './grand-ui.js';
+import {startHeist,heistUnlocked,nextGem,nextPressGem,secureGems,pressOn,prestigeReset} from './heist.js';
 import {renderMarket,animateTrade,animateHideoutLevel} from './market.js';
 import {startRecording,runRecord,recentRuns,playtestData} from './playtest.js';
 import {openSave} from './save.js';
@@ -691,11 +691,12 @@ function presentLesson(now){
  const id=tutorial.nextLesson(lesson,{view:currentView,mode:$('venture-view').dataset.mode,
   placed:state.board.length,loops:result.loops.length,ready:workshopComplete(state),slot,
   loot:lesson.banked||Object.keys(fence.haul).length,equipment:currentView==='venture'&&state.stage==='construction'&&spares(fence).length,
+  heistAvailable:heistUnlocked(fence)&&!document.querySelector('.level-rise'),
   retry:fence.claims[session.adventurer]&&$('heist').classList.contains('uncovered')});
  if(!id||document.querySelector('dialog[open]'))return;
  if(review&&id==='fence'&&currentView!=='outfit')setView('outfit');
  lesson.hero=session.adventurer;
- lesson.full=!nextGem(fence,questSlots);
+ lesson.full=!nextPressGem(fence,questSlots);
  lesson.current=id;
  lesson.pausedAt??=now;
  lesson.view=currentView;
@@ -1189,10 +1190,16 @@ function renderDetails(){
  $('slot-toggle').setAttribute('aria-expanded','true');
  slotExpanded=mode==='away';
  $('hero').textContent=session.adventurer;
- const target=nextGem(fence,questSlots,session.adventurer);
- if(prepared)$('assignment').innerHTML='<span>Loot Patrol<b><span class="level-prefix">Lv</span>'+glyphValue(fence.level)+'</b></span><span>Grand Heist<b>'+(target?attributeIcon('sword')+glyphValue(target.target):'—')+'</b></span><span>'+session.adventurer+'’s Gems<b>'+gem()+ (fence.claims[session.adventurer]??0)+'</b></span>';
+ if(prepared){
+  const target=nextGem(fence,questSlots,session.adventurer);
+  const requirement=heistUnlocked(fence)?'—':heistLock(fence);
+  $('assignment').innerHTML='<span>Loot Patrol<b><span class="level-prefix">Lv</span>'+glyphValue(fence.level)+'</b></span>'+
+   '<span>Grand Heist<b>'+(target?attributeIcon('sword')+glyphValue(target.target):requirement)+'</b></span>'+
+   '<span>'+session.adventurer+'’s Gems<b>'+gem()+(fence.claims[session.adventurer]??0)+'</b></span>';
+ }
 }
 function setView(view){
+ if(view==='grand'&&$('show-grand').disabled)view='outfit';
  const distance=viewTabs.indexOf(view==='venture'?'show-quest':view==='grand'?'show-grand':'show-fence')-['outfit','venture','grand'].indexOf(currentView);
  if(distance&&!reducedMotion)$(view+'-view').animate([{transform:'translateX('+Math.sign(distance)*45+'px)',opacity:.35},{transform:'none',opacity:1}],{duration:240,easing:'ease-out'});
  upgradeWriteFailed=false;
@@ -1218,7 +1225,7 @@ function renderAction(){
   const target=action==='Loot Patrol'?$('prepared-actions'):$('decisions');
   $('decisions').hidden=!questSlot||rosterOpen;
   $('press').hidden=questSlot?.phase!=='decision';
-  $('press').disabled=!nextGem(fence,questSlots);
+  $('press').disabled=!nextPressGem(fence,questSlots);
   $('heist').disabled=!nextGem(fence,questSlots,session.adventurer)||!result.loops.length;
   if(controls.parentElement!==target)target.append(controls);
   const disabled=!action||action==='Loot Patrol'&&!workshopComplete(state);
@@ -1383,7 +1390,7 @@ function renderFocusedQuest(){
   const now=lesson?.pausedAt??Date.now();
   const stage=q&&questStage(q);
   if(q){
-   const heist=q.assignment==='heist',target=nextGem(fence,questSlots);
+   const heist=q.assignment==='heist',target=heist&&nextPressGem(fence,questSlots);
    const status={decision:'Gem captured',clearing:'Secured',hiding:'In Hiding',returning:'Returning'}[q.phase]??(heist?'Current Gem':stage.boss?'Keep':'Village');
    $('location').innerHTML='<strong>'+(heist?'Grand Heist':'<span>Loot Patrol'+(isSpooked(q)?' <span class="spooked-label">· Spooked</span>':'')+'</span><span><span class="level-prefix">Lv</span>'+glyphValue(q.level)+'</span>')+'</strong>'+status;
    $('quest-detail').classList.toggle('heist',heist);
@@ -1536,7 +1543,10 @@ function applyTrade(next,treasure){
  const oldLevel=fence.level;
  selectedPack=null;fence=next;fenceTreasure=treasure;
  registerPacks(fence.packs);ensureWorkspaces(workspaces,fence.kits);renderBag();updateControls();
- if(!reducedMotion&&currentView==='outfit'&&next.level>oldLevel)animateHideoutLevel(oldLevel,next.level);
+ if(next.level>oldLevel){
+  renderVentureSummary();
+  if(!reducedMotion&&currentView==='outfit')animateHideoutLevel(oldLevel,next.level);
+ }
  return true;
 }
 setInterval(syncQuest,50);

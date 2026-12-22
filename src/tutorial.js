@@ -23,7 +23,7 @@ export const lessons={
   ["Three ways to help","Sneak gets you past guards. Cover keeps them off your trail. Rush speeds up your loops.",'glyphs'],
  ]},
  ready:{title:'Ready to Depart',pages:[
-  ["Choose an assignment","Loot Patrol fills your pockets. The Grand Heist is a difficult mission sure to increase your fame should you succeed. Scuttle discards the circuit and keeps your packs.",BRAMBLE_ART.ready[0]],
+  ["Choose an assignment","Loot Patrol fills your pockets with treasure. Scuttle discards the circuit and keeps your packs.",BRAMBLE_ART.ready[0]],
  ]},
  venture:{title:'On Assignment',pages:[
   ["The Action Track","Each loop takes one step at a time. After each lap, it tires and needs one more step to rest. The highlighted steps show where your totals come from.",'beats'],
@@ -42,6 +42,9 @@ export const lessons={
  kit:{title:'Your Equipment',pages:[
   ["Pack your next kit","Each pack has one signature tile and several copies of a support tile. Swap packs between your Kit Bag and Stash before you draw.",'kit'],
  ]},
+ heistIntro:{title:'New Assignment',pages:[
+  ["The Grand Heist","The Grand Heist is a daring mission to steal the Crown’s Gems. Secure enough Gems to earn Prestige and bring new talent to your crew.",'heistPlan'],
+ ]},
  heist:{title:'Grand Heist',pages:[
   ["Steal the Gems","Every stolen Gem puts the guards on higher alert. Cover buys you time. If the Alert meter fills, your adventurer panics and drops every Gem from this attempt.",'gems'],
  ]},
@@ -59,11 +62,12 @@ export function lessonForSave(saved,review=false){
  return saved.lesson??null;
 }
 
-export function nextLesson(progress,{view,mode,placed,loops,ready,slot,loot,equipment,retry}){
+export function nextLesson(progress,{view,mode,placed,loops,ready,slot,loot,equipment,retry,heistAvailable}){
  if(progress.skipped)return;
  if(progress.current)return progress.current;
  if(progress.review)return Object.keys(lessons).find(id=>!progress.seen.includes(id));
  const unseen=id=>!progress.seen.includes(id);
+ if(heistAvailable&&unseen('heistIntro')&&unseen('heist'))return 'heistIntro';
  if(view==='outfit')return loot&&unseen('fence')?'fence':undefined;
  if(view!=='venture'||mode==='roster')return;
  if(mode==='home'){
@@ -140,6 +144,8 @@ function illustrate(host,art,drawTile){
   if(art==='haul')host.innerHTML=sealedPackIcon+'<span class="exchange">→</span>';
   for(const pack of packs)host.append(createPackCard(pack,drawTile));
   if(art==='invest')host.insertAdjacentHTML('beforeend','<span class="exchange">→</span>'+investmentIcon);
+ }else if(art==='heistPlan'){
+  host.innerHTML='<img src="./art/concepts/grand-heist-table.webp" alt=""><div class="heist-plan">'+gem().repeat(3)+'</div>';
  }else if(art==='gems'){host.innerHTML=gem()+gem('risk')+gem('active');
  }else if(art==='glyphs'){
   host.innerHTML=['Sneak','Rush','Cover'].map((label,i)=>'<strong>'+attributeIcon(['sword','sprint','exfil'][i])+label+'</strong>').join('');

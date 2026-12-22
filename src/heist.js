@@ -1,4 +1,4 @@
-import {gemEncounter} from './progression.js';
+import {gemEncounter,heistUnlockLevel} from './progression.js';
 import {beginExfil} from './quest.js';
 import {freshFence} from './fence.js';
 import {prestigeRewards} from './unlocks.js';
@@ -14,7 +14,13 @@ export function tally(fence,slots=[]){
  const goal=2*fence.kits.length+1;
  return {goal,secured,risk,active,occupied:secured+risk+active,won:secured>=goal};
 }
+export const heistUnlocked=fence=>fence.level>=heistUnlockLevel(fence.prestige);
 export function nextGem(fence,slots,retry){
+ if(!heistUnlocked(fence))return null;
+ return reservation(fence,slots,retry);
+}
+export function nextPressGem(fence,slots){return reservation(fence,slots);}
+function reservation(fence,slots,retry){
  const {occupied,goal,won}=tally(fence,slots);
  const index=occupied-(fence.claims[retry]??0);
  if(won||index>=goal)return null;
@@ -29,7 +35,8 @@ export function startHeist(q,fence,slots){
 }
 export function pressOn(q,fence,slots){
  if(q.phase!=='decision')return false;
- const target=nextGem(fence,slots);
+ // An expedition already underway before the unlock gate can still finish.
+ const target=nextPressGem(fence,slots);
  if(!target)return false;
  Object.assign(q,{encounter:target,phase:'questing',damage:0,heat:0,fortressMs:0,stunMs:0});
  delete q.nextRollAt;

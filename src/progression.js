@@ -3,10 +3,10 @@ import {featureLevels} from './unlocks.js';
 export const SET_SIZE=2;
 export const EXFIL_COST=10;
 export const RUSH_COST=10;
-const fortressDefaults={heatSeconds:10,heatGrowth:40,coverGrowth:40};
+const fortressDefaults={heatSeconds:10,heatGrowth:45,coverGrowth:40};
 const economyDefaults={sealedPercent:120,goalPercent:100,goalGrowth:120,salePercent:75};
 export const DEFAULT_TUNING=Object.freeze({
- target:200,difficulty:40,increase:100,base:10,growth:40,...economyDefaults,...fortressDefaults
+ target:200,difficulty:45,increase:100,base:10,growth:40,...economyDefaults,...fortressDefaults
 });
 export let tuning=DEFAULT_TUNING;
 export let BASE_SNEAK=tuning.base;
@@ -103,6 +103,8 @@ export const RARITIES={
   exceptional:{until:1,   share:[60,70], power:190, premium:190},
 };
 
+export const packPowerLevel=(level,cycle=1)=>level+cycle-1;
+
 export function rollPack(id,level,random=Math.random,{tier,discovery=1}={}){
   const integer=([min,max])=>min+Math.floor(random()*(max-min+1));
   const wiring=rollWiring(level,random,discovery);
@@ -121,17 +123,17 @@ export function rollPack(id,level,random=Math.random,{tier,discovery=1}={}){
   const share=integer(rule.share);
   const signaturePower=budget*rule.power*share/10000;
   const supportPower=budget*rule.power*(100-share)/(10000*supports);
-  const tiles=designTiles(level,signatureType,signatureShape,supportType,supportShape,
+  const tiles=designTiles(packPowerLevel(level,discovery),signatureType,signatureShape,supportType,supportShape,
     supports,signaturePower,supportPower,wiring);
   return {id,level,rarity,budget,tiles};
 }
 
 // Starter patterns keep their original allocation and copy counts.
-export function buildPack(id,level,signatureType,signatureShape,supportType,supportShape,supportPower=2,wiring=null){
+export function buildPack(id,level,signatureType,signatureShape,supportType,supportShape,supportPower=2,wiring=null,cycle=1){
   if(supportShape===4||!['sword','exfil','sprint'].includes(supportType)||
      !(supportPower===2||(supportPower===1&&supportType==='sword')))throw Error('Invalid support design');
   const supports=supportPower===1?4:3;
-  return {id,level,tiles:designTiles(level,signatureType,signatureShape,supportType,supportShape,
+  return {id,level,tiles:designTiles(packPowerLevel(level,cycle),signatureType,signatureShape,supportType,supportShape,
     supports,40-supports*supportPower*5,supportPower*5,wiring)};
 }
 
@@ -167,8 +169,9 @@ function designTiles(level,signatureType,signatureShape,supportType,supportShape
 }
 
 // Internal difficulty only. Players see the Sneak required for each Gem.
+export const heistUnlockLevel=prestige=>prestige===1?4:12+10*(prestige-2);
 export function gemEncounter(prestige,occupied=0){
-  const level=prestige===1?5:13+10*(prestige-2);
+  const level=heistUnlockLevel(prestige)+1;
   return {...encounter(level,true,occupied),index:occupied};
 }
 

@@ -34,7 +34,7 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 #grand-view>h2{background:#392b21;color:#ffe1ae}
 #rewards{min-height:114px;flex:none;background:#201812ed;color:#ffe3af;font:750 20px system-ui;gap:10px}
 #prizes{display:grid;grid-template-columns:174px 168px;gap:12px}
-#prizes div{gap:5px}
+#prizes div{gap:5px;white-space:nowrap}
 #mystery{text-align:center;position:relative;font-size:18px}
 #mystery svg{display:block;margin:auto;height:56px;width:70px;fill:currentColor}
 .guard{position:relative;overflow:hidden;isolation:isolate;border:2px solid var(--tone,#a8e4c5);background:var(--tone,#a8e4c5);color:#10181c;height:80px;font:800 22px system-ui;padding:0}
@@ -47,6 +47,11 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 #reset-strip span{gap:12px;padding-right:12px;font:900 20px/42px system-ui;letter-spacing:1px}
 #reset-strip svg{color:#805222}
 @keyframes warning-scroll{to{transform:translateX(calc(-100% / 6))}}
+.heist-lock{display:inline-block;white-space:nowrap;color:#d1c8e1;line-height:1.2}
+.heist-lock svg{width:1em;height:1em;vertical-align:-.1em;margin-right:.3em}
+#heist.level-locked{display:flex;align-items:center;justify-content:center;gap:12px;background:#232532;color:#d1c8e1;opacity:.8;border-color:#787388}
+#heist.level-locked:after{display:none}
+#show-grand:disabled{opacity:.75}
 #heist,#press{--tone:#cabaff;order:3}
 #decisions{margin-top:auto;flex:none;height:110px;padding:15px;display:flex;justify-content:center;gap:16px}
 #decisions>*{width:49%}
