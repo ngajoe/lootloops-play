@@ -64,13 +64,15 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 #unlock p{margin:10px auto 20px}
 #unlock .gains{font-weight:700}
 
+/* Carry the portrait shading across the detail panel behind its controls. */
+#venture-view{--portrait-shade:linear-gradient(#090b1488,transparent 33%,transparent 55%,#080912ef)}
 /* Crew portraits keep their anchors as state and cargo change. */
 #quest-slots{flex:1;min-height:0;grid-template:repeat(4,minmax(0,1fr))/repeat(2,minmax(0,1fr));gap:10px;padding:10px}
 #quest-slots button{height:100%;border-radius:14px}
 #quest-slots button:enabled{border:2px solid color-mix(in srgb,var(--character-accent) 55%,#122127)}
 #quest-detail{height:224px;--character-accent:var(--venture-accent);background:color-mix(in srgb,var(--character-accent) 10%,#10181c)}
-#quest-detail #portrait{width:50%;height:100%;aspect-ratio:auto;flex:none;border:0}
-#quest-detail #portrait:after,#quest-slots button:enabled:after{display:block;position:absolute;content:'';inset:0;z-index:-1;background:linear-gradient(#090b1488,transparent 33%,transparent 55%,#080912ef)}
+#quest-detail #portrait{width:370px;height:100%;aspect-ratio:auto;flex:none;border:0;background:transparent}
+#quest-detail #portrait:after,#quest-slots button:enabled:after{display:block;position:absolute;content:'';inset:0;z-index:-1;background:var(--portrait-shade)}
 #quest-slots button:enabled>strong,#portrait #hero{position:absolute;left:14px;top:14px;color:var(--character-accent);font:900 26px/30px system-ui;text-shadow:0 2px 5px #000}
 #quest-slots button .roster-activity,#quest-detail #portrait #activity{position:absolute;inset:auto 10px 16px;display:flex;align-items:center;justify-content:space-between;font:800 22px/32px system-ui;color:white;text-shadow:0 2px 4px black}
 #activity>b,.roster-activity>b{color:var(--character-accent)}
@@ -82,7 +84,7 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 #venture-view .alert-bar{height:9px;right:16px}
 #venture-view .pips svg{width:36px;height:36px}
 .quiet{filter:grayscale(1);opacity:.7}
-#venture-view .adventurer-rows{display:flex;flex:1 1 50%;flex-direction:column;justify-content:center;min-width:0;padding:0 14px;gap:0;background:transparent}
+#venture-view .adventurer-rows{display:flex;flex:1 1 50%;flex-direction:column;justify-content:center;min-width:0;padding:0 14px;gap:0;background:var(--portrait-shade)}
 #venture-view #loops-toggle,#venture-view:not([data-mode=home]) #bio,#venture-view:not([data-mode=craft]) #supply,#venture-view:not([data-mode=away]) :is(.slot-bar,#location),#venture-view :is(#assignment){display:none}
 #venture-view[data-mode=ready] #assignment,#venture-view[data-mode=away] .heist #assignment{display:block}
 #venture-view[data-mode=away] .heist .slot-bar{display:none}
@@ -130,7 +132,7 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 #venture-view #craft-preview.prepared{flex:0 1 auto;min-height:0}
 #venture-view .tile-dock{background:none;isolation:isolate}
 .tile-dock[style*="--commit-lift"]::before{
- content:"";position:absolute;inset:auto 0 0;height:calc(100% - var(--commit-lift));
+ content:"";position:absolute;inset:auto 0 -32px;height:calc(100% + 32px - var(--commit-lift));
  background:linear-gradient(transparent,#101b20 68%);z-index:-1;pointer-events:none;
 }
 @media(prefers-reduced-motion:no-preference){
@@ -143,8 +145,7 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 #venture-view #adventure-detail{flex:0 1 auto;min-height:0;border:none}
 #venture-view #quest-tracks{max-height:none}
 #venture-view #decisions{margin-top:auto}
-#quest-detail #portrait{width:370px}
-#quest-detail .illustration{mask-image:linear-gradient(90deg,#000 85%,transparent)}
+#quest-detail .illustration{mask-image:linear-gradient(90deg,#000 78%,transparent)}
 #venture-view #quest-slots button .roster-activity b{font:800 22px/32px system-ui}
 #venture-view #slot-toggle{height:50px;padding-inline:20px;grid-template-columns:180px 1fr auto}
 #venture-view #slot-toggle .chevron{display:none}

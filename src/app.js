@@ -604,6 +604,7 @@ function resize(){
   const first=!width,oldW=width,oldH=height;width=canvas.clientWidth;height=canvas.clientHeight;
   const dpr=(devicePixelRatio||1)*frame.scale;canvas.width=effects.width=width*dpr;canvas.height=effects.height=height*dpr;
   boardCache=null;
+  measureControls();
   if(first)home();
   else{
     camera.x+=(width-oldW)/2;
@@ -614,6 +615,17 @@ function resize(){
 function wrapping(){
   return state.wrap||(state.stage==='construction'&&session.adventurer==='Willa');
 }
+// Measure in logical board units only when the layout changes, never during a drag.
+const boardControls=document.querySelectorAll('.board-actions,.board-controls,#bag-place,#extra-commit');
+let controlBounds=[];
+function measureControls(){
+  controlBounds=[];
+  for(const el of boardControls){
+    if(!el.offsetWidth)continue;
+    const left=el.offsetLeft,top=el.offsetTop+(el.parentElement.classList.contains('tile-dock')?el.parentElement.offsetTop:0);
+    controlBounds.push({left,right:left+el.offsetWidth,bottom:height-top});
+  }
+}
 function constrainView(){
   if(!width||!height)return;
   if(wrapping()){
@@ -623,14 +635,14 @@ function constrainView(){
     if(state.hand){
       const copy=nearest(state.hand);
       state.hand.x=copy.x;
-      camera=keepGhostVisible(copy,camera,width,height,SIZE);
+      camera=keepGhostVisible(copy,camera,width,height,SIZE,controlBounds);
     }else{
       const copies=(state.board.length?state.board:[{x:0,y:0,patterns:[1,1],rotation:0}]).map(nearest);
-      camera.y=keepTilesVisible(copies,camera,width,height,SIZE).y;
+      camera.y=keepTilesVisible(copies,camera,width,height,SIZE,controlBounds).y;
     }
     return;
   }
-  camera=state.hand?keepGhostVisible(state.hand,camera,width,height,SIZE):keepTilesVisible(state.board,camera,width,height,SIZE);
+  camera=state.hand?keepGhostVisible(state.hand,camera,width,height,SIZE,controlBounds):keepTilesVisible(state.board,camera,width,height,SIZE,controlBounds);
 }
 function home(){camera.x=width/2-SIZE*camera.zoom/2;camera.y=height/2-SIZE*camera.zoom/2;cursor={x:0,y:0};constrainView();}
 function screenToCell(x,y){return{x:Math.floor((x-camera.x)/(SIZE*camera.zoom)),y:Math.floor((y-camera.y)/(SIZE*camera.zoom))};}
@@ -857,12 +869,20 @@ function place(){
 }
 function undo(){cancelPointer();if(undoWorkshop(session)){refresh();}}
 function beginBoard(e){
-  if(e.button!==0||pointer||document.querySelector('dialog[open]'))return;
+  if(e.button!==0||document.querySelector('dialog[open]'))return;
+  if(pointer){
+    if(pointer.source!==canvas||!pointer.touch||pointer.pair||e.pointerType!=='touch')return;
+    canvas.setPointerCapture(e.pointerId);
+    pointer.mode='pinch';
+    pointer.pair={id:e.pointerId,lastX:e.clientX,lastY:e.clientY};
+    pointer.rect=canvas.getBoundingClientRect();
+    return;
+  }
   canvas.focus({preventScroll:true});const cell=eventCell(e);cursor=cell;
   const ghost=state.hand&&contains(state.hand,cell);
   if(ghost&&state.wrap)state.hand.x+=WRAP_WIDTH*Math.round((cell.x-state.hand.x)/WRAP_WIDTH);
   const mode=ghost?'ghost':'pan';
-  pointer={id:e.pointerId,source:canvas,mode,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,started:performance.now(),moved:false,offset:ghost?{x:cell.x-state.hand.x,y:cell.y-state.hand.y}:null};
+  pointer={id:e.pointerId,source:canvas,touch:e.pointerType==='touch',mode,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,started:performance.now(),moved:false,offset:ghost?{x:cell.x-state.hand.x,y:cell.y-state.hand.y}:null};
   canvas.setPointerCapture(e.pointerId);
 }
 function beginBag(e){
@@ -885,7 +905,21 @@ function drawAt(position){
  const stash=state.stage==='construction'&&session.adventurer==='Sylvie'?spares(fence):[];
  return drawNextTile(session,fence.kits[activeKit],position,Math.random,stash);
 }
+function movePinch(e,g){
+  const b=g.pair;
+  const point=e.pointerId===g.id?g:e.pointerId===b.id?b:null;
+  if(!point)return;
+  const distance=()=>Math.max(1,Math.hypot(g.lastX-b.lastX,g.lastY-b.lastY));
+  const old=distance();
+  // Move the old midpoint onto the new one before scaling about it.
+  camera.x+=(e.clientX-point.lastX)/(2*frame.scale);
+  camera.y+=(e.clientY-point.lastY)/(2*frame.scale);
+  point.lastX=e.clientX;point.lastY=e.clientY;
+  const mid=localPoint((g.lastX+b.lastX)/2,(g.lastY+b.lastY)/2,g.rect,frame.scale);
+  zoom(distance()/old,mid.x,mid.y);
+}
 function movePointer(e){
+  if(pointer?.pair)return movePinch(e,pointer);
   if(!pointer||pointer.id!==e.pointerId)return;
   const g=pointer,dx=e.clientX-g.x,dy=e.clientY-g.y;
   if(Math.hypot(dx,dy)>8)g.moved=true;
@@ -900,16 +934,23 @@ function movePointer(e){
       g.source.style.translate='';
       if(!reducedMotion)g.source.animate([{translate:lift},{translate:'0 6px',offset:.67},{translate:'0 0'}],{duration:270});
       state=session.state;g.mode='ghost';g.drawn=true;g.recorded=true;g.offset={x:0,y:0};
-      if(!first)state.hand=clampGhostPosition(state.hand,camera,width,height,SIZE);
+      if(!first)state.hand=clampGhostPosition(state.hand,camera,width,height,SIZE,controlBounds);
       refresh();
     }
   } else if(g.mode==='ghost'&&g.moved){
-    const cell=eventCell(e),candidate=clampGhostPosition({...state.hand,x:cell.x-g.offset.x,y:cell.y-g.offset.y},camera,width,height,SIZE);
+    const cell=eventCell(e),candidate=clampGhostPosition({...state.hand,x:cell.x-g.offset.x,y:cell.y-g.offset.y},camera,width,height,SIZE,controlBounds);
     if(candidate.x!==state.hand.x||candidate.y!==state.hand.y){if(!g.recorded){remember(session);g.recorded=true;}state.hand=candidate;save();updateControls(true);}
   } else if(g.mode==='pan'&&g.moved){camera.x+=(e.clientX-g.lastX)/frame.scale;camera.y+=(e.clientY-g.lastY)/frame.scale;constrainView();}
   g.lastX=e.clientX;g.lastY=e.clientY;
 }
 function endPointer(e){
+  if(pointer?.pair){
+    if(e.pointerId!==pointer.id&&e.pointerId!==pointer.pair.id)return;
+    const held=e.pointerId===pointer.id?pointer.pair:pointer;
+    pointer={id:held.id,source:canvas,touch:true,mode:'pan',moved:true,
+      x:held.lastX,y:held.lastY,lastX:held.lastX,lastY:held.lastY};
+    return;
+  }
   if(!pointer||pointer.id!==e.pointerId)return;
   const g=pointer;pointer=null;g.source.style.translate='';
   if(g.source.hasPointerCapture(e.pointerId))g.source.releasePointerCapture(e.pointerId);
@@ -926,6 +967,7 @@ function cancelPointer(){
   if(!pointer)return;
   const g=pointer;pointer=null;g.source.style.translate='';
   if(g.mode==='commit')resetCommitDrag(g);
+  if(g.pair&&canvas.hasPointerCapture(g.pair.id))canvas.releasePointerCapture(g.pair.id);
   if(g.id!==undefined&&g.source?.hasPointerCapture(g.id))g.source.releasePointerCapture(g.id);
   save();updateControls();
 }
@@ -935,7 +977,7 @@ for(const element of [canvas,$('bag-place')]){
   element.addEventListener('pointermove',movePointer);
   element.addEventListener('pointerup',endPointer);
   for(const event of ['pointercancel','lostpointercapture']){
-    element.addEventListener(event,e=>{if(pointer?.id===e.pointerId&&pointer.source===element)cancelPointer();});
+    element.addEventListener(event,e=>{if((pointer?.id===e.pointerId||pointer?.pair?.id===e.pointerId)&&pointer.source===element)cancelPointer();});
   }
 }
 $('bag-place').addEventListener('click',e=>{
@@ -951,7 +993,7 @@ canvas.addEventListener('keydown',e=>{
   const moves={ArrowUp:[0,-1],ArrowRight:[1,0],ArrowDown:[0,1],ArrowLeft:[-1,0]};
   if(moves[e.key]){e.preventDefault();if(pointer)return;
     const [dx,dy]=moves[e.key];
-    if(state.hand){const next=clampGhostPosition({...state.hand,x:state.hand.x+dx,y:state.hand.y+dy},camera,width,height,SIZE);if(next.x!==state.hand.x||next.y!==state.hand.y){remember(session);state.hand=next;refresh();}}
+    if(state.hand){const next=clampGhostPosition({...state.hand,x:state.hand.x+dx,y:state.hand.y+dy},camera,width,height,SIZE,controlBounds);if(next.x!==state.hand.x||next.y!==state.hand.y){remember(session);state.hand=next;refresh();}}
     else{cursor.x+=dx;cursor.y+=dy;}
   }
   if(e.key==='Enter'&&state.hand){e.preventDefault();place();}
@@ -1009,7 +1051,6 @@ new MutationObserver(choiceCopy).observe($('heist'),{attributes:true,attributeFi
 $('scuttle-cover').onclick=()=>{
  coverOpen=false;renderAction();coverScuttle(true);
 };
-$('close-scuttle').onclick=()=>coverScuttle();
 $('scuttle').onclick=()=>{
  if($('scuttle-open').inert||!discardWorkshop(session,fence.kits[activeKit]))return;
  session.crafting=false;coverScuttle();state=session.state;home();refresh();setView('venture');
@@ -1086,7 +1127,7 @@ $('tuning-dialog').onclose=()=>$('menu-toggle').focus();
 function closeMenu(){ $('app-menu').hidden=true;$('menu-toggle').setAttribute('aria-expanded','false'); }
 $('menu-toggle').onclick=()=>{const open=$('app-menu').hidden;$('app-menu').hidden=!open;$('menu-toggle').setAttribute('aria-expanded',String(open));};
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#app-menu, #menu-toggle'))closeMenu();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();coverScuttle();coverOpen=false;renderAction();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();closeGuards();coverScuttle();coverOpen=false;renderAction();}});
 function renderWorkspace(){
  for(const [view,button] of [['outfit','show-fence'],['venture','show-quest'],['grand','show-grand']]){
   $(view+'-view').hidden=currentView!==view;
@@ -1190,7 +1231,6 @@ function renderAction(){
   choiceCopy();
 }
 $('action-cover').onclick=()=>{coverScuttle();cancelPointer();const intended=displayedAction;syncQuest();if(intended!==displayedAction)return;coverOpen=true;renderAction();};
-$('close-cover').onclick=()=>{coverOpen=false;renderAction();};
 $('quest-action').onclick=()=>{
   const intended=displayedAction,wasOpen=coverOpen;syncQuest();
   if(!intended||!wasOpen||!coverOpen||slotAction(questSlot)!==intended)return;
@@ -1217,10 +1257,8 @@ guarded('press',()=>{
 });
 document.addEventListener('pointerdown',e=>{
  if(!e.target.closest('.guard.uncovered'))closeGuards();
- if(!e.target.closest('.slot-action')){
-  if(coverOpen){coverOpen=false;renderAction();}
-  coverScuttle();
- }
+ if(coverOpen&&!e.target.closest('#venture-action')){coverOpen=false;renderAction();}
+ if($('scuttle-cover').inert&&!e.target.closest('#scuttle-action'))coverScuttle();
 },true);
 guarded('prestige',()=>{
  syncQuest();
@@ -1497,6 +1535,8 @@ function applyTrade(next,treasure){
 setInterval(syncQuest,50);
 
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{type:'module'}).catch(()=>toast('Offline mode is unavailable in this browser.'));
+const controlObserver=new ResizeObserver(()=>{if(canvas.clientWidth){measureControls();constrainView();}});
+for(const el of boardControls)controlObserver.observe(el);
 window.addEventListener('framechange',resize);new ResizeObserver(resize).observe(canvas);refresh();
 const firstCircuit=lesson&&!lesson.skipped&&!lesson.banked;
 if(lesson?.current==='board')session.crafting=true;
