@@ -4,7 +4,7 @@ export const SET_SIZE=2;
 export const EXFIL_COST=10;
 export const RUSH_COST=10;
 const fortressDefaults={heatSeconds:10,heatGrowth:40,coverGrowth:40};
-const economyDefaults={sealedPercent:120,goalPercent:100,goalGrowth:115,salePercent:75};
+const economyDefaults={sealedPercent:120,goalPercent:100,goalGrowth:120,salePercent:75};
 export const DEFAULT_TUNING=Object.freeze({
  target:200,difficulty:40,increase:100,base:10,growth:40,...economyDefaults,...fortressDefaults
 });
@@ -164,6 +164,12 @@ function designTiles(level,signatureType,signatureShape,supportType,supportShape
   }
   const signature=design(signatureType,signaturePower,true,signatureShape),support=design(supportType,supportPower,false,supportShape);
   return [signature,...Array.from({length:supports},()=>structuredClone(support))];
+}
+
+// Internal difficulty only. Players see the Sneak required for each Gem.
+export function gemEncounter(prestige,occupied=0){
+  const level=prestige===1?5:13+10*(prestige-2);
+  return {...encounter(level,true,occupied),index:occupied};
 }
 
 // Patrol encounters and Heist reservations share the same baseline.

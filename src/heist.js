@@ -1,4 +1,4 @@
-import {encounter} from './progression.js';
+import {gemEncounter} from './progression.js';
 import {beginExfil} from './quest.js';
 import {freshFence} from './fence.js';
 import {prestigeRewards} from './unlocks.js';
@@ -18,7 +18,7 @@ export function nextGem(fence,slots,retry){
  const {occupied,goal,won}=tally(fence,slots);
  const index=occupied-(fence.claims[retry]??0);
  if(won||index>=goal)return null;
- return {...encounter(10*fence.prestige,true,index),index};
+ return gemEncounter(fence.prestige,index);
 }
 export function startHeist(q,fence,slots){
  const target=nextGem(fence,slots,q.adventurer);

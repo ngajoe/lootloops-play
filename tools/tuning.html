@@ -111,13 +111,13 @@ summary b{float:right;font-size:13px}
 <p id="status" role="status"></p>
 <article id="report">
 <nav id="views"></nav>
-<label>Prestige cycle <input id="cycle" type="number" min="1" max="100" value="1"> From level <input id="level" type="number" min="1" max="500" value="1"></label>
+<label>Prestige cycle <input id="cycle" type="number" min="1" max="100" value="1"> <span id="from-level">From level <input id="level" type="number" min="1" max="500" value="1"></span></label>
 <div id="chart"></div>
 <table></table>
 </article>
 </main>
 <script type="module">
-import {DEFAULT_TUNING,tuning,validateTuning,loadTuning,encounter,sneakPower,coverPower,referenceValue,saleValue} from '../src/progression.js';
+import {DEFAULT_TUNING,tuning,validateTuning,loadTuning,encounter,gemEncounter,sneakPower,coverPower,referenceValue,saleValue} from '../src/progression.js';
 import {sealedCredit,levelGoal,forgeCosts} from '../src/fence.js';
 import {glyphValue} from '../src/attribute-icons.js';
 const $=id=>document.getElementById(id);
@@ -136,12 +136,13 @@ const reports={
  packs:['Equipment',['Level','Sneak','Cover','Reference','Unopened','Spoils'],(l,p)=>[l,sneakPower(l),coverPower(l),referenceValue(l,p),sealedCredit(l,p),saleValue(l,p)]],
  fence:['Hideout',['Level','Goal','Village pack','Keep pack','Pairs needed'],(l,p)=>{const v=sealedCredit(l-1,p),k=sealedCredit(l,p);return [l,levelGoal(l),v,k,Math.ceil(levelGoal(l)/(v+k))]}],
  forge:['Forge',['Level','Ordinary','Superior','Exquisite','Sublime'],(l,p)=>[l,...forgeCosts(l,p)]],
- heist:['Grand Heist',['Gem','Sneak','Max Heat','Heat/s'],(n,p)=>{const g=encounter(p*10,true,n-1);return [n,g.target,g.capacity,g.capacity/tuning.heatSeconds]}]
+ heist:['Grand Heist',['Gem','Sneak','Max Heat','Heat/s'],(n,p)=>{const g=gemEncounter(p,n-1);return [n,g.target,g.capacity,g.capacity/tuning.heatSeconds]}]
 };
 let saved=DEFAULT_TUNING,view='challenge',draft;
 function render(){
  const p=$('cycle').valueAsNumber,first=$('level').valueAsNumber;
- const valid=[...document.querySelectorAll('input')].every(n=>n.checkValidity()&&Number.isInteger(n.valueAsNumber));
+ $('from-level').hidden=$('level').disabled=view==='heist';
+ const valid=[...document.querySelectorAll('input:enabled')].every(n=>n.checkValidity()&&Number.isInteger(n.valueAsNumber));
  draft=valid&&validateTuning({...saved,...Object.fromEntries(keys.map(k=>[k,$(k).valueAsNumber]))});
  $('start').disabled=$('save').disabled=!draft;
  $('status').textContent=draft?'':'Enter a whole number within each range.';

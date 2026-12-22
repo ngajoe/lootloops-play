@@ -246,9 +246,8 @@ export function ventureReadout(summary,meters,reduced){
   });
   if(changed&&step?.swipe)pilferEffect(pilfer,step.stolen,reduced);
   previousValues=values;previousTick=q.tick;previousEarned=earned;
-  const stageText=`${glyphValue(stage.level)}-${stage.index+1} · ${glyphValue(q.damage)}/${glyphValue(stage.target)}`;
   label.textContent=q.phase==='hiding'?'In Hiding · '+Math.ceil(q.remaining/1000)+'s':returning?`Returning… ${Math.ceil(estimateReturnMs(q)/1000)}s`:(stage.boss?'Keep':'Village')+' · '+glyphValue(q.damage)+' / '+glyphValue(stage.target);
-  label.classList.toggle('long',!returning&&stageText.length>20);
+  label.classList.toggle('long',!returning&&label.textContent.length>20);
   summary.setAttribute('aria-label',label.textContent+', treasure levels '+(carried.join(', ')||'none')+', '+(q.spoils??0)+' Spoils');
   meters.setAttribute('aria-label',`Last five steps, ${values[0]} Sneak, ${values[1]} Cover, ${values[2]} Rush${step?.swipe?(step.stolen?', Swipe succeeded':', Swipe activated'):''}`);
   frame(q,partial);
