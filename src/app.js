@@ -189,7 +189,7 @@ function updateControls(ghostOnly=false){
   bag.querySelector('strong').textContent='';
   bag.querySelector('.tile-unit').textContent=bagCount===1?'TILE':'TILES';
   if(extra){
-    const penalty=n=>'Avg Heat +'+glyphValue(100*EXTRA_HEAT_CHANCE*n)+'%';
+    const penalty=n=>'Avg Alert +'+glyphValue(100*EXTRA_HEAT_CHANCE*n)+'%';
     const next=penalty(state.extraDraws+1);
     commit.querySelector('small').textContent=penalty(state.extraDraws);
     bag.setAttribute('aria-label','Extra draw, '+next);

@@ -124,19 +124,19 @@ const $=id=>document.getElementById(id);
 const groups=[
  ['Challenges',['difficulty','Challenge growth','Added to the previous level’s unrounded Village and Keep targets, compounding from 200 and 500. Also sets Gem difficulty.']],
  ['Glyphs',['growth','Sneak growth','Added to the previous level’s Sneak, compounding from 10.'],['coverGrowth','Cover growth','Added to the previous level’s Cover, compounding from 10.']],
- ['Heat',['heatSeconds','Time to Alert','Seconds without Cover. Bramble has 20% more time.',1,120,'s'],['heatGrowth','Heat growth','Added to the previous level’s capacity and rate, compounding from 30 Heat.',0,100]],
+ ['Alert',['heatSeconds','Time to Alert','Seconds without Cover. Bramble has 20% more time.',1,120,'s'],['heatGrowth','Alert growth','Added to the previous level’s capacity and rate, compounding from 30 Alert.',0,100]],
  ['Treasure',['increase','Value growth','Added to the previous level’s reference value, compounding from 10. Prestige doubles the base.',0,300],['sealedPercent','Unopened value','Share of the same-level reference value.',25,500],['salePercent','Spoils','Share of the unrounded unopened value sold on overflow.',1,100]],
- ['Hideout',['goalGrowth','Investment growth','Added to the previous level’s unrounded goal, compounding from 150. Prestige leaves goals unchanged.',0,300]]
+ ['Hideout',['goalGrowth','Investment growth','Added to the previous level’s unrounded goal, compounding from 105. Prestige leaves goals unchanged.',0,300]]
 ];
 const keys=groups.flatMap(([, ...rows])=>rows.map(r=>r[0]));
 $('settings').innerHTML=groups.map(([name,...rows])=>'<article><h2>'+name+'</h2>'+rows.map(([key,label,note,min=0,max=50,unit='%'])=>
  '<label><span>'+label+'<small>'+note+'</small></span><span class="rate"><input type="number" inputmode="numeric" step="1" required id="'+key+'" min="'+min+'" max="'+max+'">'+unit+'</span></label>').join('')+'</article>').join('');
 const reports={
- challenge:['Patrol',['Level','Village','Keep','Max Heat','Heat/s'],l=>{const keep=encounter(l,true);return [l,encounter(l,false).target,keep.target,keep.capacity,keep.capacity/tuning.heatSeconds]}],
+ challenge:['Patrol',['Level','Village','Keep','Max Alert','Alert/s'],l=>{const keep=encounter(l,true);return [l,encounter(l,false).target,keep.target,keep.capacity,keep.capacity/tuning.heatSeconds]}],
  packs:['Equipment',['Level','Sneak','Cover','Reference','Unopened','Spoils'],(l,p)=>[l,sneakPower(l),coverPower(l),referenceValue(l,p),sealedCredit(l,p),saleValue(l,p)]],
  fence:['Hideout',['Level','Goal','Village pack','Keep pack','Pairs needed'],(l,p)=>{const v=sealedCredit(l-1,p),k=sealedCredit(l,p);return [l,levelGoal(l),v,k,Math.ceil(levelGoal(l)/(v+k))]}],
  forge:['Forge',['Level','Ordinary','Superior','Exquisite','Sublime'],(l,p)=>[l,...forgeCosts(l,p)]],
- heist:['Grand Heist',['Gem','Sneak','Max Heat','Heat/s'],(n,p)=>{const g=gemEncounter(p,n-1);return [n,g.target,g.capacity,g.capacity/tuning.heatSeconds]}]
+ heist:['Grand Heist',['Gem','Sneak','Max Alert','Alert/s'],(n,p)=>{const g=gemEncounter(p,n-1);return [n,g.target,g.capacity,g.capacity/tuning.heatSeconds]}]
 };
 let saved=DEFAULT_TUNING,view='challenge',draft;
 function render(){

@@ -33,7 +33,7 @@ export const lessons={
   ["Bring it home","There's only room in your knapsack for five treasures. Keep the best and sell the rest for Spoils. The journey home takes 30 seconds.",BRAMBLE_ART.exfil[0]],
  ]},
  fortress:{title:'The Keep',pages:[
-  ["Watch the Heat","Cover lowers Heat. If the meter fills, Bramble gets Spooked! He hides for 30 seconds, keeps his loot, and sticks to Villages for the rest of this Patrol.",CHARACTER_ART.Bramble.fortress.sword[0]],
+  ["Watch the Alert meter","Cover lowers Alert. If the meter fills, Bramble gets Spooked! He hides for 30 seconds, keeps his loot, and sticks to Villages for the rest of this Patrol.",CHARACTER_ART.Bramble.fortress.sword[0]],
  ]},
  fence:{title:'The Hideout',pages:[
   ["Your Haul","Time to divide the spoils. Drag a treasure to your Equipment Stash to reveal it, or Invest it directly into your Hideout.",'haul'],
@@ -43,7 +43,7 @@ export const lessons={
   ["Pack your next kit","Each pack has one signature tile and several copies of a support tile. Swap packs between your Kit Bag and Stash before you draw.",'kit'],
  ]},
  heist:{title:'Grand Heist',pages:[
-  ["Steal the Gems","Every stolen Gem puts the guards on higher alert. Cover buys you time. If Heat fills, your adventurer panics and drops every Gem from this attempt.",'gems'],
+  ["Steal the Gems","Every stolen Gem puts the guards on higher alert. Cover buys you time. If the Alert meter fills, your adventurer panics and drops every Gem from this attempt.",'gems'],
  ]},
  capture:{title:'Grand Heist',pages:[
   ["Return or Press On","Quit while you're ahead or risk it all for another Gem. Return secures your Gems for the crew. Only secured Gems count toward Prestige.",CHARACTER_ART.Bramble.fortress.panache[0]],
@@ -179,8 +179,8 @@ export function tutorialDialog(drawTile,onChange){
   find('h2').textContent=heading;
   let text=copy.replaceAll('Bramble',progress.hero??'Bramble');
   if(progress.current==='fortress'&&progress.hero&&progress.hero!=='Bramble'){
-   text=progress.hero==='Sylvie'?'Cover lowers Heat. If the meter fills, Sylvie heads home with all her loot.':
-    `Cover lowers Heat. If the meter fills, ${progress.hero} gets Spooked! They hide for 30 seconds, keep their loot, and stick to Villages for the rest of this Patrol.`;
+   text=progress.hero==='Sylvie'?'Cover lowers Alert. If the meter fills, Sylvie heads home with all her loot.':
+    `Cover lowers Alert. If the meter fills, ${progress.hero} gets Spooked! They hide for 30 seconds, keep their loot, and stick to Villages for the rest of this Patrol.`;
   }
   if(progress.current==='capture'&&progress.full)text=text.slice(text.indexOf('Return secures'));
   const paragraph=find('p');
@@ -188,10 +188,10 @@ export function tutorialDialog(drawTile,onChange){
   if(progress.current==='fortress'){
    // Keep each symbol with its word. Only static SVG is parsed as markup.
    paragraph.replaceChildren();
-   for(const part of text.split(/\b(Heat|Spooked)\b/)){
-    if(part!=='Heat'&&part!=='Spooked'){paragraph.append(part);continue;}
+   for(const part of text.split(/\b(Alert|Spooked)\b/)){
+    if(part!=='Alert'&&part!=='Spooked'){paragraph.append(part);continue;}
     const term=document.createElement('span');
-    term.innerHTML=part==='Heat'?triangle(true):spookedIcon;
+    term.innerHTML=part==='Alert'?triangle(true):spookedIcon;
     term.firstElementChild.setAttribute('aria-hidden','true');
     term.append(part);
     paragraph.append(term);

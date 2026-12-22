@@ -8,7 +8,7 @@ export {nextPrize} from './unlocks.js';
 // Invest and Forge each round the original value once, per pack.
 export {referenceValue};
 export const sealedCredit=(level,cycle=1)=>Math.max(1,Math.round(sealedValue(level,cycle)));
-export const levelGoal=level=>Math.round(150*tuning.goalPercent/100*(1+tuning.goalGrowth/100)**(level-1));
+export const levelGoal=level=>Math.round(105*tuning.goalPercent/100*(1+tuning.goalGrowth/100)**(level-1));
 export function packPrice({level=0,budget=40,rarity='ordinary'},cycle=1){
  return Math.round(referenceValue(level,cycle)*budget/40*RARITIES[rarity].premium/100);
 }

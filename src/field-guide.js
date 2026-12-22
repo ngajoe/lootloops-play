@@ -6,11 +6,11 @@ import {RARITIES,rarityName,SUPPORT_COPIES,wireMultiplier} from './progression.j
 
 export const descriptions={
  "sword": "Adds its value toward clearing the current challenge.",
- "exfil": "Lowers Heat in the Keep and Grand Heist. Unused Cover expires.",
+ "exfil": "Lowers Alert in the Keep and Grand Heist. Unused Cover expires.",
  "sprint": "Spend 10 Rush to halve the wait for the next step on all loops.",
  "focus": "Boosts the next glyph in this loop by the shown percentage. The boost lasts while the same glyph repeats.",
  "panache": "Boosts the next non-Panache glyph in every other loop by the shown percentage. Multiple boosts add together.",
- "distract": "Adds Sneak and stops Heat from rising for 2 seconds. Another Distract restarts the timer.",
+ "distract": "Adds Sneak and stops Alert from rising for 2 seconds. Another Distract restarts the timer.",
  "riposte": "Adds Sneak. Each Riposte in this loop cuts one step from every rest, down to zero.",
  "swipe": "Adds Sneak. Triple the amount if the challenge starts the step below 25% health. A finishing step with Swipe steals one extra Patrol-level treasure on Loot Patrol."
 };

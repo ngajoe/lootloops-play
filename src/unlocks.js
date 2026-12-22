@@ -22,14 +22,14 @@ export const adventurerName=index=>adventurers[index]??`Adventurer ${index+1}`;
 export const BRAMBLE_CAPACITY_BONUS=20;
 export const BROCK_HEAT_BONUS=50;
 export const specialties={
-  Bramble:{accent:'#ff9480',title:'The Bold',effect:'+20% maximum Heat',live:true},
+  Bramble:{accent:'#ff9480',title:'The Bold',effect:`+${BRAMBLE_CAPACITY_BONUS}% time before Alert`,live:true},
   Pip:{accent:'#ffcb68',title:'The Hoarder',effect:'One extra 1×1 support per pack',live:true},
   Clover:{accent:'#99bcff',title:'The Swift',effect:'+10% speed per rewarding loop after the first, compounding',live:true},
   Willa:{accent:'#d2a7eb',title:'The Unshackled',effect:'The board wraps left to right across 9 columns',live:true},
   Vesper:{accent:'#f394b6',title:'The Nightshade',effect:'+20% glyph power per Nightshade in the loop',live:true},
-  Brock:{accent:'#e7ad80',title:'The Gentle',effect:'Up to +50% Sneak as Heat rises',live:true},
+  Brock:{accent:'#e7ad80',title:'The Gentle',effect:'Up to +50% Sneak as Alert rises',live:true},
   Flick:{accent:'#76d1ca',title:'The Streetwise',effect:'Each shared cell gives a 25% chance to skip an extra rest step',live:true},
-  Sylvie:{accent:'#c4cfdf',title:'The Gambler',effect:'Extra draws raise Heat faster · Returns on Patrol Alert',live:true}
+  Sylvie:{accent:'#c4cfdf',title:'The Gambler',effect:'Extra draws raise Alert faster · Returns if Spooked on Patrol',live:true}
 };
 
 for(const name of adventurers){

@@ -109,8 +109,14 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 .carry .cargo b{font-size:19px;line-height:23px}
 .carry .spoils{height:47px;font-size:21px}
 .carry em{margin-top:16px}
-#venture-view #bag-builder{width:100%;padding:0}
-#venture-view #outfit-bag{flex:none;background:color-mix(in srgb,var(--venture-accent) 14%,#10181c)}
+#venture-view #bag-builder{
+ width:100%;padding:0;
+ background:url('../art/runtime/interface/kit-canvas.svg') center bottom/100% auto no-repeat,
+  repeating-linear-gradient(45deg,#ffffff08 0 1px,transparent 1px 5px),
+  repeating-linear-gradient(-45deg,#0002 0 1px,transparent 1px 5px),
+  radial-gradient(ellipse at 42% 50%,#233d40,#122326 85%);
+}
+#venture-view #outfit-bag{flex:none;background:color-mix(in srgb,var(--venture-accent) 14%,#10181c88)}
 #bag-builder #bag-content{display:block;padding:0 0 10px}
 #bag-builder #bag-content h2{display:flex;align-items:center;justify-content:space-between;padding:0 20px;margin:0;height:42px;font:750 22px system-ui;color:var(--venture-accent)}
 #bag-content h2 strong,#bag-builder #inventory-heading,#fence-toggle strong{font:italic 850 22px system-ui}
@@ -142,7 +148,7 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 }
 .pack-card .pack-price{justify-self:start}
 .pack-card .compact-price{font-size:15px}
-#venture-view #pack-inventory,#outfit-view #pack-inventory{width:714px;align-content:start;grid-auto-rows:174px;padding:7px}
+#venture-view #pack-inventory,#outfit-view #pack-inventory{width:714px;margin:0 auto;align-content:start;grid-auto-rows:174px;padding:7px}
 #venture-view #outfit-inventory{flex:1;min-height:0}
 #venture-view #adventure-detail{flex:0 1 auto;min-height:0;border:none}
 #venture-view #quest-tracks{max-height:none}
