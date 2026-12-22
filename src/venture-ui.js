@@ -50,16 +50,35 @@ export function kitSummary(name,count,level,best=0,active=false){
 
 // Keep the DOM stable between beats. Both portrait sizes use the slot's clock,
 // including any fractional wait left over when the browser resumed.
+export const isSpooked=q=>q?.assignment==='patrol'&&q.alertAt!=null&&['hiding','questing'].includes(q.phase);
+export const spookedIcon=`<svg class="spooked-icon" role="img" aria-label="Spooked" viewBox="0 0 32 32">
+  <path d="M7 27Q3.6 23 4.8 16C5.6 8 8 4 16 1.8C24 4 26.4 8 27.2 16Q28.4 23 25 27Q20 28 16 30Q12 28 7 27Z" fill="#21172d"/>
+  <g transform="translate(0 1.8)" fill="#ffe3aa"><ellipse cx="12" cy="14" rx="2.2" ry="3.1"/><ellipse cx="20" cy="14" rx="2.2" ry="3.1"/>
+  <path d="M12 19H20V21H12Z"/></g>
+  <path d="M7 27Q3.6 23 4.8 16C5.6 8 8 4 16 1.8C24 4 26.4 8 27.2 16Q28.4 23 25 27Q20 28 16 30Q12 28 7 27ZM10 24C8 22 7.3 17.8 10 15Q16 10.5 22 15C24.7 17.8 24 22 22 24Q16 28.5 10 24Z" fill="#eee0ff" fill-rule="evenodd" stroke="#241630" stroke-width="1.35" stroke-linejoin="round"/>
+  <path d="M12 27C4 24 3 10 16 4C10 10 12 10 19 9C27 9 29 23 20 27Q25 23 25 17C25 13 20 11 16 11C5 12 6 21 12 27Z" fill="#be97e3"/>
+  <path transform="translate(-4 0)" d="M28 1Q20 12 28 12Q35 12 28 1Z" fill="#8be2ff" stroke="#142136"/>
+</svg>`;
 const displays=new WeakMap();
 const clearFadeMs=340;
 export function updateMeter(host,q,partial){
  let view=displays.get(host);
  if(!view||view.q!==q){
   view?.meter?.remove();
+  view?.spooked?.remove();
   view={q};
   displays.set(host,view);
  }
  if(!q)return;
+ if(isSpooked(q)){
+  if(!view.spooked){
+   view.meter?.remove();view.meter=null;
+   host.insertAdjacentHTML('beforeend',spookedIcon);
+   view.spooked=host.lastElementChild;
+  }
+  return;
+ }
+ if(view.spooked){view.spooked.remove();view.spooked=null;}
  const time=q.elapsed+Math.max(0,partial);
  if(q.phase!=='questing'){
   if(view.meter){

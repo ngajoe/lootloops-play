@@ -2,9 +2,10 @@ import {attributeIcon,glyphValue} from './attribute-icons.js';
 import {adventurers,specialties,prestigeRewards} from './unlocks.js';
 import {tally,nextGem} from './heist.js';
 import {tuning} from './progression.js';
-import {portrait} from './field-guide.js';
+
 
 export const gem=(kind='secured')=>`<svg class="gem ${kind}" viewBox="0 0 18 26" aria-hidden="true"><path fill="currentColor" stroke="#fff9" d="M9 1 17 6V20L9 25 1 20V6Z"/><path fill="#0003" stroke="#fff9" d="M9 5 13 8V18L9 21 5 18V8Z"/></svg>`;
+const recruit='<svg viewBox="0 0 36 34" aria-hidden="true"><path fill="#140f1b" stroke="#b69579" stroke-width="1.3" d="M2 32q1-7 10-9C3 16 11 3 18 2c7 1 15 14 6 21q9 2 10 9z"/><path d="M14 13a4 4 0 1 1 6 3q-2 1-2 4m0 2v2" stroke="#edcd9f" stroke-width="2.5" fill="none"/><circle cx="6.5" cy="7" r="6" fill="#f9dfb1" stroke="#21181b" stroke-width="1"/><path d="M3 7h7M6.5 3.5v7" stroke="#261b1c" stroke-width="2.2" stroke-linecap="round"/></svg>'
 const alert='<svg viewBox="0 0 20 20"><path d="M10 2 19 18H1Z" fill="currentColor"/><path d="M10 7v5m0 2v2" stroke="#291710" stroke-width="2"/></svg>';
 const $=id=>document.getElementById(id);
 const kinds=['secured','risk','active'];
@@ -52,5 +53,5 @@ export function heistBoard(fence,slots,visible){
  $('prestige').disabled=!won;
  update($('reset-strip'),'<div>'+('<span>'+alert+'THIS WILL RESET YOUR ADVENTURE</span>').repeat(6)+'</div>');
  update($('prizes'),`<div>${attributeIcon('treasure')} Treasure ×2</div><div>+3 Stash slots</div>${reward.glyph?'<div>New glyph</div>':''}${reward.wire||reward.forge?'<div>'+(reward.forge?'Forge':'New tile type')+'</div>':''}`);
- update($('mystery'),reward.recruit?'<b>+</b>'+portrait(fence.prestige,false)+'New adventurer':'');
+ update($('mystery'),reward.recruit?recruit+'New adventurer':'');
 }

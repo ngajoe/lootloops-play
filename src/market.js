@@ -108,6 +108,26 @@ export function renderMarket(fence,drag,crew=0){
 }
 
 // Cosmetic only. A reload at any point restores the already persisted outcome.
+export function animateHideoutLevel(from,to){
+ const meter=$('fence-progress').parentElement;
+ meter.querySelector('.level-rise')?.remove();
+ const rise=document.createElement('span');
+ rise.className='level-rise';
+ rise.setAttribute('aria-hidden','true');
+ rise.innerHTML='<span>'+lv(from)+cue+lv(to)+'</span>';
+ meter.append(rise);
+ const timing={duration:1750,easing:'ease-out'};
+ rise.animate([{opacity:0},{opacity:1,offset:.14},{opacity:1,offset:.8},{opacity:0}],timing)
+  .finished.then(()=>rise.remove(),()=>rise.remove());
+ rise.firstElementChild.animate([
+  {transform:'translateY(10px) scale(.85)',opacity:0},
+  {transform:'translateY(10px) scale(.85)',opacity:0,offset:.15},
+  {transform:'translateY(-2px) scale(1.07)',opacity:1,offset:.33},
+  {transform:'none',opacity:1,offset:.45},
+  {transform:'none',opacity:1,offset:.82},
+  {transform:'translateY(-8px)',opacity:0}
+ ],timing);
+}
 const point=el=>{
  const r=el.getBoundingClientRect();
  return localPoint(r.x+r.width/2,r.y+r.height/2,document.body.getBoundingClientRect(),frame.scale);

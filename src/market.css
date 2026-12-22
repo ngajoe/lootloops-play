@@ -114,3 +114,23 @@ body:has(.parcel.drop-target) .pack-drag{opacity:.18}
 .no-forge #haul-right{grid-column:2}
 .no-forge .invest{grid-column:3}
 #fence-next{display:none}
+
+/* The saved level is already visible. Overlay only the meter, never the controls. */
+.investment-track:has(.level-rise){overflow:visible}
+.level-rise{
+ position:absolute;inset:50% 0 auto;height:42px;transform:translateY(-50%);
+ display:grid;place-items:center;pointer-events:none;overflow:hidden
+}
+.level-rise::before{
+ content:'';position:absolute;inset:calc(50% - 5px) 0;border-radius:10px;
+ background:linear-gradient(90deg,#d99042,#ffdf82 78%,#fff8df);
+ box-shadow:0 0 12px #ffbd47;transform-origin:left;animation:hideout-sweep 540ms ease-out both
+}
+@keyframes hideout-sweep{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.level-rise>span{
+ position:relative;display:flex;align-items:center;gap:12px;border:2px solid #ffebb6;
+ border-radius:22px;padding:0 18px;height:38px;background:linear-gradient(#ffe4a6,#efb85c);
+ color:#472914;text-shadow:none;font:900 25px system-ui;box-shadow:0 1px 6px #150901
+}
+.level-rise>span>span:first-child{color:#76512a;font-size:20px}
+.level-rise svg{width:22px;height:22px;transform:rotate(-90deg)}

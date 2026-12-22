@@ -24,3 +24,5 @@
 #tutorial footer span{display:flex;justify-content:center;gap:11px}
 #tutorial footer i{width:12px;height:12px;border-radius:50%;background:#52696d}
 #tutorial footer i.active{background:var(--mint)}
+#lesson-copy span{white-space:nowrap}
+#lesson-copy span svg{position:static;width:1.1em;height:1.1em;vertical-align:-.18em;margin-right:.14em}

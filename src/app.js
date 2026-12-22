@@ -1,10 +1,10 @@
 import {guarded,closeGuards,heistBoard,gem} from './grand-ui.js';
 import {startHeist,nextGem,secureGems,pressOn,prestigeReset} from './heist.js';
-import {renderMarket,animateTrade} from './market.js';
+import {renderMarket,animateTrade,animateHideoutLevel} from './market.js';
 import {startRecording,runRecord,recentRuns,playtestData} from './playtest.js';
 import {openSave} from './save.js';
 import {showUnlockDialog} from './unlock-dialog.js';
-import {ventureReadout,carriedTreasure,updateMeter,ventureMeter} from './venture-ui.js';
+import {isSpooked,ventureReadout,carriedTreasure,updateMeter,ventureMeter} from './venture-ui.js';
 import {PINWHEEL,crossingsInView,circuitTiles,legalGhost,enclosedGaps} from './crossings.js';
 import {campfire,guideRows,discoverTile,drawGuideTiles} from './field-guide.js';
 import {createPackCard,renderDrawTiles} from './pack-card.js';
@@ -1299,7 +1299,7 @@ function updateIllustration(){
 const fatigueMarkup=(value,index='total')=>`<span class="fatigue" role="img" aria-label="Fatigue ${glyphValue(value)}"><i aria-hidden="true">Z<sup>z</sup></i><b data-fatigue="${index}">${glyphValue(value)}</b></span>`;
 // Keep each step's SVG while it travels across the playhead. Only new or
 // corrected forecasts (e.g. after a fortress clear) need new badge content.
-let trackRows=[],trackRanks;
+let trackRows=[],trackRanks,trackStart=1;
 function renderTracks(q){
   const ranks=loopRanks(q);
   if(trackRanks!==ranks){
@@ -1315,7 +1315,8 @@ function renderTracks(q){
     }));
   }
   const tracks=trackWindow(q);
-  const start=Math.max(1,q.tick-3),end=q.tick+24;
+  const start=q.history?.[0]?.tick??q.tick+1,end=q.tick+24;
+  trackStart=start;
   const fortress=inFortress(q);
   for(const {strip,counter,index,cells} of trackRows){
     if(counter){
@@ -1339,6 +1340,7 @@ function renderTracks(q){
           cell.textContent=tick%5===0?tick:'·';
         }
       }
+      cell.classList.toggle('counted',tick<=q.tick);
       if(!counter)continue;
       const action=tracks.get(tick)?.[index];
       const dim=action?.attribute==='exfil'&&!fortress;
@@ -1357,7 +1359,7 @@ function animateTracks(now=Date.now()){
   const offset=beatOffset(now-questWall,questSlot.nextTickMs||TICK_MS,reducedMotion);
   // The first visible cell starts half a step before its center. Move only
   // the strips, avoiding an inherited style change on every SVG each frame.
-  const x=offset+56*Math.max(1-questSlot.tick,-3)-28;
+  const x=offset+56*(trackStart-questSlot.tick)-28;
   for(const {strip} of trackRows)strip.style.transform='translateX('+x+'px)';
 }
 function duration(ticks){
@@ -1380,7 +1382,7 @@ function renderFocusedQuest(){
   if(q){
    const heist=q.assignment==='heist',target=nextGem(fence,questSlots);
    const status={decision:'Gem captured',clearing:'Secured',hiding:'In Hiding',returning:'Returning'}[q.phase]??(heist?'Current Gem':stage.boss?'Keep':'Village');
-   $('location').innerHTML='<strong>'+(heist?'Grand Heist':'Loot Patrol<span><span class="level-prefix">Lv</span>'+glyphValue(q.level)+'</span>')+'</strong>'+status;
+   $('location').innerHTML='<strong>'+(heist?'Grand Heist':'<span>Loot Patrol'+(isSpooked(q)?' <span class="spooked-label">· Spooked</span>':'')+'</span><span><span class="level-prefix">Lv</span>'+glyphValue(q.level)+'</span>')+'</strong>'+status;
    $('quest-detail').classList.toggle('heist',heist);
    if(heist)$('assignment').innerHTML='<span>'+(q.bankedGems?'Secured':q.lostGems?'Lost':'At risk')+'<b>'+gem()+(q.bankedGems??q.lostGems??q.gems)+'</b></span>'+(q.phase==='decision'&&target?'<span>Next Gem<b>'+attributeIcon('sword')+glyphValue(target.target)+'</b></span>':'');
   }
@@ -1528,8 +1530,10 @@ $('quest-slots').onclick=e=>{
 function applyTrade(next,treasure){
  try{writeSave(saveRecord(state,questSlots,next,treasure));}
  catch{toast('Could not save the change.');return;}
+ const oldLevel=fence.level;
  selectedPack=null;fence=next;fenceTreasure=treasure;
  registerPacks(fence.packs);ensureWorkspaces(workspaces,fence.kits);renderBag();updateControls();
+ if(!reducedMotion&&currentView==='outfit'&&next.level>oldLevel)animateHideoutLevel(oldLevel,next.level);
  return true;
 }
 setInterval(syncQuest,50);

@@ -1,3 +1,4 @@
+import {spookedIcon,triangle} from './venture-ui.js';
 import {BRAMBLE_ART,ALERT_ART,CHARACTER_ART} from './illustrations.js';
 import {attributeBadge,attributeIcon, sealedPackIcon} from './attribute-icons.js';
 import {createPackCard,investmentIcon} from './pack-card.js';
@@ -25,14 +26,14 @@ export const lessons={
   ["Choose an assignment","Loot Patrol fills your pockets. The Grand Heist is a difficult mission sure to increase your fame should you succeed. Scuttle discards the circuit and keeps your packs.",BRAMBLE_ART.ready[0]],
  ]},
  venture:{title:'On Assignment',pages:[
-  ["The Action Track","Each loop takes one step at a time. After each lap, it tires, and needs one more step to rest.",'beats'],
+  ["The Action Track","Each loop takes one step at a time. After each lap, it tires and needs one more step to rest. The highlighted steps show where your totals come from.",'beats'],
  ]},
  patrol:{title:'Loot Patrol',pages:[
   ["Village and Keep","Loot Patrol has two stages: The Village gives you a pack one level below your Hideout, but you won't get caught. The Keep gives you a pack at your current level. Bramble repeats the route until the guards spot him or you tell him to return home.",BRAMBLE_ART.sword[0]],
   ["Bring it home","There's only room in your knapsack for five treasures. Keep the best and sell the rest for Spoils. The journey home takes 30 seconds.",BRAMBLE_ART.exfil[0]],
  ]},
  fortress:{title:'The Keep',pages:[
-  ["Watch the Heat","The guards are catching on! Cover lowers Heat. If the meter fills, Bramble goes into hiding for 30 seconds. He keeps his loot but sticks to Villages for the rest of this Patrol.",CHARACTER_ART.Bramble.fortress.sword[0]],
+  ["Watch the Heat","Cover lowers Heat. If the meter fills, Bramble gets Spooked! He hides for 30 seconds, keeps his loot, and sticks to Villages for the rest of this Patrol.",CHARACTER_ART.Bramble.fortress.sword[0]],
  ]},
  fence:{title:'The Hideout',pages:[
   ["Your Haul","Time to divide the spoils. Drag a treasure to your Equipment Stash to reveal it, or Invest it directly into your Hideout.",'haul'],
@@ -177,9 +178,25 @@ export function tutorialDialog(drawTile,onChange){
   illustrate(host,art,drawTile);
   find('h2').textContent=heading;
   let text=copy.replaceAll('Bramble',progress.hero??'Bramble');
-  if(progress.current==='fortress'&&progress.hero==='Sylvie')text='The guards are catching on! Cover lowers Heat. If Heat fills, Sylvie heads home with all her loot.';
+  if(progress.current==='fortress'&&progress.hero&&progress.hero!=='Bramble'){
+   text=progress.hero==='Sylvie'?'Cover lowers Heat. If the meter fills, Sylvie heads home with all her loot.':
+    `Cover lowers Heat. If the meter fills, ${progress.hero} gets Spooked! They hide for 30 seconds, keep their loot, and stick to Villages for the rest of this Patrol.`;
+  }
   if(progress.current==='capture'&&progress.full)text=text.slice(text.indexOf('Return secures'));
-  find('p').textContent=text;
+  const paragraph=find('p');
+  paragraph.textContent=text;
+  if(progress.current==='fortress'){
+   // Keep each symbol with its word. Only static SVG is parsed as markup.
+   paragraph.replaceChildren();
+   for(const part of text.split(/\b(Heat|Spooked)\b/)){
+    if(part!=='Heat'&&part!=='Spooked'){paragraph.append(part);continue;}
+    const term=document.createElement('span');
+    term.innerHTML=part==='Heat'?triangle(true):spookedIcon;
+    term.firstElementChild.setAttribute('aria-hidden','true');
+    term.append(part);
+    paragraph.append(term);
+   }
+  }
   find('footer span').innerHTML=pages.length===1?'':pages.map((_,i)=>'<i class="'+(index===i?'active':'')+'"></i>').join('');
   find('footer span').setAttribute('aria-label','Page '+(index+1)+' of '+pages.length);
   find('[data-action=back]').disabled=index===0;

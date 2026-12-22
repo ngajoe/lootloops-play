@@ -12,12 +12,15 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 .gem.active path{stroke:#ffc05a;stroke-dasharray:2 1}.gem.empty{opacity:.55}
 #grand-view{display:flex;flex-direction:column;background:linear-gradient(#110e2033,#0a0b170a,#06091426),var(--table) center 56%/cover;overflow:hidden}
 #grand-body{overflow:auto;scrollbar-width:none;flex:1;font:750 20px system-ui;font-variant-numeric:tabular-nums}
-#grand-view h2,.legend,.target,.gem-row,#rewards,#prizes div,#grand-view span{display:flex;align-items:center}
+#grand-view h2,.legend,.target,#rewards,#prizes div,#grand-view span{display:flex;align-items:center}
 #grand-view h2,.legend,.target,#rewards{justify-content:space-between;padding:0 20px}
 #grand-view h2{height:50px;flex:none;margin:0;background:linear-gradient(105deg,#593f76,#302342);color:#f0e3ff;font:italic 800 22px system-ui}
 #grand-view h2 span{font-style:normal;gap:5px}
 #grand-view .contrib{background:linear-gradient(105deg,#235349,#173833);color:#eafff6}
-.gem-row{background:#18142bb3;justify-content:space-between;padding:20px 18px 12px}
+.gem-row{
+ display:grid;grid-auto-flow:column;grid-auto-columns:minmax(29px,58px);
+ place-content:center;justify-items:center;background:#18142bb3;padding:20px 18px 12px;
+}
 .gem-row .gem{width:29px;height:43px}
 .legend{height:60px;background:#18142bb3}.legend span,.target span{gap:6px}
 .target{height:64px;background:#101222cc;color:#eadbff}.target span{color:white}
@@ -34,7 +37,6 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 #prizes div{gap:5px}
 #mystery{text-align:center;position:relative;font-size:18px}
 #mystery svg{display:block;margin:auto;height:56px;width:70px;fill:currentColor}
-#mystery b{position:absolute;top:-10px;left:20px;font-size:36px}
 .guard{position:relative;overflow:hidden;isolation:isolate;border:2px solid var(--tone,#a8e4c5);background:var(--tone,#a8e4c5);color:#10181c;height:80px;font:800 22px system-ui;padding:0}
 .guard::after{content:attr(data-label);position:absolute;inset:0;display:grid;place-items:center;background:repeating-linear-gradient(135deg,#0002 0 12px,transparent 12px 24px),color-mix(in srgb,var(--tone,#a8e4c5) 15%,#112027);color:var(--tone,#a8e4c5);transition:transform .23s ease}
 .guard.uncovered:after{transform:translateY(-102%)}
