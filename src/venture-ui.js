@@ -1,6 +1,6 @@
 import {CARRY_LIMIT} from "./progression.js";
 import {attributeIcon,sealedPackIcon,glyphValue} from './attribute-icons.js';
-import {estimateReturnMs,pendingHeat,heatRate,inFortress,maxHeat,ventureProgress} from './quest.js';
+import {OUTPUT_WINDOW_MS,estimateReturnMs,pendingHeat,heatRate,inFortress,maxHeat,ventureProgress} from './quest.js';
 const statusIcon=path=>`<svg class="status-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg>`;
 export const homeIcon=statusIcon('M2 11 12 3 22 11 M5 9v12h5v-7h4v7h5V9');
 
@@ -109,17 +109,41 @@ export function updateMeter(host,q,partial){
  view.fill.style.transform=`scaleX(${Math.max(0,Math.min(1,progress))})`;
 }
 
-// Five completed steps, including rests. Each hit is already capped at the
-// actual damage it dealt, including Distract on future challenges.
+const outputKeys=['sneak','cover','rush'];
 export function recentOutput(q){
  const totals=[0,0,0];
- for(const step of q.history??[]){
-  if(step.tick<=(q.returnTick??q.tick)-5)continue;
-  totals[0]+=step.sneak??0;
-  totals[1]+=step.cover??0;
-  totals[2]+=step.rush??0;
+ const seconds=Math.min(OUTPUT_WINDOW_MS,q.elapsed)/1000;
+ if(!seconds)return totals;
+ for(const sample of q.output??[]){
+  if(sample.at<=q.elapsed-OUTPUT_WINDOW_MS+1e-6)continue;
+  for(let i=0;i<3;i++)totals[i]+=sample[outputKeys[i]];
  }
- return totals.map(Math.round);
+ return totals.map(value=>value/seconds);
+}
+
+export function averageFatigue(q){
+ return q.loops.reduce((sum,loop)=>sum+loop.laps,0)/Math.max(1,q.loops.length);
+}
+
+// Per-second rates are the one fractional readout below 1K.
+export function rateLabel(value){
+ if(value>=99.95)return glyphValue(value);
+ return String(Number(value.toFixed(value<9.995?2:1)));
+}
+
+function showStepGain(output,value){
+ const bubble=document.createElement('span');
+ bubble.className='step-gain';
+ bubble.setAttribute('aria-hidden','true');
+ bubble.append(output.firstElementChild.cloneNode(true),glyphValue(value));
+ output.append(bubble);
+ const rise=bubble.animate([
+  {opacity:0,transform:'translateY(5px) scale(.85)'},
+  {opacity:1,transform:'translateY(-8px)',offset:.18},
+  {opacity:1,offset:.45},
+  {opacity:0,transform:'translateY(-56px)'}
+ ],{duration:740,easing:'ease-out'});
+ rise.onfinish=()=>bubble.remove();
 }
 
 const lock='<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#ffe2a0" stroke="#271d18" stroke-width="1.5"/><path d="M7 9V7a3 3 0 0 1 6 0v2" stroke="#382712" stroke-width="2" fill="none"/><rect x="5" y="8" width="10" height="7" rx="1.5" fill="#382712"/></svg>';
@@ -145,9 +169,9 @@ function pilferEffect(icon,success,reduced){
 }
 
 export function ventureReadout(summary,meters,reduced){
- meters.innerHTML=['sword','exfil','sprint'].map(key=>`<span class="output ${key}">${attributeIcon(key)}<span></span></span>`).join('')+
+ meters.innerHTML=['sword','exfil','sprint'].map(key=>`<span class="output ${key}">${attributeIcon(key)}<span class="rate"></span></span>`).join('')+
   `<span class="pilfer">${attributeIcon('swipe')}<b><span></span></b></span>`;
- const counters=meters.querySelectorAll('.output>span'),pilfer=meters.lastElementChild;
+ const counters=meters.querySelectorAll('.output .rate'),pilfer=meters.lastElementChild;
  let run,previousTick,previousEarned,previousValues,slots,amount,loss,label,panic,warnings=[];
  function init(){
   summary.innerHTML=`<div class="carry">${'<span class="cargo"></span>'.repeat(CARRY_LIMIT)}<em></em>
@@ -191,7 +215,7 @@ export function ventureReadout(summary,meters,reduced){
    run=null;summary.textContent=idle;summary.removeAttribute('aria-label');return;
   }
   const fresh=run!==q.loops;
-  if(fresh){init();run=q.loops;}
+  if(fresh){init();run=q.loops;meters.querySelectorAll('.step-gain').forEach(el=>el.remove());}
   const returning=q.phase==='returning',earned=q.earned??q.treasure;
   const gain=fresh?0:Math.min(CARRY_LIMIT,Math.max(0,earned-previousEarned));
   const startPanic=q.beforePanic&&q.panicAt!=null&&!panic&&q.elapsed+partial-q.panicAt<2100;
@@ -230,26 +254,19 @@ export function ventureReadout(summary,meters,reduced){
   }
   const values=recentOutput(q);
   const step=q.history?.at(-1);
-  const changed=active&&!fresh&&q.tick!==previousTick&&!returning;
+  const changed=active&&!fresh&&q.tick===previousTick+1&&!returning;
   counters.forEach((node,i)=>{
+   const earned=step?.[outputKeys[i]];
+   if(changed&&!reduced&&Math.round(earned)>0)showStepGain(node.parentElement,earned);
    if(previousValues?.[i]===values[i])return;
-   const text=glyphValue(values[i]),old=node.firstElementChild;
-   node.replaceChildren();
-   const next=document.createElement('b');next.textContent=text;node.append(next);
-   if(!changed||reduced||!old)return;
-   const dy=values[i]>previousValues[i]?100:-100;
-   const timing={duration:Math.min(245,q.nextTickMs*.8),easing:'ease-out'};
-   node.append(old);
-   old.animate([{transform:'none'},{transform:`translateY(${-dy}%)`}],timing).onfinish=()=>old.remove();
-   next.animate([{transform:`translateY(${dy}%)`},{transform:'none'}],timing);
-   if(dy>0)next.animate([{color:'var(--flash)',textShadow:'0 0 9px var(--flash)'},{color:'inherit',textShadow:'none'}],{duration:420});
+   node.textContent=rateLabel(values[i]);
   });
   if(changed&&step?.swipe)pilferEffect(pilfer,step.stolen,reduced);
   previousValues=values;previousTick=q.tick;previousEarned=earned;
   label.textContent=q.phase==='hiding'?'In Hiding · '+Math.ceil(q.remaining/1000)+'s':returning?`Returning… ${Math.ceil(estimateReturnMs(q)/1000)}s`:(stage.boss?'Keep':'Village')+' · '+glyphValue(q.damage)+' / '+glyphValue(stage.target);
   label.classList.toggle('long',!returning&&label.textContent.length>20);
   summary.setAttribute('aria-label',label.textContent+', treasure levels '+(carried.join(', ')||'none')+', '+(q.spoils??0)+' Spoils');
-  meters.setAttribute('aria-label',`Last five steps, ${values[0]} Sneak, ${values[1]} Cover, ${values[2]} Rush${step?.swipe?(step.stolen?', Swipe succeeded':', Swipe activated'):''}`);
+  meters.setAttribute('aria-label',`Average per second over the last 10 game seconds, ${rateLabel(values[0])} Sneak, ${rateLabel(values[1])} Cover, ${rateLabel(values[2])} Rush${step?.swipe?(step.stolen?', Swipe succeeded':', Swipe activated'):''}`);
   frame(q,partial);
  }
  return {render,frame};

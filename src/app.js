@@ -4,7 +4,7 @@ import {renderMarket,animateTrade,animateHideoutLevel} from './market.js';
 import {startRecording,runRecord,recentRuns,playtestData} from './playtest.js';
 import {openSave} from './save.js';
 import {showUnlockDialog} from './unlock-dialog.js';
-import {isSpooked,ventureReadout,carriedTreasure,updateMeter,ventureMeter} from './venture-ui.js';
+import {averageFatigue,isSpooked,ventureReadout,carriedTreasure,updateMeter,ventureMeter} from './venture-ui.js';
 import {PINWHEEL,crossingsInView,circuitTiles,legalGhost,enclosedGaps} from './crossings.js';
 import {campfire,guideRows,discoverTile,drawGuideTiles} from './field-guide.js';
 import {createPackCard,renderDrawTiles} from './pack-card.js';
@@ -1147,6 +1147,25 @@ guarded('start',()=>{
  renderQuest();resize();home();
  $('board').focus({preventScroll:true});
 });
+let closingTrack;
+function showActionTrack(away,returning){
+ const panel=$('adventure-detail');
+ if(away&&returning&&!panel.hidden&&!reducedMotion&&currentView==='venture'){
+  if(closingTrack)return;
+  const roll=panel.animate([
+   {opacity:1,clipPath:'inset(0)',transform:'none'},
+   {opacity:0,clipPath:'inset(0 0 95%)',transform:'translateY(-35%)'}
+  ],{duration:320,easing:'ease-in'});
+  closingTrack=roll;
+  roll.onfinish=()=>{
+   if(closingTrack===roll){panel.hidden=true;closingTrack=null;}
+  };
+  return;
+ }
+ closingTrack?.cancel();
+ closingTrack=null;
+ panel.hidden=!away||returning;
+}
 function renderDetails(){
  const view=$('venture-view'),prepared=workshopComplete(state)&&commitPhase!=='rolling';
  const mode=rosterOpen?'roster':questSlot?'away':prepared?'ready':session.crafting||state.stage==='puzzle'?'craft':'home';
@@ -1184,11 +1203,11 @@ function renderDetails(){
  $('craft-preview').classList.toggle('prepared',prepared);
  $('prepared-actions').hidden=!prepared;
  $('preview-title').hidden=true;
- $('adventure-detail').hidden=mode!=='away';
+ showActionTrack(mode==='away',questSlot?.phase==='returning');
  $('quest-tracks').hidden=false;
  $('slot-toggle').disabled=true;
  $('slot-toggle').setAttribute('aria-expanded','true');
- slotExpanded=mode==='away';
+ slotExpanded=mode==='away'&&questSlot.phase==='questing';
  $('hero').textContent=session.adventurer;
  if(prepared){
   const target=nextGem(fence,questSlots,session.adventurer);
@@ -1303,7 +1322,7 @@ function updateIllustration(){
    quest:slot,pendingMs:now-questWalls[index],now:performance.now()});
  }
 }
-const fatigueMarkup=(value,index='total')=>`<span class="fatigue" role="img" aria-label="Fatigue ${glyphValue(value)}"><i aria-hidden="true">Z<sup>z</sup></i><b data-fatigue="${index}">${glyphValue(value)}</b></span>`;
+const fatigueMarkup=(value,index='average')=>`<span class="fatigue" role="img" aria-label="${index==='average'?'Average fatigue':'Fatigue'} ${glyphValue(value)}"><i aria-hidden="true">Z<sup>z</sup></i><b data-fatigue="${index}">${glyphValue(value)}</b></span>`;
 // Keep each step's SVG while it travels across the playhead. Only new or
 // corrected forecasts (e.g. after a fortress clear) need new badge content.
 let trackRows=[],trackRanks,trackStart=1;
@@ -1324,7 +1343,7 @@ function renderTracks(q){
   const tracks=trackWindow(q);
   const start=q.history?.[0]?.tick??q.tick+1,end=q.tick+24;
   // Keep the outgoing step in the moving strip until it clears the left edge.
-  // Its glyph stays intact, but only the five steps in history count.
+  // The visual history is independent of the ten-second output averages.
   trackStart=!reducedMotion&&trackRows[0].cells.has(start-1)?start-1:start;
   const fortress=inFortress(q);
   for(const {strip,counter,index,cells} of trackRows){
@@ -1333,8 +1352,7 @@ function renderTracks(q){
       if(counter.textContent!==laps)counter.textContent=laps;
     }
     for(const [tick,cell] of cells){
-      if(tick===trackStart&&tick<start){cell.classList.remove('counted');continue;}
-      if(tick>=start&&tick<=end)continue;
+      if(tick>=trackStart&&tick<=end)continue;
       cell.remove();cells.delete(tick);
     }
     for(let tick=start;tick<=end;tick++){
@@ -1350,7 +1368,6 @@ function renderTracks(q){
           cell.textContent=tick%5===0?tick:'·';
         }
       }
-      cell.classList.toggle('counted',tick<=q.tick);
       if(!counter)continue;
       const action=tracks.get(tick)?.[index];
       const dim=action?.attribute==='exfil'&&!fortress;
@@ -1403,8 +1420,9 @@ function renderFocusedQuest(){
   const active=currentView==='venture'&&!rosterOpen;
   readout.render(q,stage,now-questWall,active,workshopComplete(state)?'Pending assignment':'Home');
   if(!q)return;
-  const total=q.loops.reduce((sum,loop)=>sum+loop.laps,0);
-  $('track-fatigue').innerHTML=fatigueMarkup(total);
+  if(q.phase==='returning')return;
+  const average=averageFatigue(q);
+  $('track-fatigue').innerHTML=fatigueMarkup(average);
   if(active&&slotExpanded)renderTracks(q);
 }
 function syncQuest(now=Date.now()){

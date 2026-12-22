@@ -37,7 +37,7 @@ for(const name of adventurers){
   specialty.effect+=' · +'+AFFINITY_BONUS+'% '+GLYPHS[affinities[name]].label;
 }
 
-export const featureLevels={focus:2,panache:3,straight:3,distract:4,riposte:5,direction:5,swipe:6,alternate:7,both:8};
+export const featureLevels={focus:2,panache:3,distract:4,riposte:5,direction:5,swipe:6,alternate:7,both:8};
 export const FORGE_LEVEL=2;
 export const stashCapacity=cycle=>5+3*(cycle-1);
 export function prestigeRewards(completed){

@@ -23,7 +23,7 @@
 .forge{grid-column:2;--rim:#617887;--top:#223338;--bottom:#101921;--ink:#c1d2d9}
 .haul{grid-column:4;--rim:#c9905e;--top:#805333;--bottom:#462a1b;--ink:#ffdda4}
 .invest{grid-column:6;--rim:#99a7ac;--top:#3c444a;--bottom:#20282e;--ink:#d7e1e4}
-.market-title,.parcel{
+.market-title,.parcel,.parcel.haul:hover:enabled,.parcel.forge:hover:enabled{
  color:var(--ink);background:linear-gradient(var(--top),var(--bottom));
  border:2px solid var(--rim);border-radius:10px;text-align:center
 }

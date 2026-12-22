@@ -683,9 +683,17 @@ body.launching #title-screen::backdrop{background:#101b20}
 #slot-toggle strong{display:flex;align-items:center;gap:9px;font-style:italic;font-size:21px;font-weight:850;color:#fffaf0}
 #step-totals{display:grid;grid-template-columns:109px 104px 102px 54px;text-align:left}
 .output,.pilfer{display:flex;align-items:center;gap:6px}
+.output{position:relative}
+#venture-view #slot-toggle{overflow:visible;position:relative;z-index:5}
+.step-gain{
+ position:absolute;bottom:100%;left:6px;white-space:nowrap;pointer-events:none;display:flex;
+ align-items:center;gap:5px;padding:3px 8px;border-radius:16px;
+ background:#0b151bf5;color:var(--flash);border:2px solid var(--flash);
+ font:850 20px/24px system-ui;box-shadow:0 3px 6px #0007;
+}
+.step-gain svg{width:20px;height:20px}
 .output svg,.pilfer svg{width:24px;height:24px}
-.output>span{position:relative;overflow:hidden;height:27px;line-height:27px;width:76px}
-.output b{position:absolute;inset:0;font-weight:800}
+.output .rate{height:27px;line-height:27px;min-width:0;font-weight:800}
 .output.sword{--flash:#ffab68}
 .output.exfil{--flash:#82aaff}
 .output.sprint{--flash:#58e1bb}
@@ -701,7 +709,13 @@ body.launching #title-screen::backdrop{background:#101b20}
 
 /* Leave room for five completed cells and their final half-step of travel. */
 #quest-tracks{--playhead:308px}
-.beat.counted,#step-totals{background-color:#84efbd20}
+/* The history tint stays still as steps travel under the playhead. */
+.track-window::before,.track-window::after{
+ content:"";position:absolute;inset:0 auto 0 0;pointer-events:none;
+}
+.track-window::before{width:var(--playhead);background:#84efbd20}
+.track-window::after{width:56px;z-index:1;background:linear-gradient(90deg,#142126,transparent)}
+#step-totals{background-color:#84efbd20}
 #step-totals{border-radius:6px;padding-block:4px;margin-right:10px}
 .spooked-icon{position:absolute;right:15px;top:4px;width:36px;height:36px;z-index:4;pointer-events:none;filter:drop-shadow(0 1px 2px #000)}
 .spooked-label{color:#ffd58d}

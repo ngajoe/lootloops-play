@@ -64,7 +64,6 @@ function entry(icon,name,description,planned=false){
  return `<li class="${name?'known':'unknown'}"><span>${icon}</span>${content}</li>`;
 }
 export const tileTypes={
- straight:{name:'Double straight',patterns:[1,1],rule:'Only signature tiles can have this shape.'},
  direction:{name:'Directional',patterns:[1,2],direction:1,rule:'All arrows along a connected wire must point in the same direction.'},
  alternate:{name:'Alt gauge',patterns:[0,1],altCell:1,rule:'Double wires must connect to other double wires. The gauge changes at the glyph.'},
  both:{name:'Dual wire',patterns:[1,0],direction:1,altCell:0,rule:'Match both the wire gauge and direction.'}
@@ -73,7 +72,6 @@ export const tileTypes={
 export function discoverTile(seen,tile){
  if(!tile||tile.blank)return;
  seen.add(tile.attribute);
- if(tile.patterns?.[0]===1&&tile.patterns[1]===1)seen.add('straight');
  if(tile.direction)seen.add('direction');
  if(tile.altCell!=null)seen.add('alternate');
  if(tile.direction&&tile.altCell!=null)seen.add('both');

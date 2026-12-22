@@ -59,9 +59,8 @@ export function rollWiring(level,random,cycle=1){
   if(type!=='direction')wire.altCell=random()<.5?0:1;
   return {signature,wire};
 }
-export function wireMultiplier({direction,altCell,patterns}){
-  const doubleStraight=patterns?.[0]===1&&patterns[1]===1;
-  return (direction?1.6:1)*(altCell!=null?1.6:1)*(doubleStraight?1.2:1);
+export function wireMultiplier({direction,altCell}){
+  return (direction?1.6:1)*(altCell!=null?1.6:1);
 }
 export const roundPoints=Math.round;
 export const CARRY_LIMIT=5;
@@ -70,8 +69,9 @@ export const sealedValue=(level,cycle=1)=>referenceValue(level,cycle)*tuning.sea
 export const saleValue=(level,cycle=1)=>Math.max(1,roundPoints(sealedValue(level,cycle)*tuning.salePercent/100));
 
 const signatureShares={riposte:10,swipe:10,distract:10,focus:15,panache:15};
-// Two entries per hook, one per double bend. Shape 4 has its own signature roll.
-const ordinaryShapes=[0,1,1,2,3,3,5,5,6,7,7,8];
+// Hooks have double weight. Only signatures can be double crosses.
+const supportShapes=[0,1,1,2,3,3,5,5,6,7,7,8];
+const signatureShapes=[...supportShapes,4];
 // Start at one fifth of the mature chance and reach full weight four levels later.
 const ramp=(level,unlock)=>Math.max(0,Math.min(5,level-unlock+1))/5;
 
@@ -85,11 +85,6 @@ function rollSignature(level,roll,cycle){
     if(key==='focus'||key==='panache')rush-=weight/2;
   }
   return roll*100<remaining-rush?'sword':'sprint';
-}
-
-function rollShape(roll,straightChance=0){
-  if(roll>=1-straightChance)return 4;
-  return ordinaryShapes[Math.floor(roll/(1-straightChance)*ordinaryShapes.length)];
 }
 
 export const SUPPORT_COPIES=[3,6];
@@ -111,8 +106,8 @@ export function rollPack(id,level,random=Math.random,{tier,discovery=1}={}){
   const signatureType=rollSignature(level,random(),discovery);
   const supportRoll=random();
   const supportType=supportRoll<.30?'sword':supportRoll<.50?'sprint':'exfil';
-  const signatureShape=rollShape(random(),discovery>=featureLevels.straight?ramp(level,0)/9:0);
-  const supportShape=rollShape(random());
+  const signatureShape=signatureShapes[Math.floor(random()*signatureShapes.length)];
+  const supportShape=supportShapes[Math.floor(random()*supportShapes.length)];
   const roll=random();
   const rarity=tier??Object.keys(RARITIES).find(key=>roll<RARITIES[key].until);
   const rule=RARITIES[rarity];
@@ -161,17 +156,19 @@ function designTiles(level,signatureType,signatureShape,supportType,supportShape
     }[attribute];
     // Store the final face value so draws, short entries and reloads never
     // reapply the wiring premium.
-    const value=Math.max(1,roundPoints(base*wireMultiplier({...wire,patterns})));
+    const value=Math.max(1,roundPoints(base*wireMultiplier(wire)));
     return {patterns,attribute,value,rotation:0,...wire};
   }
   const signature=design(signatureType,signaturePower,true,signatureShape),support=design(supportType,supportPower,false,supportShape);
   return [signature,...Array.from({length:supports},()=>structuredClone(support))];
 }
 
-// Internal difficulty only. Players see the Sneak required for each Gem.
-export const heistUnlockLevel=prestige=>prestige===1?4:12+10*(prestige-2);
+// Unlocks now coincide with the first Gem's baseline. Changing access
+// should never change an encounter's Sneak or Alert requirements.
+const gemBaseLevel=prestige=>prestige===1?5:13+10*(prestige-2);
+export const heistUnlockLevel=prestige=>gemBaseLevel(prestige);
 export function gemEncounter(prestige,occupied=0){
-  const level=heistUnlockLevel(prestige)+1;
+  const level=gemBaseLevel(prestige);
   return {...encounter(level,true,occupied),index:occupied};
 }
 

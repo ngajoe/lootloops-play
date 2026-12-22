@@ -11,7 +11,7 @@ export function showUnlockDialog(dialog,{recruit,glyph,wire,forge,stash}){
  ${hero?`<img src="${CHARACTER_ART[recruit].base.idle[0]}" alt="">
  <h2>${recruit} ${hero.title.replace(/^The /,'the ')}</h2><p>${hero.effect}</p>`:''}
  <div class="gains">${glyph?'<span>'+attributeIcon(glyph)+GLYPHS[glyph].label+'</span>':''}
- ${wire?tileTypes[wire].name:forge?'Forge':''} <span>+${stash} Stash slots</span></div>
+ ${tileTypes[wire]?tileTypes[wire].name:forge?'Forge':''} <span>+${stash} Stash slots</span></div>
  <p class="doubled">${attributeIcon('treasure')} Pack Power +1 Lv</p>
  <form method="dialog"><button class="primary" autofocus>Continue</button></form>`;
  dialog.showModal();
