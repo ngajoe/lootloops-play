@@ -108,3 +108,9 @@ body:has(.parcel.drop-target) .pack-drag{opacity:.18}
 @media (prefers-reduced-motion:no-preference){
  #show-fence.level-ready{animation:hideout-ready 2.6s ease-in-out infinite}
 }
+.fence-market.no-forge{grid-template-columns:132px 81px 132px;justify-content:center}
+.no-forge .forge{display:none}
+.no-forge .haul{grid-column:1}
+.no-forge #haul-right{grid-column:2}
+.no-forge .invest{grid-column:3}
+#fence-next{display:none}

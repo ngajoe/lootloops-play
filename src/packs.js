@@ -3,7 +3,7 @@ import {buildPack,tuning} from './progression.js';
 // Resolve the fixed patterns with the current save's tuning, without consuming a draw.
 function starter(id,...design){
   let settings,tiles;
-  return Object.freeze({id,level:0,price:5,get tiles(){
+  return Object.freeze({id,level:0,price:10,get tiles(){
     if(settings!==tuning){
       tiles=buildPack(id,0,...design).tiles;
       for(const tile of tiles){
@@ -29,7 +29,10 @@ const starterDesigns=[
 export const PACKS=Object.freeze(starterDesigns.map((design,i)=>starter(i+1,...design)));
 
 export function recruitKit(owner,level,nextId){
- const designs=defaultLoadout();
+ const designs={
+  Pip:[1,2,3,4,6],Clover:[2,3,4,5,7],Willa:[1,2,4,6,8],
+  Vesper:[1,3,5,6,7],Brock:[1,2,3,6,8],Flick:[1,2,4,5,7],Sylvie:[2,3,5,7,8]
+ }[owner]??defaultLoadout();
  return designs.map(n=>({
   ...buildPack(nextId(),level,...starterDesigns[n-1]),
   rarity:'ordinary',price:PACKS[n-1].price
@@ -74,8 +77,9 @@ export function swapPack(state,id,slot){
  if(from>=0)state.packIds[from]=old;
  state.packIds[slot]=id;return true;
 }
+export const packTileId=(id,i)=>`pack-${id}-tile-${i}`;
 export function bagFromPacks(ids,random=Math.random,owner){
- const tiles=ids.flatMap(id=>kitPack(id,owner).tiles.map((t,i)=>({...structuredClone(t),id:`pack-${id}-tile-${i}`})));
+ const tiles=ids.flatMap(id=>kitPack(id,owner).tiles.map((t,i)=>({...structuredClone(t),id:packTileId(id,i)})));
  for(let i=tiles.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[tiles[i],tiles[j]]=[tiles[j],tiles[i]];}
  return tiles;
 }

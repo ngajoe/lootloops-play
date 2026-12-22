@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101b20"><meta name="description" content="Build circuits and lead a woodland crew on treasure heists.">
 <style>body.launching,body.launching #title-screen{visibility:hidden}</style>
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./icons/icon-192.png"><link rel="stylesheet" href="./src/style.css"><link rel="stylesheet" href="./src/unlocks.css"><link rel="stylesheet" href="./src/market.css"><title>LootLoops</title>
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./icons/icon-192.png"><link rel="stylesheet" href="./src/style.css"><link rel="stylesheet" href="./src/unlocks.css"><link rel="stylesheet" href="./src/market.css"><link rel="stylesheet" href="./src/patrol.css"><title>LootLoops</title>
 </head>
 <body class="launching">
 <header class="titlebar">
@@ -19,13 +19,14 @@
 </div>
 <nav class="viewbar" role="tablist" aria-label="Views">
   <button id="show-fence" role="tab" aria-selected="true" aria-controls="outfit-view"><strong>Hideout</strong><span id="fence-summary"></span></button>
-  <button id="show-quest" role="tab" aria-selected="false" aria-controls="venture-view"><strong>Ventures</strong><span id="quest-summary">1 Home</span></button>
+  <button id="show-quest" role="tab" aria-selected="false" aria-controls="venture-view"><strong>Crew</strong><span id="quest-summary">1 Home</span></button>
+  <button id="show-grand" role="tab" aria-controls="grand-view"><strong>Grand Heist</strong><span id="gem-summary"></span></button>
 </nav>
 <main>
  <section id="outfit-view" class="workspace" role="tabpanel" aria-labelledby="show-fence">
 <section id="fence-detail" class="detail-panel" aria-labelledby="fence-toggle">
   <button id="fence-toggle" class="venture-heading" aria-expanded="true" aria-controls="fence-content">
-    <strong>Fence <span class="level-prefix">Lv</span><span id="fence-level">1</span></strong>
+    <strong>Hideout <span class="level-prefix">Lv</span><span id="fence-level">1</span></strong>
     <span class="fence-meter">
       <span class="investment-track">
         <progress id="fence-progress" aria-label="Fence investment progress"></progress>
@@ -92,12 +93,15 @@
   <div id="quest-slots" hidden role="group" aria-label="Adventurers"></div>
   <section id="quest-detail" aria-label="Selected adventurer">
    <button id="portrait" aria-controls="quest-slots" aria-expanded="false">
-    <span id="activity"></span>
+    <span id="venture-progress" aria-hidden="true" hidden><span></span></span><strong id="hero"></strong><span id="activity"></span>
    </button>
    <div class="adventurer-rows">
+    <div id="bio"><div id="specialty"><strong></strong><span></span></div><button class="guard" id="start" data-label="Start Crafting">Start Crafting</button></div>
+    <div id="supply"><div id="bag-signatures" class="draw-tiles" role="group" aria-label="Signatures"></div><div id="bag-supports" class="draw-tiles" role="group" aria-label="Supports"></div></div>
+    <div id="assignment"></div><div id="location"></div>
     <button id="loops-toggle" aria-expanded="false" aria-controls="craft-preview"><span id="workshop-summary"></span><span class="chevron" aria-hidden="true">⌄</span></button>
     <div class="slot-bar">
-     <div id="venture-readout"><span id="venture-progress" aria-hidden="true" hidden><span></span></span><div id="slot-summary">Home</div></div>
+     <div id="venture-readout"><div id="slot-summary">Home</div></div>
     <div class="slot-action" id="venture-action">
       <button id="action-cover" class="covered" aria-controls="action-open" aria-expanded="false" aria-label="Uncover Embark">Embark</button>
       <div id="action-open" inert><button id="quest-action" class="primary">Embark</button><button id="close-cover" aria-label="Close action cover">×</button></div>
@@ -107,41 +111,78 @@
   </section>
   <section id="adventure-detail" hidden>
    <button id="slot-toggle" class="venture-heading" aria-expanded="false" aria-controls="quest-tracks">
-    <strong><svg width="27" height="26" viewBox="0 0 27 26" fill="#a8e4c5" aria-hidden="true"><path d="M1 8h5v10H1zM11 2h5v22h-5zM21 5h5v16h-5z"/></svg>Action Track</strong>
+    <strong>Action Track</strong>
     <span id="step-totals"></span><span id="track-fatigue"></span><span class="chevron" aria-hidden="true">⌄</span>
    </button>
    <div id="quest-tracks" hidden></div>
   </section>
+  <div id="decisions" hidden><button class="guard" id="press" data-label="Press On">Press On</button></div>
   <section id="craft-preview" hidden>
    <h2 id="preview-title">Crafting</h2>
    <div id="workshop-detail" aria-label="Circuit summary"><div id="circuits"></div></div>
    <div id="prepared-actions" hidden>
+    <button class="guard" id="heist" data-label="Grand Heist">Grand Heist</button>
     <div class="slot-action" id="scuttle-action">
      <button id="scuttle-cover" class="covered" aria-controls="scuttle-open" aria-expanded="false" aria-label="Uncover Scuttle">Scuttle</button>
      <div id="scuttle-open" inert><button id="scuttle">Scuttle</button><button id="close-scuttle" aria-label="Close Scuttle cover">×</button></div>
     </div>
    </div>
   </section>
+  <div id="choice-copy" hidden></div>
   <section id="craft-board" aria-label="Board">
   <section class="workbench" aria-label="Circuit construction grid">
     <canvas id="board" tabindex="0" aria-label="Circuit grid"></canvas>
     <canvas id="board-effects" aria-hidden="true"></canvas>
     <div class="board-controls"><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-out" aria-label="Zoom out">−</button></div>
-    <button id="origin" aria-label="Return to origin">⌖</button>
+    <div class="board-actions">
+      <button id="origin" aria-label="Return to origin">⌖</button>
+      <button id="trash-tile" disabled aria-label="Discard held tile">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>
+        </svg>
+      </button>
+    </div>
   </section>
-  <section id="craft-bag" aria-label="Equipped bag"><div id="craft-bag-packs" class="pack-grid"></div></section>
   <footer class="tile-dock">
-    <button id="trash-tile" disabled aria-label="Discard held tile">
-      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>
-      </svg>
+
+    <button id="bag-place" class="primary" aria-label="Bag" data-mode="bag">
+      <span class="bag-face draw-face" aria-hidden="true">
+        <svg class="bag-drag-chevron" viewBox="0 0 48 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round">
+          <path d="M5 24 24 14 43 24M5 13 24 3 43 13"/>
+        </svg>
+        <small>DRAG</small>
+        <svg class="knapsack" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 9V7a6 4 0 0 1 12 0v2M9 24H6q-3 0-3 4v9q0 4 6 4m30-17h3q3 0 3 4v9q0 4-6 4"/>
+          <g fill="currentColor" fill-opacity=".14">
+            <path d="M10 19 8 38q0 6 6 6h20q6 0 6-6l-2-19"/>
+            <path d="M8 20Q8 9 16 9h16q8 0 8 11l-16 6Z"/>
+          </g>
+          <rect x="21" y="18" width="6" height="9" rx="1" fill="currentColor" stroke="none"/>
+          <rect x="12" y="28" width="24" height="14" rx="3" fill="#11191d" stroke-width="1.5"/>
+          <text class="bag-count" x="24" y="39" fill="white" stroke="none" text-anchor="middle"></text>
+        </svg>
+        <strong></strong><span class="tile-unit"></span>
+        <span class="remaining">REMAINING</span><span class="extra-risk"></span>
+      </span>
+      <span class="bag-face commit-face" aria-hidden="true">
+        <svg width="60" height="46" viewBox="0 0 60 46" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 37 30 21 52 37M8 21 30 5 52 21"/>
+        </svg>
+        <span>DRAG TO</span>
+        <b>COMMIT</b>
+      </span>
     </button>
-    <button id="bag-place" class="primary" aria-label="Bag"><strong>Bag · 20</strong></button>
+
     <button id="extra-commit" class="primary" hidden><strong>Commit</strong><small></small></button>
-    <span id="draw-warnings"></span>
   </footer>
-  <div id="specialty"><strong></strong><span></span></div>
+
   </section>
+ </section>
+ <section id="grand-view" class="workspace" role="tabpanel" aria-labelledby="show-grand" hidden>
+  <div id="grand-body"></div>
+  <div id="reset-strip" aria-label="This will reset your adventure"></div>
+  <h2>Grand Heist Rewards</h2>
+  <div id="rewards"><div id="prizes"></div><div id="mystery"></div><button class="guard" id="prestige" data-label="Prestige" disabled>Prestige</button></div>
  </section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -156,7 +197,7 @@
     <div class="title-details">
       <strong id="title-level"></strong>
       <span id="title-treasure"></span>
-      <small>Design by ngajoe · Build 13</small>
+      <small>Design by ngajoe · Build 14</small>
     </div>
   </form>
 </dialog>

@@ -2,31 +2,23 @@ import {referenceValue,sealedValue,rollPack,tuning,SET_SIZE,RARITIES} from './pr
 import {GLYPHS} from './glyphs.js';
 import {PACKS,defaultLoadout,recruitKit} from './packs.js';
 
-import {CREW_LEVEL,FORGE_LEVEL,adventurerName,kitLevels,rewardAt} from './unlocks.js';
+import {FORGE_LEVEL,adventurerName,stashCapacity,adventurers} from './unlocks.js';
 export {nextPrize} from './unlocks.js';
 
 // Invest and Forge each round the original value once, per pack.
 export {referenceValue};
-export const goalSurcharge=level=>(level-1)*tuning.goalGrowth;
-export const crewMultiplier=count=>(1+tuning.crewPercent/100)**count;
-export const contributes=(level,best)=>level>=CREW_LEVEL&&best>level;
-export function crewCount(fence,bests={}){
- return fence.kits.filter((_,index)=>contributes(fence.level,bests[adventurerName(index)])).length;
+export const sealedCredit=(level,cycle=1)=>Math.max(1,Math.round(sealedValue(level,cycle)));
+export const levelGoal=level=>Math.round(150*tuning.goalPercent/100*(1+tuning.goalGrowth/100)**(level-1));
+export function packPrice({level=0,budget=40,rarity='ordinary'},cycle=1){
+ return Math.round(referenceValue(level,cycle)*budget/40*RARITIES[rarity].premium/100);
 }
-const credit=(value,forge,count)=>Math.max(1,Math.round(value*crewMultiplier(count)*(forge?tuning.forgePercent/100:1)));
-export const sealedCredit=(level,forge=false,count=0)=>credit(sealedValue(level),forge,count);
-export const levelGoal=level=>Math.round(5*(sealedCredit(level)+sealedCredit(level+1))*tuning.goalPercent*(100+goalSurcharge(level))/10000);
-export function packPrice({level=0,budget=40,rarity='ordinary'},forge=false,count=0){
-  const value=(level?referenceValue(level):5)*budget/40*RARITIES[rarity].premium/100;
-  return credit(value,forge,count);
-}
-export const forgeCosts=level=>[0.75,1.5,3,6].map(factor=>Math.round(referenceValue(level)*factor));
+export const forgeCosts=(level,cycle=1)=>[1.5,2.5,4,7.5].map(factor=>Math.round(referenceValue(level,cycle)*factor));
 export function forgeStatus(fence){
-  const costs=forgeCosts(fence.level),balance=fence.forge;
+  const costs=forgeCosts(fence.level,fence.prestige),balance=fence.forge;
   const index=costs.findLastIndex(cost=>balance>=cost);
   const cost=costs[index]??0,next=costs[index+1];
   return {index,cost,tier:rarityOrder[index],next,full:next===undefined,
-    unlocked:fence.level>=FORGE_LEVEL,fraction:next===undefined?1:(balance-cost)/(next-cost)};
+    unlocked:fence.prestige>=FORGE_LEVEL,fraction:next===undefined?1:(balance-cost)/(next-cost)};
 }
 export function frontHaul(fence){
   const levels=Object.keys(fence.haul).map(Number);
@@ -39,15 +31,16 @@ function addHaul(target,level,count){
 function fillKits(fence){
   while(fence.kits.length<fence.questCapacity){
     const index=fence.kits.length;
-    const packs=recruitKit(adventurerName(index),kitLevels[index],()=>fence.nextPackId++);
-    for(const pack of packs)pack.price=packPrice(pack);
+    const packs=recruitKit(adventurerName(index),0,()=>fence.nextPackId++);
+    for(const pack of packs)pack.price=packPrice(pack,fence.prestige);
     fence.packs.push(...packs);
     fence.kits.push(packs.map(pack=>pack.id));
   }
 }
-export function freshFence(){
-  const fence={level:1,progress:0,haul:{},forge:0,bossCleared:0,inventoryCapacity:5,
-    questCapacity:1,packs:[],retiredStarters:[],kits:[defaultLoadout()],nextPackId:9};
+export function freshFence(prestige=1){
+  const fence={prestige,claims:{},pendingRewards:null,level:1,progress:0,haul:{},forge:0,inventoryCapacity:stashCapacity(prestige),
+    questCapacity:Math.min(prestige,adventurers.length),packs:[],retiredStarters:prestige===1?[6,7,8]:PACKS.map(p=>p.id),kits:prestige===1?[defaultLoadout()]:[],nextPackId:9};
+  fillKits(fence);
   return fence;
 }
 
@@ -82,17 +75,7 @@ export function advanceFence(fence){
   while(fence.progress>=levelGoal(fence.level)){
     fence.progress-=levelGoal(fence.level);
     fence.level++;
-    const reward=rewardAt(fence.level);
-    if(reward){
-      const entry={level:fence.level};
-      if(reward.kind==='stash')entry.slots=fence.inventoryCapacity+1;
-      (fence.pendingUnlocks??=[]).push(entry);
-      if(fence.level===CREW_LEVEL)fence.pendingUnlocks.push({level:fence.level,crew:true});
-    }
-    if(reward?.kind==='stash')fence.inventoryCapacity++;
-    if(reward?.kind==='recruit')fence.questCapacity=Math.max(fence.questCapacity,reward.index+1);
   }
-  fillKits(fence);
 }
 
 // The front level and Forge tier are captured when the drag starts. A return
@@ -107,7 +90,7 @@ export function contribution(fence,source,forge=false,crew=0){
  const pack=sealed?null:spares(fence).find(p=>p.id===source.id);
  const front=frontHaul(fence);
  if(sealed?(!front.count||source.level!==front.level):!pack)return null;
- const unit=sealed?sealedCredit(front.level,forge,crew):packPrice(pack,forge,crew);
+ const unit=sealed?sealedCredit(front.level,fence.prestige):pack.price;
  return {level:sealed?front.level:pack.level,count:1,credit:unit};
 }
 export function tradeAtFence(fence,source,destination,random=Math.random,crew=0){
@@ -121,11 +104,11 @@ export function tradeAtFence(fence,source,destination,random=Math.random,crew=0)
    if(!status.unlocked||!status.tier||status.tier!==source.tier||source.level!==fence.level)return null;
    next.forge-=status.cost;
    level=fence.level;tier=status.tier;
-  }else if(source.kind==='haul'&&source.level&&frontHaul(fence).level===source.level){
+  }else if(source.kind==='haul'&&frontHaul(fence).count&&frontHaul(fence).level===source.level){
    level=source.level;
   }else return null;
-  pack=rollPack(next.nextPackId++,level,random,{tier,discovery:fence.level});
-  pack.price=packPrice(pack);
+  pack=rollPack(next.nextPackId++,level,random,{tier,discovery:fence.prestige});
+  pack.price=packPrice(pack,fence.prestige);
   next.packs.push(pack);
  }else{
   if(destination!=='forge'&&destination!=='invest')return null;
@@ -150,12 +133,11 @@ export function retirePack(fence,id){
 }
 
 // The caller persists the returned treasure, cleared slot and progress together.
-export function settleHomeQuest(treasure,slot,fence,bests={}){
+export function settleHomeQuest(treasure,slot,fence){
   if(slot?.phase!=='home')return {treasure,slot};
   if(fence){
-    fence.bossCleared=Math.max(fence.bossCleared,slot.best??0,Math.floor((slot.defeated||0)/SET_SIZE));
     for(const [level,count] of Object.entries(slot.haul??{}))addHaul(fence.haul,level,count);
-    slot.investedSpoils=Math.round((slot.spoils??0)*crewMultiplier(crewCount(fence,bests)));
+    slot.investedSpoils=slot.spoils??0;
     // Overflow progress is the durable pending upgrade until Hideout opens.
     fence.progress+=slot.investedSpoils;
   }

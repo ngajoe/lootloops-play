@@ -3,27 +3,22 @@ import {adventurerName} from './unlocks.js';
 import {freshState,workshopComplete} from './workshop.js';
 
 export function ventureSummary(slots,unlocked){
-  const counts={Home:0,Village:0,Fortress:0,Returning:0};
-  for(let i=0;i<unlocked;i++){
-    const q=slots[i];
-    if(q?.phase==='returning')counts.Returning++;
-    else if(inFortress(q))counts.Fortress++;
-    else if(q?.phase==='questing')counts.Village++;
-    else counts.Home++;
-  }
-  return Object.entries(counts).filter(([,count])=>count>0);
+  const away=slots.slice(0,unlocked).filter(q=>q&&q.phase!=='home').length;
+  return [['Home',unlocked-away],['Away',away]];
 }
 
-export function kitLocked(workspace){
-  const board=workspace?.state;
-  return board?.stage==='puzzle'&&!workshopComplete(board);
+export function kitLocked(workspace,assignment){
+  return workspace?.state.stage==='puzzle'||!!(assignment&&assignment.phase!=='home');
 }
 
 export function activity(workspace,quest){
+  if(quest?.phase==='hiding')return 'In Hiding';
   if(quest?.phase==='returning')return 'Returning';
-  if(quest?.phase==='questing')return 'Sneaking';
+  if(quest?.phase==='decision'||quest?.phase==='clearing')return 'Gem captured';
+  if(quest?.assignment==='heist')return 'Grand Heist';
+  if(quest?.phase==='questing')return 'Loot Patrol';
   if(workshopComplete(workspace.state))return 'Ready';
-  return kitLocked(workspace)?'Crafting':'Resting';
+  return workspace.crafting||kitLocked(workspace)?'Crafting':'Resting';
 }
 
 export function ensureWorkspaces(workspaces,kits){

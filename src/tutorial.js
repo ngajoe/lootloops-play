@@ -3,36 +3,53 @@ import {attributeBadge,attributeIcon, sealedPackIcon} from './attribute-icons.js
 import {createPackCard,investmentIcon} from './pack-card.js';
 import {PACKS} from './packs.js';
 import {analyze} from './engine.js';
+import {gem} from './grand-ui.js';
+import {packPrice} from './fence.js';
 import {inFortress} from './quest.js';
 
 export const lessons={
- build:{title:'Building a Circuit',pages:[
-  ['Meet Bramble','Bramble needs your help to sneak past guards and steal treasure. Build a circuit to guide his adventure.',BRAMBLE_ART.idle[0]],
-  ['Place your first tile','Drag a tile from the Bag onto the starting square. Tap to rotate. Drawing another tile makes your placement permanent.','rotate']
+ build:{title:'First Steps',pages:[
+  ["Meet Bramble","Bramble has a knack for relieving the wealthy of their treasure. Help him sneak past the guards by crafting his first circuit.",BRAMBLE_ART.idle[0]],
+ ]},
+ board:{title:'Building a Circuit',pages:[
+  ["Place your first tile","Drag a tile from the Bag onto the starting square. Tap to rotate it. Drawing the next tile locks this one in place.",'rotate'],
  ]},
  loop:{title:'Connecting Wires',pages:[
-  ['Close a loop','Connect wires to form a loop that passes through glyphs. The more glyphs you connect, the more your adventurer can do.','loop']
+  ["Close a loop","Connect the wires into a loop that passes through glyphs. Lit glyphs give Bramble actions.",'loop'],
  ]},
  glyphs:{title:'Activating Glyphs',pages:[
-  ['Light up a tile','A loop through the middle of a tile activates its glyph for the entire tile. Now every loop passing through will earn its bonus.','active'],
-  ['Three ways to help','Sneak clears villages and fortresses. Rush speeds up progress. Cover reduces Heat in fortresses.','glyphs']
+  ["Light up a tile","A loop through the middle of a tile activates its glyph for the entire tile. Now every loop passing through will earn its bonus.",'active'],
+  ["Three ways to help","Sneak gets you past guards. Cover keeps them off your trail. Rush speeds up your loops.",'glyphs'],
  ]},
  ready:{title:'Ready to Depart',pages:[
-  ['Check your loops','Your forecast shows what your loops produce in 60 seconds. Embark to begin your adventure or Scuttle to build a new circuit.',BRAMBLE_ART.ready[0]]
+  ["Choose an assignment","Loot Patrol fills your pockets. The Grand Heist is a difficult mission sure to increase your fame should you succeed. Scuttle discards the circuit and keeps your packs.",BRAMBLE_ART.ready[0]],
  ]},
- venture:{title:'On Adventure',pages:[
-  ['The Action Track','Sneaking is hard work: Each loop takes one step longer after every lap as the adventurer tires. The bar gives a five-step summary.','beats'],
-  ['Bring your treasure home',"You'll keep your five best treasures and convert the rest to Spoils that level up your Hideout. Returning takes a bit of time, but you can Abandon all your goods to get home immediately.",BRAMBLE_ART.exfil[0]]
+ venture:{title:'On Assignment',pages:[
+  ["The Action Track","Each loop takes one step at a time. After each lap, it tires, and needs one more step to rest.",'beats'],
  ]},
- fortress:{title:'The Fortress',pages:[
-  ['Heat','Heat builds in the stage Fortress, but Cover can lower this amount.',CHARACTER_ART.Bramble.fortress.sword[0]],
-  ['Panic','If the Heat meter fills, your adventurer panics! You lose all but one Treasure and half of your Spoils.',ALERT_ART.Bramble]
+ patrol:{title:'Loot Patrol',pages:[
+  ["Village and Keep","Loot Patrol has two stages: The Village gives you a pack one level below your Hideout, but you won't get caught. The Keep gives you a pack at your current level. Bramble repeats the route until the guards spot him or you tell him to return home.",BRAMBLE_ART.sword[0]],
+  ["Bring it home","There's only room in your knapsack for five treasures. Keep the best and sell the rest for Spoils. The journey home takes 30 seconds.",BRAMBLE_ART.exfil[0]],
+ ]},
+ fortress:{title:'The Keep',pages:[
+  ["Watch the Heat","The guards are catching on! Cover lowers Heat. If the meter fills, Bramble goes into hiding for 30 seconds. He keeps his loot but sticks to Villages for the rest of this Patrol.",CHARACTER_ART.Bramble.fortress.sword[0]],
  ]},
  fence:{title:'The Hideout',pages:[
-  ['Pack your next kit','Each pack has one signature tile and several support tiles. You can swap Packs with your Stash to improve your kit.','kit'],
-  ['Your Haul','Drag a Treasure to your Stash to reveal it, or you may Invest it directly.','haul'],
-  ['Invest','Investing Spoils and Packs makes your Hideout better, opening new options and attracting new talent.','invest']
- ]}
+  ["Your Haul","Time to divide the spoils. Drag a treasure to your Equipment Stash to reveal it, or Invest it directly into your Hideout.",'haul'],
+  ["A better Hideout","Spoils go straight toward your next Hideout level. Higher levels mean tougher Patrols and better packs. Patrols already underway stay at their starting level.",'invest'],
+ ]},
+ kit:{title:'Your Equipment',pages:[
+  ["Pack your next kit","Each pack has one signature tile and several copies of a support tile. Swap packs between your Kit Bag and Stash before you draw.",'kit'],
+ ]},
+ heist:{title:'Grand Heist',pages:[
+  ["Steal the Gems","Every stolen Gem puts the guards on higher alert. Cover buys you time. If Heat fills, your adventurer panics and drops every Gem from this attempt.",'gems'],
+ ]},
+ capture:{title:'Grand Heist',pages:[
+  ["Return or Press On","Quit while you're ahead or risk it all for another Gem. Return secures your Gems for the crew. Only secured Gems count toward Prestige.",CHARACTER_ART.Bramble.fortress.panache[0]],
+ ]},
+ retry:{title:'Grand Heist',pages:[
+  ["A fresh attempt","Starting the Grand Heist again will reset the adventurer’s secured Gems, even if the new attempt fails.",'gems'],
+ ]},
 };
 
 // Saves from before the tutorial keep their existing flow.
@@ -41,21 +58,31 @@ export function lessonForSave(saved,review=false){
  return saved.lesson??null;
 }
 
-export function nextLesson(progress,{view,placed,loops,ready,slots}){
+export function nextLesson(progress,{view,mode,placed,loops,ready,slot,loot,equipment,retry}){
  if(progress.skipped)return;
  if(progress.current)return progress.current;
  if(progress.review)return Object.keys(lessons).find(id=>!progress.seen.includes(id));
  const unseen=id=>!progress.seen.includes(id);
- if(view==='outfit'){
-  if(progress.banked&&unseen('fence'))return 'fence';
- }else{
+ if(view==='outfit')return loot&&unseen('fence')?'fence':undefined;
+ if(view!=='venture'||mode==='roster')return;
+ if(mode==='home'){
   if(unseen('build'))return 'build';
-  if(placed&&unseen('loop'))return 'loop';
-  if(loops&&unseen('glyphs'))return 'glyphs';
-  if(ready&&unseen('ready'))return 'ready';
-  if(unseen('venture')&&slots.some(Boolean))return 'venture';
+  if(equipment&&unseen('kit'))return 'kit';
  }
- if(unseen('fortress')&&slots.some(inFortress))return 'fortress';
+ if(mode==='craft'&&unseen('board'))return 'board';
+ if(placed&&unseen('loop'))return 'loop';
+ if(loops&&unseen('glyphs'))return 'glyphs';
+ if(ready&&unseen('ready'))return 'ready';
+ if(ready&&retry&&unseen('retry'))return 'retry';
+ if(!slot)return;
+ if(unseen('venture'))return 'venture';
+ if(slot.assignment==='heist'){
+  if(unseen('heist'))return 'heist';
+  if(slot.phase==='decision'&&unseen('capture'))return 'capture';
+ }else{
+  if(unseen('patrol'))return 'patrol';
+  if(inFortress(slot)&&unseen('fortress'))return 'fortress';
+ }
 }
 
 export function turnPage(progress,action){
@@ -75,7 +102,7 @@ export function resumeClocks(walls,pausedAt,now){
 
 function diagram(kind,drawTile){
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
- const s=kind==='active'?72:104;
+ const s=100;
  canvas.width=920;canvas.height=480;
  ctx.scale(2,2);
  const tile=(pack,i,x,y,rotation=0)=>({...PACKS[pack-1].tiles[i],x,y,rotation,id:x+','+y});
@@ -86,10 +113,18 @@ function diagram(kind,drawTile){
   drawTile(ctx,tile(1,0,3,0,1),s);
  }else{
   const board=[tile(1,0,0,0),tile(3,0,0,1)];
-  if(kind==='active')board.push(tile(4,1,2,0),tile(7,0,2,1),tile(1,1,0,2),tile(2,0,2,2));
-  ctx.translate(230-s*(kind==='active'?2:1),120-s*(kind==='active'?1.5:1));
-  const analysis=analyze(board);
-  board.forEach(t=>drawTile(ctx,t,s,analysis));
+  for(const after of kind==='active'?[false,true]:[true]){
+   ctx.save();
+   ctx.translate(kind==='loop'?130:after?250:10,20);
+   if(!after){
+    ctx.strokeStyle='#849ca4';ctx.lineWidth=2;ctx.setLineDash([6,6]);
+    ctx.beginPath();ctx.roundRect(3,103,194,94,9);ctx.stroke();ctx.setLineDash([]);
+   }
+   const visible=after?board:board.slice(0,1);
+   const analysis=analyze(visible);
+   for(const t of visible)drawTile(ctx,t,s,analysis,false,false,after?.7:0);
+   ctx.restore();
+  }
  }
  return canvas;
 }
@@ -97,10 +132,14 @@ function diagram(kind,drawTile){
 function illustrate(host,art,drawTile){
  if(['rotate','loop','active'].includes(art))host.append(diagram(art,drawTile));
  else if(art==='kit'||art==='haul'||art==='invest'){
-  const packs=art==='kit'?PACKS.slice(0,3):[PACKS[5]];
+  const packs=(art==='kit'?['ordinary','excellent','exceptional']:['strong']).map((rarity,i)=>{
+   const pack={...PACKS[i],rarity};
+   return {...pack,price:packPrice(pack)};
+  });
   if(art==='haul')host.innerHTML=sealedPackIcon+'<span class="exchange">→</span>';
   for(const pack of packs)host.append(createPackCard(pack,drawTile));
   if(art==='invest')host.insertAdjacentHTML('beforeend','<span class="exchange">→</span>'+investmentIcon);
+ }else if(art==='gems'){host.innerHTML=gem()+gem('risk')+gem('active');
  }else if(art==='glyphs'){
   host.innerHTML=['Sneak','Rush','Cover'].map((label,i)=>'<strong>'+attributeIcon(['sword','sprint','exfil'][i])+label+'</strong>').join('');
  }else if(art==='beats'){
@@ -108,7 +147,7 @@ function illustrate(host,art,drawTile){
  }else host.innerHTML='<img src="'+art+'" alt="">';
 }
 
-// Loaded only for the opt-in local preview. The save owns the current page.
+// Save the page as well as the tutorial trigger.
 export function tutorialDialog(drawTile,onChange){
  const css=document.createElement('link');
  css.rel='stylesheet';css.href=new URL('./tutorial.css',import.meta.url);
@@ -137,7 +176,10 @@ export function tutorialDialog(drawTile,onChange){
   host.replaceChildren();
   illustrate(host,art,drawTile);
   find('h2').textContent=heading;
-  find('p').textContent=typeof copy==='function'?copy():copy;
+  let text=copy.replaceAll('Bramble',progress.hero??'Bramble');
+  if(progress.current==='fortress'&&progress.hero==='Sylvie')text='The guards are catching on! Cover lowers Heat. If Heat fills, Sylvie heads home with all her loot.';
+  if(progress.current==='capture'&&progress.full)text=text.slice(text.indexOf('Return secures'));
+  find('p').textContent=text;
   find('footer span').innerHTML=pages.length===1?'':pages.map((_,i)=>'<i class="'+(index===i?'active':'')+'"></i>').join('');
   find('footer span').setAttribute('aria-label','Page '+(index+1)+' of '+pages.length);
   find('[data-action=back]').disabled=index===0;

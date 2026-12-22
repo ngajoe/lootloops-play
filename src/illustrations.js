@@ -93,7 +93,7 @@ export function illustrationEnvelope(age,phase,reducedMotion=false){
 export function alertOverlay(character,quest,pendingMs=0){
  const src=ALERT_ART[character];
  if(!src||!Number.isFinite(quest?.elapsed))return null;
- const event=quest.phase==='returning'?quest.panicAt:undefined;
+ const event=quest.phase==='hiding'?quest.panicAt:undefined;
  if(!Number.isFinite(event))return null;
  const age=quest.elapsed+Math.max(0,pendingMs)-event,duration=ILLUSTRATION_TIMING.panic;
  if(age<0||age>=duration)return null;
@@ -123,7 +123,7 @@ export class IllustrationState{
   return deck.previous;
  }
  update({character,activity,quest,now,pendingMs=0}){
-  const phase=quest?.phase==='questing'||quest?.phase==='returning'?quest.phase:'home';
+  const phase=!quest||quest.phase==='home'?'home':quest.phase==='returning'?'returning':'questing';
   const identityChanged=character!==this.character;
   const phaseChanged=identityChanged||phase!==this.phase||(phase!=='home'&&quest!==this.quest);
   const newBeat=quest&&quest.tick!==this.tick;
@@ -141,8 +141,8 @@ export class IllustrationState{
    this.step=step;
   }else{
    const recordAge=quest.tick-quest.recordTick;
-   const clear=recordAge>=0&&recordAge<2;
-   const fortress=((quest.defeated??0)+1)%SET_SIZE===0;
+   const clear=quest.phase==='clearing'||quest.phase==='decision'&&pendingMs<2000||recordAge>=0&&recordAge<2;
+   const fortress=quest.encounter?.boss??((quest.defeated??0)+1)%SET_SIZE===0;
    setting=fortress||clear?'fortress':'village';
    if(clear){
     key='clear';reveal||=this.key!==key;
@@ -209,6 +209,10 @@ export function installIllustrations(host,states=new Map()){
   current.src=view.src;visible=view.src;displayed=view.serial;
   recovery.style.opacity='0';host.classList.add('has-illustration');
   stage.dataset.panel=view.key;stage.dataset.setting=view.setting;
+  if(view.transition==='action'&&oldImage.getAttribute('src')&&!motion.matches){
+   old.hidden=false;
+   old.animate([{opacity:1},{opacity:0}],{duration:140}).onfinish=()=>{old.hidden=true;};
+  }
   if(view.transition==='page'&&oldImage.getAttribute('src')&&!motion.matches){
    old.hidden=false;paper.hidden=false;
    old.animate([{clipPath:'polygon(-30% 0,100% 0,100% 100%,0 100%)'},{clipPath:'polygon(100% 0,130% 0,130% 100%,130% 100%)'}],{duration:ILLUSTRATION_TIMING.page,easing:'ease-in-out',fill:'forwards'});
@@ -248,6 +252,11 @@ export function installIllustrations(host,states=new Map()){
    });
   }
   if(displayed!==view.serial)return;
+  if(view.key==='clear'){
+   const q=input.quest;
+   const left=q.phase==='clearing'?q.remaining-input.pendingMs:q.phase==='decision'?2000-input.pendingMs:2000-(q.elapsed-q.clearedAt+input.pendingMs);
+   clear.style.opacity=String(clamp(left/2000));
+  }
   const envelope=view.phase==='home'?{brightness:1,scale:1,recovery:0,flash:0}:illustrationEnvelope(view.age,view.phase,motion.matches);
   current.style.filter=`brightness(${envelope.brightness})`;
   current.style.transform=`scale(${envelope.scale})`;

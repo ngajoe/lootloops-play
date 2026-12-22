@@ -1,17 +1,18 @@
-import {CREW_LEVEL,adventurers,featureLevels,species,specialties} from './unlocks.js';
+import {packBorder} from './pack-card.js';
+import {adventurers,featureLevels,species,specialties} from './unlocks.js';
 import {GLYPHS} from './glyphs.js';
-import {crewIcon,attributeIcon} from './attribute-icons.js';
-import {tuning,RUSH_COST,RARITIES,rarityName,SUPPORT_COPIES,wireMultiplier} from './progression.js';
+import {attributeIcon} from './attribute-icons.js';
+import {RARITIES,rarityName,SUPPORT_COPIES,wireMultiplier} from './progression.js';
 
 export const descriptions={
- sword:'Adds its value to the current challenge.',
- exfil:'Removes its value in Heat during a fortress. Unused Cover does not carry over.',
- sprint:`Spend ${RUSH_COST} Rush to halve the wait for the next step on every loop.`,
- riposte:'Rolls at half the power of Sneak. Adds the shown value in villages and triple that in Fortresses.',
- swipe:'Adds Sneak. A winning step steals one treasure at the current stage level, up to two per stage.',
- distract:'Adds Sneak to every remaining challenge in the stage. Future challenges keep at least 1 health.',
- focus:'Boosts the next glyph in this loop by the shown percentage. Repeats until the glyph type changes.',
- panache:'Boosts the next non-Panache glyph in every other loop by the shown percentage. Pending bonuses add together.'
+ "sword": "Adds its value toward clearing the current challenge.",
+ "exfil": "Lowers Heat in the Keep and Grand Heist. Unused Cover expires.",
+ "sprint": "Spend 10 Rush to halve the wait for the next step on all loops.",
+ "focus": "Boosts the next glyph in this loop by the shown percentage. The boost lasts while the same glyph repeats.",
+ "panache": "Boosts the next non-Panache glyph in every other loop by the shown percentage. Multiple boosts add together.",
+ "distract": "Adds Sneak and stops Heat from rising for 2 seconds. Another Distract restarts the timer.",
+ "riposte": "Adds Sneak. Each Riposte in this loop cuts one step from every rest, down to zero.",
+ "swipe": "Adds Sneak. Triple the amount if the challenge starts the step below 25% health. A finishing step with Swipe steals one extra Patrol-level treasure on Loot Patrol."
 };
 
 // Portrait bounds and outlines in the original 320 × 240 campfire study.
@@ -87,9 +88,10 @@ function packRows(level,seen){
   <path d="M43.5 11V39M37 31V24A6.5 6.5 0 0 1 50 24V31Z" fill="#8caeff" stroke="#8caeff" stroke-width="2"/>
   <text x="43.5" y="51" fill="white" text-anchor="middle" font-size="12" font-weight="bold">×3</text>
  </svg>`;
- const intro=entry(packIcon,'Tile packs','The left tile is the signature. The right shows the support tile and its copy count. Equipped packs refill every puzzle.');
+ const intro=entry(packIcon,'Packs','Signature on the left, support and copy count on the right. Your packs refill for every circuit.')+
+  (level>=2?entry(packIcon,'Forge','Drop packs or unopened treasures here to build credit. Drag the forged pack to your Stash when you like its quality. Leftover credit carries over.'):entry(packIcon));
  const ranks=Object.entries(RARITIES).map(([rank,{share}],i)=>{
-  const marks=`<span class="pack-marks ${rank}" aria-hidden="true">${'<i></i>'.repeat(i+1)}</span>`;
+  const marks='<span class="pack-card '+rank+'" style="width:42px;height:55px;min-height:0" aria-hidden="true">'+packBorder(rank)+'</span>';
   return entry(marks,rarityName(rank),
    `${SUPPORT_COPIES.join('–')} supports · The signature gets ${share.join('–')}% of base power.`);
  }).join('');
@@ -109,22 +111,17 @@ export function drawGuideTiles(list,drawTile){
  }
 }
 
-export function crewRule(){
- return `Each adventurer with a Fortress record above the Fence level boosts Invest, Forge and Spoils by ${tuning.crewPercent}%. Bonuses compound.`;
-}
-
 export function guideRows(section,fence,seen=new Set()){
- if(section==='packs')return packRows(fence.level,seen);
+ if(section==='packs')return packRows(fence.prestige,seen);
  if(section==='adventurers'){
-  const bonus=fence.level>=CREW_LEVEL?entry(crewIcon,'Crew Bonus',crewRule()):'';
-  return bonus+adventurers.map((name,i)=>{
+  return adventurers.map((name,i)=>{
    if(i>=fence.kits.length)return entry(portrait(i,false));
    const {title,effect,live}=specialties[name];
    return entry(portrait(i,true),`${name} ${title.replace(/^The /,'the ')} · ${species[i]}`,effect,!live);
   }).join('');
  }
  return Object.entries(descriptions).map(([key,description])=>{
-  const known=fence.level>=(featureLevels[key]??1)||seen.has(key);
+  const known=fence.prestige>=(featureLevels[key]??1)||seen.has(key);
   return known?entry(attributeIcon(key),GLYPHS[key].label,description):entry(attributeIcon(key));
  }).join('');
 }

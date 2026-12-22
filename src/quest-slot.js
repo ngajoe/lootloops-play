@@ -1,20 +1,22 @@
 import {freshState,workshopComplete} from './workshop.js';
-import {startQuest,advanceElapsed,enableExpedition,inFortress,nextActionMs,setQuestSpeed} from './quest.js';
+import {startQuest,advanceElapsed,enableExpedition,inFortress,nextActionMs} from './quest.js';
 export const slotBusy=slot=>!!slot&&slot.phase!=='home';
-export function prepareExpedition(workshop,slot,analysis,timestamp=new Date().toISOString(),nextPackIds=workshop.packIds,speed=1,adventurer='Bramble',best=0,personalBest=best){
+export function prepareExpedition(workshop,slot,analysis,timestamp=new Date().toISOString(),nextPackIds=workshop.packIds,speed=1,adventurer='Bramble',level=1,prestige=1){
   if(!workshopComplete(workshop)||slotBusy(slot))return null;
   const snapshot=structuredClone(workshop);
   const expedition=startQuest(analysis,speed,adventurer,workshop);
   expedition.seed=workshop.seed??Math.floor(Math.random()*2**32);
-  enableExpedition(expedition,best,personalBest);
+  enableExpedition(expedition,level,prestige);
   return {workshop:freshState(nextPackIds),slot:{...expedition,snapshot,committedAt:timestamp}};
 }
 export function restoreSlot(saved){
-  const {tuning,saveId,completedRuns,fenceTreasure,fence,questSlots=[],questWalls,...workshop}=saved;
+  const {tuning,saveId,completedRuns,fenceTreasure,fence,questSlots=[],questWalls,saveVersion,pointsVersion,...workshop}=saved;
   return {workshop,slot:questSlots[saved.activeKit??0]??null};
 }
 export function slotAction(slot){
-  return !slot||slot.phase==='home'?'Embark':slot.phase==='questing'?'Return':'Abandon';
+  if(!slot)return 'Loot Patrol';
+  if(slot.assignment==='heist')return slot.phase==='decision'?'Return':null;
+  return ['hiding','questing'].includes(slot.phase)?'Return':null;
 }
 
 // Every slot advances on its own elapsed clock, whether or not it is selected.
@@ -33,45 +35,21 @@ export function restoreWalls(slots,saved,now){
  return slots.map((slot,i)=>slot&&Number.isFinite(saved?.[i])&&saved[i]>=0?Math.min(now,saved[i]):now);
 }
 
-// Level gains can come from either investment or a returned quest.
-export function retimeSlots(slots,walls,base,now){
- slots.forEach((q,index)=>{
-  if(!q)return;
-  const ratio=setQuestSpeed(q,base);
-  if(ratio!==1){
-   // The rescaled partial beat represents the same amount of fortress game time.
-   const correction=(now-walls[index])*(1-ratio);
-   if(q.expedition)q.elapsed+=correction;
-   walls[index]+=correction;
-  }
- });
-}
-
-// Resolve simultaneous beats together. A homecoming can unlock faster clocks
-// for other slots during the same absence. Keep fractions of unfinished ticks.
+// Each assignment snapshots its difficulty. Catch up once per slot, then
+// deposit arrivals together. Keep partial steps on their original clocks.
 export function resumeSlots(slots,walls,now,onHome){
- if(!slots.some((q,i)=>q&&(q.phase==='home'||walls[i]>now||now-walls[i]>=(inFortress(q)?nextActionMs(q):q.nextTickMs))))return false;
- let changed=false;
- // Work relative to now. Adding fractional intervals to Unix timestamps
- // on every beat can lose a tick at an exact preview boundary.
- while(true){
-  const relative=walls.map(wall=>Math.min(0,wall-now));
-  while(true){
-   let until=0;
-   for(let i=0;i<slots.length;i++){
-    const q=slots[i];
-    if(!q||q.phase==='home')continue;
-    // Account for floating-point spacing even after months away.
-    const tolerance=Math.abs(relative[i])*Number.EPSILON;
-    until=Math.min(until,relative[i]+nextActionMs(q)+tolerance);
-   }
-   changed=advanceQuestSlots(slots,relative,until)||changed;
-   const settled=slots.some(q=>q?.phase==='home');
-   if(!settled&&until<0)continue;
-   relative.forEach((wall,i)=>{walls[i]=now+wall;});
-   if(settled)onHome(now+until);
-   if(until===0)return changed;
-   break;
+ let changed=false,arrived=false;
+ for(let i=0;i<slots.length;i++){
+  const q=slots[i];
+  if(!q||q.phase==='decision')continue;
+  if(walls[i]>now)walls[i]=now;
+  const elapsed=now-walls[i];
+  if(elapsed+1e-6>=q.nextTickMs||(inFortress(q)&&elapsed+1e-6>=nextActionMs(q))){
+   const consumed=advanceElapsed(q,elapsed);
+   if(consumed>0){walls[i]+=consumed;changed=true;}
   }
+  if(q.phase==='home')arrived=true;
  }
+ if(arrived)onHome(now);
+ return changed||arrived;
 }

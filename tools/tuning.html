@@ -96,253 +96,85 @@ summary b{float:right;font-size:13px}
 <button id="start" hidden>Start New Save</button>
 </nav>
 </header>
-<section>
-<article><h2>Challenge</h2>
-<label><span>Regular and fortress growth<small><b id="difficulty-factor"></b> of the previous stage’s unrounded targets · <span id="first-targets"></span></small></span><span class="rate"><input id="difficulty" type="number" min="0" max="50" step="1" inputmode="numeric" value="18" required>%</span></label>
-</article>
-<article><h2>Haul</h2>
-<label><span>Pack value growth<small><b id="increase-factor"></b> of the previous level’s unrounded pack value</small></span><span class="rate"><input id="increase" type="number" min="0" max="50" step="1" inputmode="numeric" value="20" required>%</span></label>
-</article>
-<article><h2>Packs</h2>
-<label><span>Sneak growth at equal power<small><b id="growth-factor"></b> of the previous pack level’s Sneak</small></span><span class="rate"><input id="growth" type="number" min="0" max="50" step="1" inputmode="numeric" value="15" required>%</span></label>
-</article>
-<article><h2>Fence and Forge</h2>
-<label><span>Sealed Invest credit<small>Share of an Ordinary pack’s value at 40 power, before rounding</small></span><span class="rate"><input id="sealedPercent" type="number" min="25" max="500" required>%</span></label>
-<label><span>Spoils per sale<small>Share of the lowest-level treasure’s unrounded Invest value when you exceed five. Crew Bonus applies on arrival.</small></span><span class="rate"><input id="salePercent" type="number" min="1" max="100" required>%</span></label>
-<label><span>Forge credit<small>Share of the unrounded Invest value for either pack type</small></span><span class="rate"><input id="forgePercent" type="number" min="10" max="100" required>%</span></label>
-<label><span>Base Fence goal<small>Share of five sealed packs at this level plus five at the next level<br><span id="investment-series"></span></small></span><span class="rate"><input id="goalPercent" type="number" min="10" max="500" required>%</span></label>
-<label><span>Fence surcharge<small>Add this share of the base goal for each Fence level above 1</small></span><span class="rate"><input id="goalGrowth" type="number" min="0" max="100" required>%</span></label>
-<label><span>Crew Bonus<small>From Fence Lv 8, compound Invest, Forge and Spoils once per adventurer whose best Fortress exceeds the Fence level</small></span><span class="rate"><input id="crewPercent" type="number" min="0" max="100" required>%</span></label>
-</article>
-</section>
-<details id="fortress-controls">
-<summary>Fortress settings <b id="fortress-summary"></b></summary>
-<div class="controls">
-<label><span>Time to Panic<small>Base game seconds without Cover</small></span><span class="rate"><input id="heatSeconds" type="number" min="1" max="120" required> s</span></label>
-<label><span>Heat growth<small>Add this share of the first bar (30) per fortress. Rate scales with capacity.</small></span><span class="rate"><input id="heatGrowth" type="number" min="0" max="100" required>%</span></label>
-<label><span>Cover growth<small>Add this share of base Cover (10) per pack level. Round total growth down.</small></span><span class="rate"><input id="coverGrowth" type="number" min="0" max="100" required>%</span></label>
-<label><span>Fatigue recovery<small>Remove this share of each loop’s fatigue and rest on victory. Round what remains down.</small></span><span class="rate"><input id="fatigueRecovery" type="number" min="0" max="100" required>%</span></label>
-</div>
-</details>
-<nav id="views" aria-label="Balance charts">
-<button data-view="fortress" aria-pressed="true">Heat</button>
-<button data-view="challenge">Sneak</button>
-<button data-view="loot">Haul</button>
-<button data-view="packs">Packs</button>
-<button data-view="fence">Fence</button>
-<button data-view="forge">Forge</button>
-<button data-view="runs" hidden>Runs</button>
-</nav>
+<style>
+#settings{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+#settings article:nth-child(4){grid-area:auto}
+#views{display:flex;flex-wrap:wrap}
+#views button{background:#22383c;color:white}
+#views [aria-pressed=true]{background:var(--series);color:#102027}
+#report{overflow:auto}
+#report input{width:70px}
+#report label{justify-content:start}
+#status{color:#ffc487}
+</style>
+<section id="settings"></section>
+<p id="status" role="status"></p>
 <article id="report">
-<h2 id="chart-title"></h2>
-<small id="basis"></small>
+<nav id="views"></nav>
+<label>Prestige cycle <input id="cycle" type="number" min="1" max="100" value="1"> From level <input id="level" type="number" min="1" max="500" value="1"></label>
 <div id="chart"></div>
-<div class="scroll"><table><thead id="columns"></thead><tbody id="rows"></tbody></table></div>
-<small id="status" role="status"></small>
+<table></table>
 </article>
 </main>
 <script type="module">
-import {saleValue,DEFAULT_TUNING,loadTuning,challenge,rarityName,SET_SIZE,tuning,RARITIES,SUPPORT_COPIES,sneakPower,coverPower} from '../src/progression.js';
-import {CREW_LEVEL,rewardAt,FORGE_LEVEL,kitLevels,tickSpeed,BRAMBLE_CAPACITY_BONUS,BROCK_HEAT_BONUS} from '../src/unlocks.js';
-import {crewMultiplier,goalSurcharge,packPrice,sealedCredit,levelGoal,forgeCosts} from '../src/fence.js';
-import {villageTreasureLevel,heatCapacity,recoveredFatigue,RETURN_MS} from '../src/quest.js';
-import {glyphValue as num} from '../src/attribute-icons.js';
-const byId=id=>document.getElementById(id);
-const inputs=[...document.querySelectorAll('input')];
-inputs.forEach(input=>{input.inputMode='numeric';input.step=1});
-
-let baseline=DEFAULT_TUNING,view='fortress',readRuns,runs=[];
-const settings=()=>({...baseline,...Object.fromEntries(inputs.map(input=>[input.id,input.valueAsNumber]))});
-const levels=[1,2,3,4,5,10,15,20,30,40,50,75,100,120];
-const milestones=Array.from({length:kitLevels.at(-1)-1},(_,i)=>i+1).filter(level=>rewardAt(level+1));
-const fenceLevels=[...new Set([...levels,...milestones,...kitLevels])].sort((a,b)=>a-b);
-const pct=n=>num(n)+'%';
-
-const regular=level=>challenge((level-1)*SET_SIZE).target;
-const boss=level=>challenge(level*SET_SIZE-1).target;
-const sneak=level=>Math.max(1,Math.round(sneakPower(level-1)));
-const bossHits=level=>Math.ceil(boss(level)/sneak(level));
-const coverage=level=>coverPower(level-1)/heatCapacity(level);
-const maxCrew=l=>l<CREW_LEVEL?0:kitLevels.filter(level=>level<=l).length;
-const charts={
- fortress(){
-  return {
-   title:'Heat removed per Cover glyph',basis:'Standard capacity · 10 power · Pack level one below fortress',
-   bars:levels.map(l=>['F'+l,Math.min(1,coverage(l))*100,pct(Math.min(1,coverage(l))*100)]),max:100,
-   columns:['Fort','Max Heat','Heat per 10s','Cover','Max time gained'],
-   rows:levels.map(l=>[l,heatCapacity(l),10*heatCapacity(l)/tuning.heatSeconds,coverPower(l-1),num(tuning.heatSeconds*Math.min(1,coverage(l)))+'s']),
-   note:'Fatigue after victory · '+[1,4,9,16].map(n=>n+' → '+recoveredFatigue(n)).join(' · ')+
-    '  |  Bramble +'+BRAMBLE_CAPACITY_BONUS+'% capacity  |  Brock up to +'+BROCK_HEAT_BONUS+'% Sneak  |  Return '+RETURN_MS/1000+'s'
-  };
- },
- challenge(){
-  return {
-   title:'Sneak hits per fortress',basis:'10 power · Pack level one below stage · No boosts',
-   bars:levels.map(l=>['F'+l,bossHits(l)]),
-   columns:['Stage','Regular × '+(SET_SIZE-1),'Fortress','Sneak','Stage hits'],
-   rows:levels.map(l=>[l,regular(l),boss(l),sneak(l),(SET_SIZE-1)*Math.ceil(regular(l)/sneak(l))+bossHits(l)])
-  };
- },
- loot(){
-  const rows=levels.map(l=>{
-   const [low,mid,high]=[1,2,4].map(n=>villageTreasureLevel(l,n));
-   const full=sealedCredit(low)+sealedCredit(mid)+2*sealedCredit(high)+sealedCredit(l+1);
-   const stolen=4*sealedCredit(l)+sealedCredit(l+1)+saleValue(low)+saleValue(mid);
-   return [l,sealedCredit(l),packPrice({level:l}),full,saleValue(l),stolen];
-  });
-  return {
-   title:'Invest value of a full stage',basis:'Village gaps of 1, 2 and 4 award levels −2, −1 and +0 (minimum Lv 1). Fortresses award +0 and +1. Swipe adds up to two at stage level.',
-   bars:rows.map(row=>['S'+row[0],row[3]]),
-   columns:['Stage','Sealed','Ordinary','Full stage','Spoils per sale','With two Swipes'],
-   rows,
-   note:'Starting empty, with no Crew Bonus. Two Swipes sell the two lowest finds for Spoils. Skipped stages give none.'
-  };
- },
- packs(){
-  const ranks=Object.entries(RARITIES);
-  const name=rarityName;
-  const power=r=>40*r.power/100;
-  const sig=r=>power(r)*(r.share[0]+r.share[1])/200;
-  return {
-   title:'Signature and support power',basis:'Base roll 40 · Midpoint share · '+SUPPORT_COPIES.join('–')+' identical supports · Before wiring',
-   bars:ranks.map(([key,r])=>[name(key),power(r),num(sig(r))+' + '+num(power(r)-sig(r)),sig(r)]),
-   columns:['Rarity','Power','Signature','Each ×3','Each ×6','Value','Lv1 Invest','Lv1 Forge'],
-   rows:ranks.map(([key,r])=>[name(key),power(r),r.share.join('–')+'%',...SUPPORT_COPIES.map(n=>(power(r)-sig(r))/n),'+'+pct(r.premium-100),packPrice({level:1,rarity:key}),packPrice({level:1,rarity:key},true)]),
-   note:'Value premium applies to the original roll. Extra supports split the same pool.'
-  };
- },
- fence(){
-  return {
-   title:'Investment to next Fence level',basis:'Goal includes the additive surcharge. Max Crew assumes every unlocked adventurer qualifies at the current level.',
-   bars:levels.map(l=>['Lv '+l,levelGoal(l)]),
-   columns:['Level','Surcharge','Max Crew','Goal','Reward','Speed'],
-   rows:fenceLevels.map(l=>[l+' → '+(l+1),pct(goalSurcharge(l)),pct((crewMultiplier(maxCrew(l))-1)*100),levelGoal(l),l+1===CREW_LEVEL?rewardAt(l+1).name+' + Crew Bonus':rewardAt(l+1)?.name??'—',pct(tickSpeed(l+1)*100)]),
-   note:'Open Hideout to claim levels earned from Spoils. Excess investment carries forward.'
-  };
- },
- forge(){
-  const open=levels.filter(l=>l>=FORGE_LEVEL);
-  return {
-   title:'Forge thresholds',basis:'Bars show the total cost of a Sublime pack at each Fence level.',
-   bars:open.map(l=>['Lv '+l,forgeCosts(l)[3]]),
-   columns:['Fence','Sealed','Ordinary credit',...Object.keys(RARITIES).map(rarityName),'Sealed to Sublime'],
-   rows:open.map(l=>[l,sealedCredit(l,true),packPrice({level:l},true),...forgeCosts(l),Math.ceil(forgeCosts(l)[3]/sealedCredit(l,true))]),
-   note:'Same-level packs before Crew Bonus. Ordinary assumes 40 power. Unused credit carries over.'
-  };
- },
- runs(){
-  const best=r=>r.startingFortress-1+Math.floor(r.result.defeated/SET_SIZE);
-  return {
-   title:'Recorded runs · '+runs.length+' / 20',basis:'Latest first · Highest fortress cleared in each run · Original settings',
-   bars:runs.map((r,i)=>['#'+(i+1)+' '+r.adventurer,best(r),best(r)<r.startingFortress?'—':num(best(r)),r.startingFortress-1]),
-   columns:['Run','Gear Lv','Loops','Start','Cover used','Banked','Invested Spoils','Outcome'],
-   rows:runs.map((r,i)=>[i+1,r.gearLevel??'—',r.loops.filter(l=>l.actions.length).length,r.startingFortress,r.coverRemoved,r.result.haul?r.result.banked:'—',r.result.investedSpoils??'—',
-     r.result.outcome==='home'?(r.result.departure==='panic'?'Panic':'Returned'):r.result.outcome]),
-   note:runs.length?'Gold marks skips. Banked counts treasures. Earlier currency runs show a dash.':'No recorded runs'
-  };
- }
+import {DEFAULT_TUNING,tuning,validateTuning,loadTuning,encounter,sneakPower,coverPower,referenceValue,saleValue} from '../src/progression.js';
+import {sealedCredit,levelGoal,forgeCosts} from '../src/fence.js';
+import {glyphValue} from '../src/attribute-icons.js';
+const $=id=>document.getElementById(id);
+const groups=[
+ ['Challenges',['difficulty','Challenge growth','Added to the previous level’s unrounded Village and Keep targets, compounding from 200 and 500. Also sets Gem difficulty.']],
+ ['Glyphs',['growth','Sneak growth','Added to the previous level’s Sneak, compounding from 10.'],['coverGrowth','Cover growth','Added to the previous level’s Cover, compounding from 10.']],
+ ['Heat',['heatSeconds','Time to Alert','Seconds without Cover. Bramble has 20% more time.',1,120,'s'],['heatGrowth','Heat growth','Added to the previous level’s capacity and rate, compounding from 30 Heat.',0,100]],
+ ['Treasure',['increase','Value growth','Added to the previous level’s reference value, compounding from 10. Prestige doubles the base.',0,300],['sealedPercent','Unopened value','Share of the same-level reference value.',25,500],['salePercent','Spoils','Share of the unrounded unopened value sold on overflow.',1,100]],
+ ['Hideout',['goalGrowth','Investment growth','Added to the previous level’s unrounded goal, compounding from 150. Prestige leaves goals unchanged.',0,300]]
+];
+const keys=groups.flatMap(([, ...rows])=>rows.map(r=>r[0]));
+$('settings').innerHTML=groups.map(([name,...rows])=>'<article><h2>'+name+'</h2>'+rows.map(([key,label,note,min=0,max=50,unit='%'])=>
+ '<label><span>'+label+'<small>'+note+'</small></span><span class="rate"><input type="number" inputmode="numeric" step="1" required id="'+key+'" min="'+min+'" max="'+max+'">'+unit+'</span></label>').join('')+'</article>').join('');
+const reports={
+ challenge:['Patrol',['Level','Village','Keep','Max Heat','Heat/s'],l=>{const keep=encounter(l,true);return [l,encounter(l,false).target,keep.target,keep.capacity,keep.capacity/tuning.heatSeconds]}],
+ packs:['Equipment',['Level','Sneak','Cover','Reference','Unopened','Spoils'],(l,p)=>[l,sneakPower(l),coverPower(l),referenceValue(l,p),sealedCredit(l,p),saleValue(l,p)]],
+ fence:['Hideout',['Level','Goal','Village pack','Keep pack','Pairs needed'],(l,p)=>{const v=sealedCredit(l-1,p),k=sealedCredit(l,p);return [l,levelGoal(l),v,k,Math.ceil(levelGoal(l)/(v+k))]}],
+ forge:['Forge',['Level','Ordinary','Superior','Exquisite','Sublime'],(l,p)=>[l,...forgeCosts(l,p)]],
+ heist:['Grand Heist',['Gem','Sneak','Max Heat','Heat/s'],(n,p)=>{const g=encounter(p*10,true,n-1);return [n,g.target,g.capacity,g.capacity/tuning.heatSeconds]}]
 };
-function renderChart(){
- const {title,basis,columns,rows,bars,note,max}=charts[view]();
- byId('report').dataset.view=view;
- byId('chart-title').textContent=title;
- byId('basis').textContent=basis;
- byId('status').textContent=note??'';
- const peak=max??Math.max(1,...bars.map(b=>b[1]));
- const chart=byId('chart');
- chart.replaceChildren();
- for(const [label,value,display,part=0] of bars){
-  const row=document.createElement('div');
-  row.innerHTML='<span></span><div class="bar"><i></i><i></i></div><strong></strong>';
-  row.firstChild.textContent=label;
-  row.lastChild.textContent=display??num(value);
-  const [first,second]=row.querySelectorAll('i');
-  first.style.width=100*part/peak+'%';
-  second.style.width=100*(value-part)/peak+'%';
-  chart.append(row);
- }
- for(const [id,lines,tag] of [['columns',[columns],'th'],['rows',rows,'td']]){
-  const parent=byId(id);
-  parent.replaceChildren();
-  for(const line of lines){
-   const tr=parent.insertRow();
-   for(const [i,item] of line.entries()){
-    const cell=document.createElement(tag);
-    cell.dataset.label=columns[i];
-    cell.textContent=typeof item==='number'?num(item):item;
-    tr.append(cell);
-   }
-  }
- }
-}
+let saved=DEFAULT_TUNING,view='challenge',draft;
 function render(){
- for(const input of inputs){
-  const factor=byId(input.id+'-factor');
-  if(!factor)continue;
-  const growth=['difficulty','increase','growth'].includes(input.id);
-  factor.textContent=input.validity.valid?pct((growth?100:0)+input.valueAsNumber):'—';
- }
- const invalid=inputs.find(input=>!input.validity.valid);
- byId('start').disabled=byId('save').disabled=Boolean(invalid);
- if(invalid){
-  byId('investment-series').textContent=byId('fortress-summary').textContent='';
-  for(const id of ['chart','columns','rows','basis','chart-title'])byId(id).replaceChildren();
-  byId('status').textContent=invalid.validationMessage;
-  return;
- }
- // The iframe has an isolated module instance. Only a new save applies edits.
- loadTuning(settings());
- byId('first-targets').textContent=num(regular(1))+' village / '+num(boss(1))+' Fortress';
- byId('investment-series').textContent='Goals · '+[1,2,3].map(l=>num(levelGoal(l))).join(' → ');
- byId('fortress-summary').textContent=tuning.heatSeconds+'s · '+pct(tuning.fatigueRecovery)+' recovery';
- renderChart();
+ const p=$('cycle').valueAsNumber,first=$('level').valueAsNumber;
+ const valid=[...document.querySelectorAll('input')].every(n=>n.checkValidity()&&Number.isInteger(n.valueAsNumber));
+ draft=valid&&validateTuning({...saved,...Object.fromEntries(keys.map(k=>[k,$(k).valueAsNumber]))});
+ $('start').disabled=$('save').disabled=!draft;
+ $('status').textContent=draft?'':'Enter a whole number within each range.';
+ if(!draft)return;
+ loadTuning(draft);
+ const [,cols,row]=reports[view];
+ const data=Array.from({length:view==='heist'?2*Math.min(p,8)+1:10},(_,i)=>row(i+(view==='heist'?1:first),p));
+ $('report').dataset.view=view;
+ for(const b of $('views').children)b.setAttribute('aria-pressed',String(b.dataset.id===view));
+ const series=view==='challenge'?2:1;
+ $('chart').innerHTML='<h2>'+cols[series]+'</h2>'+data.map(r=>'<div><span>'+cols[0]+' '+r[0]+'</span><span class="bar"><i style="width:'+100*r[series]/data.at(-1)[series]+'%"></i></span><strong>'+glyphValue(r[series])+'</strong></div>').join('');
+ document.querySelector('table').innerHTML='<thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+data.map(r=>'<tr>'+r.map((v,i)=>'<td data-label="'+cols[i]+'">'+glyphValue(v)+'</td>').join('')+'</tr>').join('')+'</tbody>';
 }
-byId('views').onclick=e=>{
- const tab=e.target.closest('[data-view]');
- if(!tab)return;
- view=tab.dataset.view;
- for(const b of byId('views').children)b.setAttribute('aria-pressed',String(b===tab));
- if(view==='runs')window.refreshRuns();
- else render();
-};
-window.refreshRuns=()=>{
- if(!readRuns)return;
- runs=readRuns().runs;
- if(view==='runs')render();
-};
-document.addEventListener('input', event => {
-  const input=event.target;
-  if(inputs.includes(input)&&Number.isFinite(input.valueAsNumber)&&!Number.isInteger(input.valueAsNumber)){
-    input.value=Math.round(input.valueAsNumber);
-  }
-  render();
-});
-function apply(values) {
-  baseline = values;
-  inputs.forEach(input => input.value = Math.round(values[input.id]));
-  render();
+function populate(values){for(const key of keys)$(key).value=values[key];render()}
+function download(name,values){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(values,null,2)],{type:'application/json'}));
+ a.download='lootloops-'+name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
-byId('reset').onclick = () => apply(DEFAULT_TUNING);
-window.connectGame = (defaults, current, start, playtest) => {
-  readRuns=playtest;
-  document.querySelector('button[data-view=runs]').hidden=!playtest;
-  byId('playtest').hidden = !playtest;
-  byId('playtest').onclick = () => download('lootloops-playtest.json',playtest());
-  byId('start').hidden = byId('current').hidden = false;
-  byId('reset').onclick = () => apply(defaults);
-  byId('current').onclick = () => apply(current);
-  byId('start').onclick = () => start(settings());
-  apply(current);
-};
-function download(name, value) {
-  const link = document.createElement('a');
-  const data = JSON.stringify(value, null, 2);
-  link.href = URL.createObjectURL(new Blob([data], {type:'application/json'}));
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+for(const [key,[title]] of Object.entries(reports)){
+ const b=document.createElement('button');b.dataset.id=key;b.textContent=title;
+ b.onclick=()=>{view=key;render()};$('views').append(b);
 }
-byId('save').onclick = () => download('lootloops-tuning.json',{revision:'haul-v1', parameters:settings()});
-apply(DEFAULT_TUNING);
+$('save').onclick=()=>download('settings',draft);
+$('reset').onclick=()=>populate(DEFAULT_TUNING);
+document.addEventListener('input',render);
+window.connectGame=(_,values,start,exportRuns,cycle=1,level=1)=>{
+ saved=values;$('cycle').value=cycle;$('level').value=level;
+ for(const k of ['start','current','playtest'])$(k).hidden=false;
+ $('current').onclick=()=>populate(saved);
+ $('start').onclick=()=>start(draft);
+ $('playtest').onclick=()=>download('playtest',exportRuns());
+ populate(saved);
+};
+populate(saved);
 </script>
 </html>

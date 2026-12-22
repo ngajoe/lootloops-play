@@ -1,29 +1,11 @@
 import {CARRY_LIMIT} from "./progression.js";
 import {attributeIcon,sealedPackIcon,glyphValue} from './attribute-icons.js';
-import {estimateReturnMs,heatRate,inFortress,maxHeat,ventureProgress} from './quest.js';
+import {estimateReturnMs,pendingHeat,heatRate,inFortress,maxHeat,ventureProgress} from './quest.js';
 const statusIcon=path=>`<svg class="status-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg>`;
 export const homeIcon=statusIcon('M2 11 12 3 22 11 M5 9v12h5v-7h4v7h5V9');
 
 export function carriedTreasure(value){
  return `<span class="treasure-count" aria-label="${value} treasure carried">${sealedPackIcon}${glyphValue(value)}</span>`;
-}
-
-// Use the actual winning step, including any laps it just completed.
-// Only the counters interpolate. Quest timing and saved fatigue never change.
-export function recoveryFrame(q,partial,reducedMotion){
- const age=q.elapsed-q.clearedAt+Math.max(0,partial);
- if(!(age>=0&&age<1900))return null;
- const last=q.run?.fortresses?.at(-1);
- const before=last?.fatigue;
- if(!before?.some(Boolean))return null;
- const opacity=reducedMotion?1:Math.min(age/90,1,(1900-age)/1150);
- const duration=Math.min(650,q.nextTickMs);
- const counting=!reducedMotion&&last.tick===q.tick&&age<duration;
- const values=counting?before.map((from,i)=>{
-  const end=q.loops[i].laps;
-  return end+Math.round((from-end)*(1-age/duration));
- }):null;
- return {opacity,values};
 }
 
 const progressColors={sneak:'#ffcf58',fortress:'#ff6441',exfil:'#5db8ff'};
@@ -47,7 +29,7 @@ export function ventureMeter(track,reducedMotion){
    const backgroundColor=progressColors[previous.kind];
    fill.animate([{transform:scale(previous.fraction),backgroundColor},{transform:scale(1),backgroundColor}],{duration:110,easing:'ease-out'});
   }else if(!reducedMotion&&advancing){
-   fill.animate([{transform:scale(previous.fraction)},{transform:scale(next.fraction)}],{duration:Math.min(180,q.nextTickMs),easing:'ease-out'});
+   fill.animate([{transform:scale(previous.fraction)},{transform:scale(next.fraction)}],{duration:Math.min(550,q.nextTickMs*.82),easing:'ease-out'});
   }
   previous={...next,loops:q.loops,defeated:q.defeated};
  };
@@ -79,7 +61,7 @@ export function updateMeter(host,q,partial){
  }
  if(!q)return;
  const time=q.elapsed+Math.max(0,partial);
- if(!inFortress(q)){
+ if(q.phase!=='questing'){
   if(view.meter){
    const meter=view.meter;
    view.meter=null;
@@ -93,7 +75,7 @@ export function updateMeter(host,q,partial){
  if(!view.meter||view.level!==q.defeated){
   const meter=document.createElement('span');
   meter.className='alert-meter';
-  meter.innerHTML=`<span class="alert-bar"><span class="alert-fill"></span><b>HEAT</b></span>
+  meter.innerHTML=`<span class="alert-bar"><span class="alert-fill"></span></span>
     <span class="pips" aria-hidden="true">${triangle(true)}</span>`;
   if(view.meter&&view.level!==q.defeated){
    const old=view.meter;
@@ -103,7 +85,8 @@ export function updateMeter(host,q,partial){
   host.append(meter);
   Object.assign(view,{meter,level:q.defeated,fill:meter.querySelector('.alert-fill')});
  }
- const progress=(q.heat+Math.max(0,partial)*q.gameSpeed*heatRate(q)/1000)/maxHeat(q);
+ view.meter.classList.toggle('quiet',!inFortress(q));
+ const progress=inFortress(q)?pendingHeat(q,Math.max(0,partial))/maxHeat(q):0;
  view.fill.style.transform=`scaleX(${Math.max(0,Math.min(1,progress))})`;
 }
 
@@ -172,7 +155,7 @@ export function ventureReadout(summary,meters,reduced){
    if(q.spoils)lift(amount.parentElement);
   }
   if(q.phase==='questing'){
-   const heat=inFortress(q)?(q.heat+Math.max(0,partial)*q.gameSpeed*heatRate(q)/1000)/maxHeat(q):0;
+   const heat=inFortress(q)?pendingHeat(q,Math.max(0,partial))/maxHeat(q):0;
    for(const warning of warnings)warning.style.opacity=Math.min(1,heat);
   }else if(panic){
    const age=Math.max(0,q.elapsed+partial-q.panicAt);
@@ -205,9 +188,9 @@ export function ventureReadout(summary,meters,reduced){
     const lost=i>=carried.length&&before[i];
     const level=carried[i]??before[i];
     slot.replaceChildren();
-    if(!level)return;
+    if(level==null)return;
     const card=document.createElement('span');
-    card.innerHTML=sealedPackIcon+'<b>'+glyphValue(level)+'</b><i>'+(i?triangle(true):lock)+'</i>';
+    card.innerHTML=sealedPackIcon+'<b>'+glyphValue(level)+'</b>';
     slot.append(card);
     if(lost){
      const age=q.elapsed+partial-q.panicAt;
@@ -245,7 +228,7 @@ export function ventureReadout(summary,meters,reduced){
   if(changed&&step?.swipe)pilferEffect(pilfer,step.stolen,reduced);
   previousValues=values;previousTick=q.tick;previousEarned=earned;
   const stageText=`${glyphValue(stage.level)}-${stage.index+1} · ${glyphValue(q.damage)}/${glyphValue(stage.target)}`;
-  label.textContent=returning?`Returning… ${Math.ceil(estimateReturnMs(q)/1000)}s`:'Stage '+stageText;
+  label.textContent=q.phase==='hiding'?'In Hiding · '+Math.ceil(q.remaining/1000)+'s':returning?`Returning… ${Math.ceil(estimateReturnMs(q)/1000)}s`:(stage.boss?'Keep':'Village')+' · '+glyphValue(q.damage)+' / '+glyphValue(stage.target);
   label.classList.toggle('long',!returning&&stageText.length>20);
   summary.setAttribute('aria-label',label.textContent+', treasure levels '+(carried.join(', ')||'none')+', '+(q.spoils??0)+' Spoils');
   meters.setAttribute('aria-label',`Last five steps, ${values[0]} Sneak, ${values[1]} Cover, ${values[2]} Rush${step?.swipe?(step.stolen?', Swipe succeeded':', Swipe activated'):''}`);

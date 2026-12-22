@@ -1,7 +1,7 @@
 import {crewIcon,attributeIcon,glyphValue,sealedPackIcon} from './attribute-icons.js';
 import {rarityName,RARITIES} from './progression.js';
 import {CREW_LEVEL,FORGE_LEVEL,nextPrize} from './unlocks.js';
-import {crewMultiplier,contribution,frontHaul,forgeStatus,levelGoal,sealedCredit,spares} from './fence.js';
+import {contribution,frontHaul,forgeStatus,levelGoal,sealedCredit,spares} from './fence.js';
 import {frame,localPoint} from './layout.js';
 
 const coin=attributeIcon('treasure');
@@ -34,7 +34,7 @@ const blanks=`<svg class="blanks" viewBox="0 0 124 128" aria-hidden="true">
  <path fill="currentColor" d="M36 10Q38 22 47 23Q38 25 36 36Q34 25 25 23Q34 22 36 10ZM88 19Q89 26 95 27Q89 28 88 35Q87 28 81 27Q87 26 88 19ZM93 78Q95 88 103 90Q95 91 93 102Q91 91 83 90Q93 88 93 78Z"/>
 </svg>`;
 const marks=index=>'<span class="pack-marks">'+'<i></i>'.repeat(index+1)+'</span>';
-const header=(level,index,value)=>`<span class="market-value">${lv(level)}${marks(index)}<span>${coin}${glyphValue(value)}</span></span>`;
+const header=(level,index,value)=>`<span class="market-value">${lv(level)}<span>${coin}${glyphValue(value)}</span></span>`;
 const quality=tier=>tier?`<strong class="quality">${rarityName(tier)}</strong>`:'';
 export const forgeExample=`<div class="parcel forge excellent">${marks(2)}${blanks}${quality('excellent')}</div>`;
 export const qualityRow=tiers.map((tier,i)=>`<b class="pack-marks ${tier}">${marks(i)}${rarityName(tier)}</b>`).join(' → ');
@@ -47,7 +47,7 @@ function paint(element,html){
  element.innerHTML=html;
 }
 export function renderMarket(fence,drag,crew=0){
- const front=frontHaul(fence),status=forgeStatus(fence),prize=nextPrize(fence);
+ const front=frontHaul(fence),status=forgeStatus(fence);
  const forge=$('forge-pack'),haul=$('haul-pack'),goal=levelGoal(fence.level);
  const full=spares(fence).length>=fence.inventoryCapacity;
  const source=drag?.moved?drag.source:null;
@@ -62,14 +62,6 @@ export function renderMarket(fence,drag,crew=0){
  const preview=$('investment-preview');
  preview.style.left=100*Math.min(fence.progress,goal)/goal+'%';
  preview.style.width=100*Math.min(credit,Math.max(0,goal-fence.progress))/goal+'%';
- const badge=$('crew-bonus');
- badge.hidden=fence.level<CREW_LEVEL;
- if(!badge.hidden){
-  const percent=glyphValue((crewMultiplier(crew)-1)*100);
-  badge.classList.toggle('inactive',!crew);
-  paint(badge,crewIcon+'+'+percent+'%');
-  badge.setAttribute('aria-label',`Crew Bonus ${percent}%`);
- }
  $('fence-level').textContent=glyphValue(fence.level);
  $('fence-progress').max=goal;
  $('fence-progress').value=fence.progress;
@@ -78,15 +70,15 @@ export function renderMarket(fence,drag,crew=0){
  const level=ready?'<span class="upgrade-level">'+cue+lv(fence.level)+'</span>':lv(fence.level);
  paint($('fence-summary'),level+' · '+sealedPackIcon+glyphValue(front.total));
  $('fence-summary').setAttribute('aria-label',`Fence level ${fence.level}${ready?', level up ready':''}, ${front.total} ${front.total===1?"pack":"packs"} in Haul`);
- $('fence-next').dataset.rarity=prize.rarity;
- $('fence-next-label').textContent='+ '+prize.label;
  $('invest-pack').disabled=!!lockedOut;
  $('invest-pack').setAttribute('aria-label','Invest pack');
  $('forge-title').hidden=!status.unlocked;
+ forge.hidden=!status.unlocked;
+ forge.parentNode.classList.toggle('no-forge',!status.unlocked);
  $('haul-title').textContent='Haul ×'+glyphValue(front.total);
  haul.disabled=!front.count;
  haul.setAttribute('aria-label',front.count?`Haul, ${front.total} treasures, ${front.count} at level ${front.level}`:'Empty Haul');
- paint(haul,front.count?header(front.level,-1,sealedCredit(front.level))+sealed+wrap:'');
+ paint(haul,front.count?header(front.level,-1,sealedCredit(front.level,fence.prestige))+sealed+wrap:'');
  forge.classList.toggle('locked',!status.unlocked);
  forge.classList.toggle('muted',!!lockedOut||status.full&&source?.kind!=='forge'&&!!source);
  forge.disabled=!status.unlocked;

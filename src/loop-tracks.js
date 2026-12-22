@@ -61,7 +61,7 @@ export function previewAfterSeconds(loops,seconds=60,speed=1,adventurer,rules){
   const firstLap=structuredClone(perLoop);
   let elapsed=0;
   while(elapsed+quest.nextTickMs<=seconds*1000+1e-6){
-    elapsed+=quest.nextTickMs;tickQuest(quest);
+    elapsed+=quest.nextTickMs;advanceLoops(quest);
     for(const event of quest.lastActions){
       const attribute=quest.loops[event.loop].actions[event.index].attribute;
       const key=scoreKey(attribute);
