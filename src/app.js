@@ -1316,7 +1316,9 @@ function renderTracks(q){
   }
   const tracks=trackWindow(q);
   const start=q.history?.[0]?.tick??q.tick+1,end=q.tick+24;
-  trackStart=start;
+  // Keep the outgoing step in the moving strip until it clears the left edge.
+  // Its glyph stays intact, but only the five steps in history count.
+  trackStart=!reducedMotion&&trackRows[0].cells.has(start-1)?start-1:start;
   const fortress=inFortress(q);
   for(const {strip,counter,index,cells} of trackRows){
     if(counter){
@@ -1324,6 +1326,7 @@ function renderTracks(q){
       if(counter.textContent!==laps)counter.textContent=laps;
     }
     for(const [tick,cell] of cells){
+      if(tick===trackStart&&tick<start){cell.classList.remove('counted');continue;}
       if(tick>=start&&tick<=end)continue;
       cell.remove();cells.delete(tick);
     }
