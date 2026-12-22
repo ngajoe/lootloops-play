@@ -23,7 +23,7 @@ const starterDesigns=[
   ['sword',5,'sword',1],
   ['sword',1,'sword',8],
   ['sword',0,'sword',5,1],
-  ['sprint',2,'exfil',7],
+  ['sprint',2,'sword',7],
   ['sword',6,'sword',1,1]
 ];
 export const PACKS=Object.freeze(starterDesigns.map((design,i)=>starter(i+1,...design)));

@@ -76,15 +76,22 @@ const signatureShapes=[...supportShapes,4];
 const ramp=(level,unlock)=>Math.max(0,Math.min(5,level-unlock+1))/5;
 
 function rollSignature(level,roll,cycle){
-  // Locked attacks stay with Sneak. Split locked modifiers across Sneak and Rush.
-  let remaining=100,rush=35;
+  // Locked attacks stay with Sneak. Modifiers draw equally from Sneak and utility.
+  let remaining=100,utility=35;
   for(const [key,share] of Object.entries(signatureShares)){
     const weight=cycle>=featureLevels[key]?share*ramp(level,0):0;
     remaining-=weight;
     if(roll*100>=remaining)return key;
-    if(key==='focus'||key==='panache')rush-=weight/2;
+    if(key==='focus'||key==='panache')utility-=weight/2;
   }
-  return roll*100<remaining-rush?'sword':'sprint';
+  if(roll*100<remaining-utility)return 'sword';
+  return roll*100<remaining-utility/2?'sprint':'exfil';
+}
+
+const utilitySignature=key=>key==='sprint'||key==='exfil';
+function rollSupport(signature,roll){
+  if(utilitySignature(signature))return 'sword';
+  return roll<.30?'sword':roll<.50?'sprint':'exfil';
 }
 
 export const SUPPORT_COPIES=[3,6];
@@ -104,8 +111,7 @@ export function rollPack(id,level,random=Math.random,{tier,discovery=1}={}){
   const integer=([min,max])=>min+Math.floor(random()*(max-min+1));
   const wiring=rollWiring(level,random,discovery);
   const signatureType=rollSignature(level,random(),discovery);
-  const supportRoll=random();
-  const supportType=supportRoll<.30?'sword':supportRoll<.50?'sprint':'exfil';
+  const supportType=rollSupport(signatureType,random());
   const signatureShape=signatureShapes[Math.floor(random()*signatureShapes.length)];
   const supportShape=supportShapes[Math.floor(random()*supportShapes.length)];
   const roll=random();
@@ -125,7 +131,8 @@ export function rollPack(id,level,random=Math.random,{tier,discovery=1}={}){
 
 // Starter patterns keep their original allocation and copy counts.
 export function buildPack(id,level,signatureType,signatureShape,supportType,supportShape,supportPower=2,wiring=null,cycle=1){
-  if(supportShape===4||!['sword','exfil','sprint'].includes(supportType)||
+  if((utilitySignature(signatureType)&&supportType!=='sword')||
+     supportShape===4||!['sword','exfil','sprint'].includes(supportType)||
      !(supportPower===2||(supportPower===1&&supportType==='sword')))throw Error('Invalid support design');
   const supports=supportPower===1?4:3;
   return {id,level,tiles:designTiles(packPowerLevel(level,cycle),signatureType,signatureShape,supportType,supportShape,
