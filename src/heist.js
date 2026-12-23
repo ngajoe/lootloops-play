@@ -30,7 +30,7 @@ export function startHeist(q,fence,slots){
  const target=nextGem(fence,slots,q.adventurer);
  if(!target)return false;
  delete fence.claims[q.adventurer];
- Object.assign(q,{assignment:'heist',encounter:target,gems:0});
+ Object.assign(q,{assignment:'heist',encounter:target,gemIndices:[target.index],gems:0});
  return true;
 }
 export function pressOn(q,fence,slots){
@@ -39,6 +39,7 @@ export function pressOn(q,fence,slots){
  const target=nextPressGem(fence,slots);
  if(!target)return false;
  Object.assign(q,{encounter:target,phase:'questing',damage:0,heat:0,fortressMs:0,stunMs:0});
+ q.gemIndices.push(target.index);
  delete q.nextRollAt;
  delete q.capturedAt;
  return true;

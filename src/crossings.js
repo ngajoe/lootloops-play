@@ -114,3 +114,13 @@ export function enclosedGaps({board,field,wrap},preview=null){
  }
  return gaps;
 }
+
+// Only the confirmed analysis drives moving dots and rewards.
+export function ghostPreview(state,confirmed){
+ const next=analyze(circuitTiles({...state,board:[...state.board,state.hand]}));
+ const added=next.loops.filter(loop=>!confirmed.activePorts.has(loop.startPort));
+ if(!added.length)return confirmed;
+ next.newPorts=new Set(added.flatMap(loop=>loop.path));
+ next.lit=new Set(added.flatMap(loop=>loop.rewards.map(reward=>reward.id)));
+ return next;
+}

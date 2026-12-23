@@ -69,9 +69,9 @@ export const sealedValue=(level,cycle=1)=>referenceValue(level,cycle)*tuning.sea
 export const saleValue=(level,cycle=1)=>Math.max(1,roundPoints(sealedValue(level,cycle)*tuning.salePercent/100));
 
 const signatureShares={riposte:10,swipe:10,distract:10,focus:15,panache:15};
-// Hooks have double weight. Only signatures can be double crosses.
-const supportShapes=[0,1,1,2,3,3,5,5,6,7,7,8];
-const signatureShapes=[...supportShapes,4];
+// Each cell pairing rolls once, except double crosses get two signature slots.
+const supportShapes=[0,1,2,3,5,6,7,8];
+const signatureShapes=[...supportShapes,4,4];
 // Start at one fifth of the mature chance and reach full weight four levels later.
 const ramp=(level,unlock)=>Math.max(0,Math.min(5,level-unlock+1))/5;
 

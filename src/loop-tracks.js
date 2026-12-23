@@ -59,9 +59,11 @@ export function previewAfterSeconds(loops,seconds=60,speed=1,adventurer,rules){
   const quest=startQuest({loops:loops.map(loop=>({...loop,rewards:loop.rewards||loop.actions}))},speed,adventurer,rules);
   const perLoop=loops.map(()=>({sword:0,exfil:0,sprint:0}));
   const firstLap=structuredClone(perLoop);
-  let elapsed=0;
+  const active=quest.loops.filter(loop=>loop.actions.length).length;
+  let elapsed=0,rests=0;
   while(elapsed+quest.nextTickMs<=seconds*1000+1e-6){
     elapsed+=quest.nextTickMs;advanceLoops(quest);
+    rests+=active-quest.lastActions.length;
     for(const event of quest.lastActions){
       const attribute=quest.loops[event.loop].actions[event.index].attribute;
       const key=scoreKey(attribute);
@@ -73,9 +75,14 @@ export function previewAfterSeconds(loops,seconds=60,speed=1,adventurer,rules){
   }
   const totals={sword:0,exfil:0,sprint:0};
   perLoop.forEach(stats=>{for(const key of Object.keys(totals))totals[key]=roundPoints(totals[key]+stats[key]);});
-  return {ticks:quest.tick,totals,rows:sortedLoops(loops,quest.adventurer).map(row=>({...row,lap:quest.tick>=row.length?firstLap[row.index]:row.lap,earned:perLoop[row.index]}))
+  return {ticks:quest.tick,fatigue:rests/Math.max(1,active*quest.tick),totals,rows:sortedLoops(loops,quest.adventurer).map(row=>({...row,lap:quest.tick>=row.length?firstLap[row.index]:row.lap,earned:perLoop[row.index]}))
     .sort((a,b)=>b.earned.sword-a.earned.sword||b.earned.exfil-a.earned.exfil||b.earned.sprint-a.earned.sprint||a.index-b.index)
     .map((row,rank)=>({...row,rank}))};
+}
+
+export function circuitForecast(loops,speed,adventurer,rules){
+  const {ticks,totals,fatigue,rows}=previewAfterSeconds(loops,60,speed,adventurer,rules);
+  return {seconds:60,ticks,totals,fatigue,order:rows.map(row=>row.index)};
 }
 
 // Beat centers reach the playhead exactly when the next simulation tick is due.

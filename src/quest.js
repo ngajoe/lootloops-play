@@ -188,18 +188,6 @@ function finishWait(q,ms){
    q.nextTickMs=q.resumeTickMs;
  }
 }
-// Keep only earned amounts, separate from the five steps of track artwork.
-// Elapsed time includes rests and hiding, but not time spent deciding on a Gem.
-export const OUTPUT_WINDOW_MS=10000;
-function expireOutput(q){
- const cutoff=q.elapsed-OUTPUT_WINDOW_MS+1e-6;
- while(q.output?.length&&q.output[0].at<=cutoff)q.output.shift();
-}
-function recordOutput(q,{sneak,cover,rush}){
- expireOutput(q);
- if(sneak||cover||rush)(q.output??=[]).push({at:q.elapsed,sneak,cover,rush});
-}
-
 export function tickQuest(q){
  if(q.phase==='home'||q.phase==='decision')return false;
  if(q.phase!=='questing'){finishWait(q,q.nextTickMs);return true;}
@@ -210,23 +198,20 @@ export function tickQuest(q){
   if(q.phase!=='questing')return true;
  }
  const ms=q.nextTickMs;
- const {stage,attack,sprint,swipe,distract}=advanceLoops(q);
- const step={tick:q.tick,actions:q.lastActions,sneak:Math.min(attack,stage.target-q.damage),rush:sprint,swipe,stolen:0,cover:0};
+ const {stage,attack,swipe,distract}=advanceLoops(q);
+ const step={tick:q.tick,actions:q.lastActions};
  q.history??=[];
  if(q.history.length===5)q.history.shift();
  q.history.push(step);
  q.damage=roundPoints(q.damage+attack);
  if(q.damage<stage.target){
    if(q.expedition)advanceClock(q,ms,q.lastEffects.exfil);
-   step.cover=q.lastCoverRemoved;
-   if(q.expedition)recordOutput(q,step);
    if(distract&&stage.boss&&q.phase==='questing')q.stunMs=2000;
    return true;
  }
  q.defeated++;
  if(!q.expedition){q.damage=0;return true;}
  q.elapsed+=ms;
- recordOutput(q,step);
  if(q.assignment==='heist'){
    q.phase='decision';q.gems++;q.capturedAt=q.elapsed;q.heat=0;
    return true;
@@ -240,7 +225,7 @@ export function tickQuest(q){
    else q.run.firstKeepMs??=q.elapsed;
  }
  step.finds=[stage.boss?q.level:q.level-1];
- if(swipe){step.stolen=1;step.finds.push(q.level);}
+ if(swipe)step.finds.push(q.level);
  for(const level of step.finds)q.haul[level]=(q.haul[level]??0)+1;
  q.earned=(q.earned??0)+step.finds.length;
  q.treasure+=step.finds.length;
@@ -313,6 +298,8 @@ export function beginExfil(q,partialMs=0,secured=false){
  if(!secured&&(q.assignment==='heist'||!['questing','hiding'].includes(q.phase)))return false;
  if(inFortress(q))q.heat=pendingHeat(q,partialMs);
  q.elapsed+=partialMs;
+ // The winning CLEAR can delay travel but never extends the run.
+ q.returnAt??=q.elapsed;
  q.returnTick=q.tick;
  q.remaining=RETURN_MS;
  q.phase='returning';
@@ -334,9 +321,8 @@ function skipIdle(quest,count){
   quest.nextTickMs=(stock>=count?SPRINT_TICK_MS:TICK_MS)/(quest.speed??1);
   quest.lastCoverRemoved=0;
   quest.lastActions=[];quest.lastEffects={attack:0,exfil:0,sprint:0};
-  expireOutput(quest);
   quest.history=(quest.history||[]).filter(row=>row.tick>=quest.tick-4);
-  for(let tick=quest.tick-Math.min(5,count)+1;tick<=quest.tick;tick++)quest.history.push({tick,actions:[],sneak:0,rush:0,swipe:false,stolen:0,cover:0});
+  for(let tick=quest.tick-Math.min(5,count)+1;tick<=quest.tick;tick++)quest.history.push({tick,actions:[]});
 }
 export function advanceQuest(quest,ticks) {
   let changed=false;

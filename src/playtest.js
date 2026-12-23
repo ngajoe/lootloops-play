@@ -1,4 +1,4 @@
-import {previewAfterSeconds} from './loop-tracks.js';
+import {circuitForecast} from './loop-tracks.js';
 import {kitPack,packById} from './packs.js';
 import {tuning} from './progression.js';
 import {questStage,RETURN_MS,inFortress,pendingHeat} from './quest.js';
@@ -7,11 +7,11 @@ const LIMIT=20;
 export function startRecording(q,fenceLevel){
  const packs=q.snapshot.gear??q.snapshot.packIds.map(id=>packById(id)?kitPack(id,q.adventurer):{id});
  delete q.snapshot.gear;
- const forecast=previewAfterSeconds(q.loops,60,q.gameSpeed,q.adventurer,q);
+ const forecast=q.snapshot.forecast??circuitForecast(q.loops,q.gameSpeed,q.adventurer,q);
  q.run={
    hideoutLevel:fenceLevel,prestige:q.prestige,assignment:q.assignment,tuning:{...tuning},firstTarget:q.encounter,
    gearLevel:packs.every(p=>Number.isFinite(p.level))?packs.reduce((n,p)=>n+p.level,0)/packs.length:null,
-   packs:packs.map(p=>structuredClone({rarity:'ordinary',...p})),forecast:{seconds:60,ticks:forecast.ticks,totals:forecast.totals},
+   packs:packs.map(p=>structuredClone({rarity:'ordinary',...p})),forecast,
    speeds:[{tick:0,gameSpeed:q.gameSpeed}],fortresses:[],coverRemoved:0
  };
 }

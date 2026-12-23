@@ -26,7 +26,7 @@ export const lessons={
   ["Choose an assignment","Loot Patrol fills your pockets with treasure. Scuttle discards the circuit and keeps your packs.",BRAMBLE_ART.ready[0]],
  ]},
  venture:{title:'On Assignment',pages:[
-  ["The Action Track","Each loop takes one step at a time. After each lap, it tires and needs one more step to rest. The highlighted steps show where your totals come from.",'beats'],
+  ["The Action Track","Each loop takes one step at a time. After each lap, it tires and needs one more step to rest.",'beats'],
  ]},
  patrol:{title:'Loot Patrol',pages:[
   ["Village and Keep","Loot Patrol has two stages: The Village gives you a pack one level below your Hideout, but you won't get caught. The Keep gives you a pack at your current level. Bramble repeats the route until the guards spot him or you tell him to return home.",BRAMBLE_ART.sword[0]],

@@ -160,8 +160,7 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 #venture-view #decisions{margin-top:auto}
 #quest-detail .illustration{mask-image:linear-gradient(90deg,#000 78%,transparent)}
 #venture-view #quest-slots button .roster-activity b{font:800 22px/32px system-ui}
-#venture-view #slot-toggle{height:50px;padding-inline:20px;grid-template-columns:180px 1fr auto}
-#venture-view #slot-toggle .chevron{display:none}
+#venture-view #slot-toggle{height:48px;padding-inline:18px}
 #venture-view .slot-action button.covered{background:repeating-linear-gradient(135deg,#0002 0 12px,transparent 12px 24px),#243e39;color:#abebd0;border-color:#abebd0}
 #venture-view .slot-action #scuttle-cover{background:repeating-linear-gradient(135deg,#0002 0 12px,transparent 12px 24px),#482f31;color:#ffa69a;border-color:#ffa69a}
 #venture-view #quest-slots .illustration-clear{font-size:32px;bottom:20%}

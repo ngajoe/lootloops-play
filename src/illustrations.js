@@ -124,6 +124,7 @@ export class IllustrationState{
  }
  update({character,activity,quest,now,pendingMs=0}){
   const phase=!quest||quest.phase==='home'?'home':quest.phase==='returning'?'returning':'questing';
+  const arriving=phase==='home'&&this.phase==='returning';
   const identityChanged=character!==this.character;
   const phaseChanged=identityChanged||phase!==this.phase||(phase!=='home'&&quest!==this.quest);
   const newBeat=quest&&quest.tick!==this.tick;
@@ -157,7 +158,7 @@ export class IllustrationState{
   if(reveal){
    this.key=key;this.setting=setting;this.src=this.choose(key);this.since=now;this.serial++;
    this.recoverySrc=null;
-   this.transition=identityChanged?'none':phaseChanged||phase!=='questing'?'page':'action';
+   this.transition=identityChanged?'none':arriving?'arrival':phaseChanged||phase!=='questing'?'page':'action';
   }
   const age=Math.max(0,now-this.since);
   if(phase==='questing'&&this.key!=='clear'&&age>=ILLUSTRATION_TIMING.recoveryStart){
@@ -209,9 +210,9 @@ export function installIllustrations(host,states=new Map()){
   current.src=view.src;visible=view.src;displayed=view.serial;
   recovery.style.opacity='0';host.classList.add('has-illustration');
   stage.dataset.panel=view.key;stage.dataset.setting=view.setting;
-  if(view.transition==='action'&&oldImage.getAttribute('src')&&!motion.matches){
+  if((view.transition==='action'||view.transition==='arrival')&&oldImage.getAttribute('src')&&!motion.matches){
    old.hidden=false;
-   old.animate([{opacity:1},{opacity:0}],{duration:140}).onfinish=()=>{old.hidden=true;};
+   old.animate([{opacity:1},{opacity:0}],{duration:view.transition==='arrival'?600:140}).onfinish=()=>{old.hidden=true;};
   }
   if(view.transition==='page'&&oldImage.getAttribute('src')&&!motion.matches){
    old.hidden=false;paper.hidden=false;

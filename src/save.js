@@ -1,5 +1,5 @@
 // Older playtest formats start fresh. Never overwrite a newer or unreadable save.
-export const SAVE_VERSION=3;
+export const SAVE_VERSION=4;
 export function openSave(storage,key){
  let raw=storage.getItem(key),replaced=false;
  const record=raw===null?null:JSON.parse(raw);
