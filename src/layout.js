@@ -48,3 +48,33 @@ export function installWordmark(canvas){
  if(source.complete&&source.naturalWidth)ready();
  else source.addEventListener('load',ready,{once:true});
 }
+
+// The top of the clearing corresponds to row 491 in the 1122px sky artwork.
+// Keep that seam at the camp's scale. Expand the view toward the stars only.
+export async function installTitleSky(canvas){
+ const sky=canvas.querySelector('img');
+ try{await sky.decode();}catch{if(!sky.naturalWidth)return;}
+
+ const paint=()=>{
+  const {clientWidth:w,clientHeight:h}=canvas;
+  if(!w||!h||!sky.complete||!sky.naturalWidth)return;
+  const width=1092,scale=width/w;
+  const height=Math.round(h*scale);
+  if(canvas.width===width&&canvas.height===height)return;
+  canvas.width=width;
+  canvas.height=height;
+  const ctx=canvas.getContext('2d');
+  const seam=height-60*scale;
+  const expansion=Math.max(0,seam/491-1);
+  for(let y=0;y<height;y++){
+   const offset=y-seam;
+   const zoom=1+expansion*Math.max(0,-offset/seam);
+   const sourceY=491+offset/zoom;
+   const span=width*zoom;
+   ctx.drawImage(sky,0,sourceY,width,1,(width-span)/2,y,span,1);
+  }
+ };
+
+ new ResizeObserver(paint).observe(canvas);
+ paint();
+}

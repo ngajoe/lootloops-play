@@ -398,16 +398,24 @@ body #outfit-view #fence-detail.detail-panel{padding:0;background:#2c2934}
 #guide-list .unknown>span{background:#293b42;color:#0b151b}
 #guide-list .unknown path{fill:currentColor}
 #title-screen:modal{inset:var(--frame-top) auto auto var(--frame-left);margin:0;transform-origin:top left;padding:0;border:0;border-radius:0;width:var(--frame-width);height:var(--frame-height);max-height:none;background:#0a111c;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;overflow:hidden}
-/* Keep the lower campfire in the sky source behind the separate crew layer. */
-#title-sky{
- position:absolute;inset:0 0 auto;width:100%;object-fit:cover;object-position:center top;
- height:calc(941px + (var(--frame-height) - 1000px)*2.8);
- clip-path:inset(0 0 calc(100% - var(--frame-height) + 244px) 0)
-}
+/* The painted canopy overlaps the top of the clearing by 60 logical pixels. */
+#title-sky{position:relative;flex:1 1 0;min-height:0;width:100%;margin-bottom:-60px;pointer-events:none}
 #title-screen::backdrop{background:#080e17}
 #game-title{position:absolute;top:3%;width:min(75%,var(--frame-height) - 540px);margin:0;background:radial-gradient(ellipse 52% 53%,#020612dc 65%,transparent 100%)}
+/* Feather only the empty edges of the wordmark against the stars. */
+#game-title img{
+ mask-image:linear-gradient(transparent,#000 8% 90%,transparent),linear-gradient(90deg,transparent,#000 6% 94%,transparent);
+ mask-composite:intersect;
+}
 #game-title img{display:block;width:100%;height:auto;mix-blend-mode:screen;filter:contrast(1.17)}
-#campfire{position:relative;width:100%;mask-image:linear-gradient(transparent,#000 14% 97%,transparent)}
+/* Keep the sky's branch tips in the opening. The clearing has a second
+   canopy there, while the outer edges need to stay visible for the crew. */
+#campfire{
+ position:relative;width:100%;
+ mask-image:radial-gradient(ellipse 22% 10% at 50% 0,transparent 70%,#000),
+  linear-gradient(transparent,#000 5% 97%,transparent);
+ mask-composite:intersect;
+}
 #campfire svg{width:100%;display:block}
 #title-screen form{
  position:relative;flex:none;display:grid;justify-items:center;gap:16px;

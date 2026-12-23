@@ -16,9 +16,10 @@ import {adventurers,kitLevels,adventurerName,specialties,tickSpeed} from './unlo
 import {advanceFence,levelGoal,settleHomeQuest,freshFence,tradeAtFence,spares,sortedInventory,INVENTORY_SORTS,equipPack,forgeStatus,frontHaul,contribution} from './fence.js';
 import {GLYPHS} from './glyphs.js';
 import {attributeIcon,attributeBadge,attributeLabel,drawAttributeBadge,drawReward,glyphValue} from './attribute-icons.js';
-import {frame,installFrame,installWordmark,localPoint} from './layout.js';
+import {frame,installFrame,installTitleSky,installWordmark,localPoint} from './layout.js';
 installFrame();
 installWordmark(document.querySelector('.wordmark'));
+installTitleSky(document.getElementById('title-sky'));
 import { WRAP_WIDTH, wrapX, ATTRIBUTES, cellsOf, overlaps, connectedToOrigin, analyze, wireState, longEnd } from './engine.js';
 import { keepTilesVisible, nearestCopy, obscured, clampGhostPosition } from './viewport.js';
 import { extraAvailable, singletonRemaining, freshState, remember, drawNextTile, discardGhost, placeGhost, rotateGhost, undoWorkshop, workshopComplete, discardWorkshop } from './workshop.js';
