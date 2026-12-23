@@ -159,6 +159,7 @@ export function lessonText({current,page=0,hero='Bramble',full},prestige){
  if(current==='heistIntro'&&prestige===1)return copy+' Bramble must steal all 3 Gems in one run.';
  if(current==='capture'&&full)return "Return to secure the Gems you've stolen. Only secured Gems count toward Prestige.";
  if(current==='fortress'&&hero==='Sylvie')return 'Cover lowers Alert. If the meter fills, Sylvie gets Spooked and heads home. You keep all your treasures and Spoils.';
+ if(current==='patrol'&&page===1&&hero==='Bramble')return 'Bramble keeps his 4 best treasures and sells the rest for Spoils. He returns home instantly.';
  if(current==='patrol'&&page===0&&hero!=='Bramble')return copy.replace('Bramble',hero).replaceAll(' him',' them');
  if(current==='fortress'&&hero!=='Bramble')return copy.replace('Bramble',hero).replace('He hides','They hide').replace('sticks','stick');
  return copy.replaceAll('Bramble',hero);

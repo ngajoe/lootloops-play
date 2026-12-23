@@ -57,6 +57,8 @@ const updateVentureProgress=ventureMeter(document.getElementById('venture-progre
 let session={state:freshState(),history:[]},workspaces=[session];
 let activeKit=0;
 let rosterOpen=false;
+// A settled run is only a display snapshot. Never put it back into a save or slot.
+let homeRecap=null,recapStarted=0,liftingLoot=false;
 
 let gaps=[],fillableGaps=false;
 let preview,validGhost=false,saveId=null,saveFile,replacingSave=false;
@@ -139,7 +141,14 @@ function bankReturnedQuest(){
  questSlots.forEach((slot,index)=>{
   if(lesson&&slot?.phase==='home'&&slot.secured>0)lesson.banked=true;
   const settled=settleHomeQuest(fenceTreasure,slot,fence);fenceTreasure=settled.treasure;
-  if(slot?.phase==='home')marketChanged=true;
+  if(slot?.phase==='home'){
+   marketChanged=true;
+   if(index===activeKit&&slot.adventurer==='Bramble'&&currentView==='venture'&&!rosterOpen&&!document.hidden&&!$('title-screen').open){
+    homeRecap=slot;
+    recapStarted=performance.now();
+    liftingLoot=slot.assignment==='patrol'&&!reducedMotion;
+   }
+  }
   if(slot?.phase==='home'&&slot.run)completedRuns.unshift(runRecord(slot));
   if(slot&&!settled.slot&&index===activeKit){slotExpanded=false;coverOpen=false;}
   questSlots[index]=settled.slot;
@@ -746,6 +755,11 @@ function drawFrame(time) {
       $('quest-detail').querySelector('.adventurer-rows').style.opacity=Math.max(0,left/200);
     }
   }
+  if(homeRecap&&liftingLoot){
+    const age=Math.max(0,time-recapStarted);
+    readout.frame(homeRecap,age);
+    if(age>=800)liftingLoot=false;
+  }
   updateIllustration();
   if(currentView!=='venture'||$('craft-board').hidden||questSlot||$('title-screen').open||(workshopComplete(state)&&commitPhase!=='rolling')){
     lastTraceFrame=undefined;
@@ -1222,7 +1236,7 @@ function showActionTrack(away,returning,animate){
 function renderDetails(){
  updateCraftHalo();
  const view=$('venture-view'),prepared=workshopComplete(state)&&commitPhase!=='rolling';
- const mode=rosterOpen?'roster':questSlot?'away':prepared?'ready':session.crafting||state.stage==='puzzle'?'craft':'home';
+ const mode=rosterOpen?'roster':questSlot||homeRecap?'away':prepared?'ready':session.crafting||state.stage==='puzzle'?'craft':'home';
  const homeView=mode==='home'&&currentView==='venture';
  const parent=homeView?view:$('outfit-view');
  if($('bag-builder').parentNode!==parent)parent.append($('bag-builder'));
@@ -1263,13 +1277,13 @@ function renderDetails(){
  $('craft-preview').classList.toggle('prepared',prepared);
  $('prepared-actions').hidden=!prepared;
  $('preview-title').hidden=true;
- const returning=questSlot?.phase==='returning';
+ const returning=!!homeRecap||questSlot?.phase==='returning';
  const visible=mode==='away'&&currentView==='venture';
  const animate=visible&&!document.hidden&&prev==='away'&&!reducedMotion&&!$('adventure-detail').hidden&&!$('title-screen').open;
- showRecap(visible&&returning?questSlot:null,animate);
+ showRecap(visible&&returning?homeRecap??questSlot:null,animate);
  showActionTrack(mode==='away',returning,animate);
  $('quest-tracks').hidden=false;
- slotExpanded=mode==='away'&&questSlot.phase==='questing';
+ slotExpanded=mode==='away'&&questSlot?.phase==='questing';
  $('hero').textContent=session.adventurer;
  if(prepared){
   const target=nextGem(fence,questSlots,session.adventurer);
@@ -1284,11 +1298,18 @@ function setView(view){
  const distance=viewTabs.indexOf(view==='venture'?'show-quest':view==='grand'?'show-grand':'show-fence')-['outfit','venture','grand'].indexOf(currentView);
  if(distance&&!reducedMotion)$(view+'-view').animate([{transform:'translateX('+Math.sign(distance)*45+'px)',opacity:.35},{transform:'none',opacity:1}],{duration:240,easing:'ease-out'});
  upgradeWriteFailed=false;
- closeGuards();coverScuttle();cancelPointer();syncQuest();currentView=view;coverOpen=false;closeMenu();
+ closeGuards();coverScuttle();cancelPointer();syncQuest();
+ if(homeRecap){
+  homeRecap=null;
+  // Leaving a settled recap should not replay the arrival transition.
+  $('venture-view').removeAttribute('data-mode');
+ }
+ currentView=view;coverOpen=false;closeMenu();
  renderWorkspace();renderQuest();resize();
 }
 $('show-fence').onclick=()=>setView('outfit');
-$('show-quest').onclick=()=>{rosterOpen=true;setView('venture');};
+const soloCrew=()=>fence.prestige===1;
+$('show-quest').onclick=()=>{rosterOpen=!soloCrew();setView('venture');};
 $('show-grand').onclick=()=>setView('grand');
 const viewTabs=['show-fence','show-quest','show-grand'];
 viewTabs.forEach(id=>$(id).addEventListener('keydown',e=>{
@@ -1299,7 +1320,7 @@ viewTabs.forEach(id=>$(id).addEventListener('keydown',e=>{
  $(available[next]).click();$(available[next]).focus();
 }));
 function renderAction(){
-  const action=slotAction(questSlot);
+  const action=homeRecap?null:slotAction(questSlot);
   $('quest-detail').dataset.action=(action??'').toLowerCase();
   if(action!==displayedAction){coverOpen=false;displayedAction=action;}
   const controls=$('venture-action');
@@ -1379,8 +1400,8 @@ function updateIllustration(){
  else for(const [i,host] of Array.from($('quest-slots').children).entries()){
   updateMeter(host,questSlots[i],now-questWalls[i]);
  }
- if(!rosterOpen)renderIllustration({character:adventurerName(activeKit),activity:activity(session,questSlot),
-  quest:questSlot,pendingMs:now-questWall,now:performance.now()});
+ if(!rosterOpen)renderIllustration({character:adventurerName(activeKit),activity:homeRecap?'Recap':activity(session,questSlot),
+  quest:homeRecap??questSlot,pendingMs:homeRecap?performance.now()-recapStarted:now-questWall,now:performance.now()});
  if(rosterOpen)for(const [index,render] of rosterIllustrations){
   const slot=questSlots[index];
   render({character:adventurerName(index),activity:activity(workspaces[index],slot),
@@ -1467,14 +1488,14 @@ function renderQuest(){
 }
 function renderFocusedQuest(){
   updateIllustration();
-  const q=questSlot;
+  const q=homeRecap??questSlot;
   const rows=$('quest-detail').querySelector('.adventurer-rows');
   rows.style.opacity='';
   const now=lesson?.pausedAt??Date.now();
   const stage=q&&questStage(q);
   if(q){
    const heist=q.assignment==='heist',target=heist&&nextPressGem(fence,questSlots);
-   const status={decision:'Gem captured',clearing:'Secured',hiding:'In Hiding',returning:'Returning'}[q.phase]??(heist?'Current Gem':stage.boss?'Keep':'Village');
+   const status={home:'Home',decision:'Gem captured',clearing:'Secured',hiding:'In Hiding',returning:'Returning'}[q.phase]??(heist?'Current Gem':stage.boss?'Keep':'Village');
    $('location').innerHTML='<strong>'+(heist?'Grand Heist':'<span>Loot Patrol'+(isSpooked(q)?' <span class="spooked-label">· Spooked</span>':'')+'</span><span><span class="level-prefix">Lv</span>'+glyphValue(q.level)+'</span>')+'</strong>'+status;
    $('quest-detail').classList.toggle('heist',heist);
    if(heist)$('assignment').innerHTML='<span>'+(q.bankedGems?'Secured':q.lostGems?'Lost':'At risk')+'<b>'+gem()+(q.bankedGems??q.lostGems??q.gems)+'</b></span>'+(q.phase==='decision'&&target?'<span>Next Gem<b>'+attributeIcon('sword')+glyphValue(target.target)+'</b></span>':'');
@@ -1484,7 +1505,7 @@ function renderFocusedQuest(){
   renderDetails();
   renderAction();
   const active=currentView==='venture'&&!rosterOpen;
-  readout.render(q,stage,now-questWall,active,workshopComplete(state)?'Pending assignment':'Home');
+  readout.render(q,stage,homeRecap?performance.now()-recapStarted:now-questWall,active,workshopComplete(state)?'Pending assignment':'Home');
   if(!q)return;
   if(q.phase==='returning')return;
   if(active&&slotExpanded)renderTracks(q);
@@ -1535,9 +1556,10 @@ function renderSlotPicker(){
 }
 function renderVentureSummary(){
  heistBoard(fence,questSlots,currentView==='grand');
- const html=ventureSummary(questSlots,fence.kits.length)
-  .map(([label,count])=>label==='Fortress'?`<b>${count} Fortress</b>`:`${count} ${label}`).join(' · ');
- if($('quest-summary').innerHTML!==html)$('quest-summary').innerHTML=html;
+ const counts=ventureSummary(questSlots,fence.kits.length);
+ const summary=soloCrew()?counts.find(([,count])=>count)[0]:
+  counts.map(([label,count])=>`${count} ${label}`).join(' · ');
+ if($('quest-summary').textContent!==summary)$('quest-summary').textContent=summary;
 }
 const portraitValues=new WeakMap();
 function setPortraitStatus(node,value){
@@ -1565,9 +1587,17 @@ function refreshRosterStatus(){
 function renderPickerRows(){
  const picker=$('quest-slots');
  picker.hidden=!rosterOpen;
- $('portrait').hidden=rosterOpen;
- $('portrait').setAttribute('aria-expanded',String(rosterOpen));
- $('portrait').setAttribute('aria-label',adventurerName(activeKit)+', adventurers');
+ const portrait=$('portrait');
+ portrait.hidden=rosterOpen;
+ portrait.disabled=soloCrew();
+ portrait.setAttribute('aria-label',adventurerName(activeKit)+(soloCrew()?'':', adventurers'));
+ if(soloCrew()){
+  portrait.removeAttribute('aria-expanded');
+  portrait.removeAttribute('aria-controls');
+ }else{
+  portrait.setAttribute('aria-expanded',String(rosterOpen));
+  portrait.setAttribute('aria-controls','quest-slots');
+ }
  if(!rosterOpen)return refreshPortraitStatus();
  adventurers.forEach((name,index)=>{
   let button=picker.children[index];
@@ -1600,12 +1630,12 @@ function renderPickerRows(){
  refreshRosterStatus();
 }
 $('portrait').onclick=()=>{
- coverScuttle();cancelPointer();rosterOpen=true;coverOpen=false;renderQuest();
+ coverScuttle();cancelPointer();homeRecap=null;rosterOpen=true;coverOpen=false;renderQuest();
  $('quest-slots').children[activeKit].focus({preventScroll:true});
 };
 function selectQuest(index){
  coverScuttle();
- cancelPointer();syncQuest();rememberViewport();
+ cancelPointer();syncQuest();homeRecap=null;rememberViewport();
  if(index!==activeKit){
   activateWorkspace(index);
   slotExpanded=false;

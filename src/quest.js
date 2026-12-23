@@ -1,13 +1,14 @@
 import {encounter,CARRY_LIMIT,sealedCredit,challenge,SET_SIZE,roundPoints,RUSH_COST,tuning} from './progression.js';
 
-import {affinities,AFFINITY_BONUS,BRAMBLE_CAPACITY_BONUS,BROCK_HEAT_BONUS} from './unlocks.js';
+import {affinities,AFFINITY_BONUS,BROCK_HEAT_BONUS} from './unlocks.js';
 
 export const TICK_MS = 1000;
 export const RETURN_MS=30000;
 export const heatCapacity=level=>30*(1+tuning.heatGrowth/100)**(level-1);
 const baseHeat=q=>q.encounter?.capacity??heatCapacity(1+(q.skipped||0)+Math.floor(q.defeated/SET_SIZE));
-// Bramble gains capacity without changing the Heat rate. Cover affinity applies on activation.
-export const maxHeat=q=>baseHeat(q)*(q.adventurer==='Bramble'?1+BRAMBLE_CAPACITY_BONUS/100:1);
+export const maxHeat=baseHeat;
+export const carryLimit=q=>q.adventurer==='Bramble'?4:CARRY_LIMIT;
+export const returnDuration=q=>q.adventurer==='Bramble'?0:RETURN_MS;
 export const heatRate=q=>baseHeat(q)/tuning.heatSeconds;
 export const SPRINT_TICK_MS = TICK_MS/2;
 export const EXTRA_HEAT_CHANCE = .05;
@@ -65,11 +66,12 @@ function heatDue(q){
 }
 // Numeric object keys enumerate in ascending order. Sell the lowest first.
 export function limitHaul(q){
+ const capacity=carryLimit(q);
  q.earned??=q.treasure;
  q.spoils??=0;
  for(const level of Object.keys(q.haul)){
-  if(q.treasure<=CARRY_LIMIT)break;
-  const sold=Math.min(q.haul[level],q.treasure-CARRY_LIMIT);
+  if(q.treasure<=capacity)break;
+  const sold=Math.min(q.haul[level],q.treasure-capacity);
   q.spoils+=sold*sealedCredit(level,q.prestige);
   q.treasure-=sold;
   q.haul[level]-=sold;
@@ -303,8 +305,9 @@ export function beginExfil(q,partialMs=0,secured=false){
  // The winning CLEAR can delay travel but never extends the run.
  q.returnAt??=q.elapsed;
  q.returnTick=q.tick;
- q.remaining=RETURN_MS;
+ q.remaining=returnDuration(q);
  q.phase='returning';
+ if(!q.remaining)finishWait(q,0);
  q.nextTickMs=TICK_MS;
  q.lastCoverRemoved=0;
  q.lastActions=[];
@@ -372,6 +375,6 @@ export function advanceElapsed(quest,elapsedMs){
 }
 
 export function estimateReturnMs(q){
- return q.phase==='home'?0:q.phase==='returning'?q.remaining:RETURN_MS;
+ return q.phase==='home'?0:q.phase==='returning'?q.remaining:returnDuration(q);
 }
 export const estimateReturnTicks=q=>estimateReturnMs(q)/TICK_MS;

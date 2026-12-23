@@ -19,10 +19,9 @@ export const adventurerName=index=>adventurers[index]??`Adventurer ${index+1}`;
 
 // Banners, recruit dialogs and Help share live specialty descriptions.
 // Accents follow the clothing in band-character-designs-v5, lightened for text.
-export const BRAMBLE_CAPACITY_BONUS=20;
 export const BROCK_HEAT_BONUS=50;
 export const specialties={
-  Bramble:{accent:'#ff9480',title:'The Bold',effect:`+${BRAMBLE_CAPACITY_BONUS}% time before Alert`,live:true},
+  Bramble:{accent:'#ff9480',title:'The Bold',effect:'Instant return · −1 treasure cap',live:true},
   Pip:{accent:'#ffcb68',title:'The Hoarder',effect:'One extra 1×1 support per pack',live:true},
   Clover:{accent:'#99bcff',title:'The Swift',effect:'+10% speed per rewarding loop after the first, compounding',live:true},
   Willa:{accent:'#d2a7eb',title:'The Unshackled',effect:'The board wraps left to right across 9 columns',live:true},

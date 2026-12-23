@@ -1,6 +1,6 @@
 import {CARRY_LIMIT} from "./progression.js";
 import {attributeIcon,sealedPackIcon,glyphValue} from './attribute-icons.js';
-import {estimateReturnMs,pendingHeat,heatRate,inFortress,maxHeat,ventureProgress} from './quest.js';
+import {carryLimit,estimateReturnMs,pendingHeat,heatRate,inFortress,maxHeat,ventureProgress} from './quest.js';
 const statusIcon=path=>`<svg class="status-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg>`;
 export const homeIcon=statusIcon('M2 11 12 3 22 11 M5 9v12h5v-7h4v7h5V9');
 
@@ -116,8 +116,8 @@ function levels(haul){
 
 export function ventureReadout(summary,reduced){
  let run,previousTick,previousEarned,slots,amount,loss,label,panic,warnings=[];
- function init(){
-  summary.innerHTML=`<div class="carry">${'<span class="cargo"></span>'.repeat(CARRY_LIMIT)}<em></em>
+ function init(q){
+  summary.innerHTML=`<div class="carry">${'<span class="cargo"></span>'.repeat(carryLimit(q))}<em></em>
    <span class="spoils">${attributeIcon('treasure')}<b></b><strong hidden>−50%</strong></span></div><div class="stage-line"></div>`;
   slots=summary.querySelectorAll('.cargo');
   amount=summary.querySelector('.spoils b');
@@ -128,8 +128,13 @@ export function ventureReadout(summary,reduced){
  function frame(q,partial){
   if(run!==q.loops)return;
   // Tie the lift to the return clock so switching views or pausing stays in sync.
-  if(!reduced&&q.phase==='returning'&&q.remaining-partial<=800){
-   const elapsed=800-q.remaining+partial;
+  const delivered=q.phase==='home';
+  if(delivered&&(reduced||partial>=800)){
+   summary.querySelector('.carry').hidden=true;
+   return;
+  }
+  if(delivered||(!reduced&&q.phase==='returning'&&q.remaining-partial<=800)){
+   const elapsed=delivered?partial:800-q.remaining+partial;
    let delay=0;
    function lift(item){
     const t=Math.min(1,Math.max(0,(elapsed-delay)/500));
@@ -158,9 +163,9 @@ export function ventureReadout(summary,reduced){
    run=null;summary.textContent=idle;summary.removeAttribute('aria-label');return;
   }
   const fresh=run!==q.loops;
-  if(fresh){init();run=q.loops;}
+  if(fresh){init(q);run=q.loops;}
   const returning=q.phase==='returning',earned=q.earned??q.treasure;
-  const gain=fresh?0:Math.min(CARRY_LIMIT,Math.max(0,earned-previousEarned));
+  const gain=fresh?0:Math.min(slots.length,Math.max(0,earned-previousEarned));
   const startPanic=q.beforePanic&&q.panicAt!=null&&!panic&&q.elapsed+partial-q.panicAt<2100;
   const carried=levels(q.haul);
   if(fresh||gain||startPanic||returning!==summary.classList.contains('returning')){
@@ -196,7 +201,7 @@ export function ventureReadout(summary,reduced){
    amount.textContent=glyphValue(q.spoils??0);
   }
   previousTick=q.tick;previousEarned=earned;
-  label.textContent=q.phase==='hiding'?'In Hiding · '+Math.ceil(q.remaining/1000)+'s':returning?`Returning… ${Math.ceil(estimateReturnMs(q)/1000)}s`:(stage.boss?'Keep':'Village')+' · '+glyphValue(q.damage)+' / '+glyphValue(stage.target);
+  label.textContent=q.phase==='home'?'Home':q.phase==='hiding'?'In Hiding · '+Math.ceil(q.remaining/1000)+'s':returning?`Returning… ${Math.ceil(estimateReturnMs(q)/1000)}s`:(stage.boss?'Keep':'Village')+' · '+glyphValue(q.damage)+' / '+glyphValue(stage.target);
   label.classList.toggle('long',!returning&&label.textContent.length>20);
   summary.setAttribute('aria-label',label.textContent+', treasure levels '+(carried.join(', ')||'none')+', '+(q.spoils??0)+' Spoils');
   frame(q,partial);

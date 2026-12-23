@@ -1,7 +1,7 @@
 import {circuitForecast} from './loop-tracks.js';
 import {kitPack,packById} from './packs.js';
 import {tuning} from './progression.js';
-import {questStage,RETURN_MS,inFortress,pendingHeat} from './quest.js';
+import {questStage,returnDuration,inFortress,pendingHeat} from './quest.js';
 
 const LIMIT=20;
 export function startRecording(q,fenceLevel){
@@ -21,7 +21,7 @@ export function runRecord(q,outcome=q.phase,partialMs=0){
  if(q.phase==='decision')partialMs=0;
  const pending=inFortress(q)?Math.max(0,partialMs-q.stunMs):0;
  const remaining=q.phase==='returning'?Math.max(0,q.remaining-partialMs):0;
- const returnMs=q.returnTick==null||q.phase==='clearing'?0:RETURN_MS-remaining;
+ const returnMs=q.returnTick==null||q.phase==='clearing'?0:Math.max(0,returnDuration(q)-remaining);
  return {
   adventurer,committedAt,seed,...run,
   craftElapsedMs:startedAt&&finishedAt?Math.max(0,finishedAt-startedAt):null,

@@ -123,7 +123,8 @@ export class IllustrationState{
   return deck.previous;
  }
  update({character,activity,quest,now,pendingMs=0}){
-  const phase=!quest||quest.phase==='home'?'home':quest.phase==='returning'?'returning':'questing';
+  const results=quest?.phase==='home'&&activity==='Recap';
+  const phase=results?'returning':!quest||quest.phase==='home'?'home':quest.phase==='returning'?'returning':'questing';
   const arriving=phase==='home'&&this.phase==='returning';
   const identityChanged=character!==this.character;
   const phaseChanged=identityChanged||phase!==this.phase||(phase!=='home'&&quest!==this.quest);
@@ -137,7 +138,7 @@ export class IllustrationState{
   }else if(phase==='returning'){
    key='return';
    const elapsed=RETURN_MS-(quest.remaining??RETURN_MS)+Math.max(0,pendingMs);
-   const step=Math.min(3,Math.floor(elapsed*4/RETURN_MS));
+   const step=results?Math.floor(pendingMs*4/RETURN_MS):Math.min(3,Math.floor(elapsed*4/RETURN_MS));
    reveal||=step!==this.step;
    this.step=step;
   }else{

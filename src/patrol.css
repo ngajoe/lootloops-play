@@ -94,6 +94,7 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 #quest-slots button{height:100%;border-radius:14px}
 #quest-slots button:enabled{border:2px solid color-mix(in srgb,var(--character-accent) 55%,#122127)}
 #quest-detail{height:224px;--character-accent:var(--venture-accent);background:color-mix(in srgb,var(--character-accent) 10%,#10181c)}
+#quest-detail #portrait:disabled{opacity:1}
 #quest-detail #portrait{width:370px;height:100%;aspect-ratio:auto;flex:none;border:0;background:transparent}
 #quest-detail #portrait:after,#quest-slots button:enabled:after{display:block;position:absolute;content:'';inset:0;z-index:-1;background:var(--portrait-shade)}
 #quest-slots button:enabled>strong,#portrait #hero{position:absolute;left:14px;top:14px;color:var(--character-accent);font:900 26px/30px system-ui;text-shadow:0 2px 5px #000}
