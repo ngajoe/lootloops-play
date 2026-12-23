@@ -98,6 +98,14 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 #venture-view #specialty{display:flex;flex-direction:column;padding:0;gap:5px;text-align:center;white-space:normal;background:none;border:0;font:700 21px/30px system-ui}
 #venture-view #specialty strong{font:850 25px/32px system-ui;color:var(--venture-accent)}
 #start{display:block;margin:10px auto 0;width:270px;height:72px}
+@media(prefers-reduced-motion:no-preference){
+ #start.first-craft:enabled:not(.uncovered),
+ #bag-place.first-draw:enabled[data-mode=bag] .draw-face{animation:craft-halo 3.2s ease-in-out infinite}
+}
+@keyframes craft-halo{
+ 0%,100%{box-shadow:0 0 6px color-mix(in srgb,var(--venture-accent) 12%,transparent)}
+ 50%{box-shadow:0 0 18px 2px color-mix(in srgb,var(--venture-accent) 40%,transparent)}
+}
 #supply .draw-tiles{--pack-unit:.78px;height:108px}
 #bag-supports .pack-support b{color:#fff}
 #assignment>span,#location strong{display:flex;align-items:center;justify-content:space-between;gap:5px;font:750 22px/56px system-ui;border-bottom:1px solid #ffffff38}

@@ -689,9 +689,10 @@ body.launching #title-screen::backdrop{background:#101b20}
 #recap{min-height:0;overflow:hidden}
 #recap>svg{max-height:calc(100% - 48px)}
 #recap.unfold{animation:reveal-loops 420ms 300ms ease-out both}
-#recap.unfold .series{animation:plot 1540ms 535ms linear both}
+/* Reveal the plotted lines within their own bounds. Release the clip on completion. */
+#recap.unfold .series{animation:plot 1540ms 535ms linear backwards}
 #recap.unfold .marker{animation:appear 140ms var(--at) ease-out both}
 #recap.unfold .exit{transform-box:fill-box;transform-origin:center;animation:exit-pop 160ms 2075ms ease-out both}
-@keyframes plot{from{clip-path:inset(0 91% 0 0)}to{clip-path:inset(0 13% 0 0)}}
+@keyframes plot{from{clip-path:inset(0 100% 0 0) fill-box}to{clip-path:inset(0) fill-box}}
 @keyframes appear{from{opacity:0}to{opacity:1}}
 @keyframes exit-pop{from{opacity:0;transform:scale(.76)}70%{opacity:1;transform:scale(1.05)}to{opacity:1;transform:scale(1)}}

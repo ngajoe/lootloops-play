@@ -682,9 +682,16 @@ $('unlock').onclose=()=>{
  fence.pendingRewards=null;
  save();
 };
+function updateCraftHalo(){
+ const guiding=!!lesson&&!lesson.skipped&&!lesson.current&&!review;
+ $('start').classList.toggle('first-craft',guiding&&lesson.seen.includes('build')&&!lesson.seen.includes('board'));
+ $('bag-place').classList.toggle('first-draw',guiding&&!!lesson.awaitingFirstDraw);
+}
 const renderLesson=lesson&&tutorial.tutorialDialog(drawTile,action=>{
+ const boardIntro=lesson.current==='board';
  tutorial.turnPage(lesson,action);
  if(!lesson.current){
+  if(boardIntro&&!lesson.skipped&&!review)lesson.awaitingFirstDraw=true;
   lessonCheck=0;
   questWalls=tutorial.resumeClocks(questWalls,lesson.pausedAt,Date.now());
   questWall=questWalls[activeKit];
@@ -692,6 +699,7 @@ const renderLesson=lesson&&tutorial.tutorialDialog(drawTile,action=>{
   delete lesson.view;
  }
  renderLesson(lesson);
+ updateCraftHalo();
  save();
 });
 let lessonCheck=0;
@@ -923,6 +931,7 @@ function drawAt(position){
  if(questSlot)return false;
  const stash=state.stage==='construction'&&session.adventurer==='Sylvie'?spares(fence):[];
  if(!drawNextTile(session,fence.kits[activeKit],position,Math.random,stash))return false;
+ if(lesson?.awaitingFirstDraw)delete lesson.awaitingFirstDraw;
  state=session.state;
  state.hand=limitTile(state.hand);
  return true;
@@ -1211,6 +1220,7 @@ function showActionTrack(away,returning,animate){
  panel.hidden=!away||returning;
 }
 function renderDetails(){
+ updateCraftHalo();
  const view=$('venture-view'),prepared=workshopComplete(state)&&commitPhase!=='rolling';
  const mode=rosterOpen?'roster':questSlot?'away':prepared?'ready':session.crafting||state.stage==='puzzle'?'craft':'home';
  const homeView=mode==='home'&&currentView==='venture';
@@ -1628,7 +1638,7 @@ const controlObserver=new ResizeObserver(()=>{if(canvas.clientWidth){measureCont
 for(const el of boardControls)controlObserver.observe(el);
 window.addEventListener('framechange',resize);new ResizeObserver(resize).observe(canvas);refresh();
 const firstCircuit=lesson&&!lesson.skipped&&!lesson.banked;
-if(lesson?.current==='board')session.crafting=true;
+if(lesson?.current==='board'||lesson?.awaitingFirstDraw)session.crafting=true;
 setView(lesson?.view??(firstCircuit||state.stage!=='construction'?'venture':'outfit'));
 // SVG campfire layers need an explicit load signal on browsers without
 // SVGImageElement.decode. Install listeners in the same turn as insertion.
