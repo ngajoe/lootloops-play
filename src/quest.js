@@ -35,7 +35,9 @@ export function setQuestSpeed(quest,speed){
 
 export const inFortress=q=>!!q?.expedition&&q.phase==='questing'&&(q.encounter?.boss??(q.defeated%SET_SIZE===SET_SIZE-1));
 const clearedFortress=q=>q.skipped+Math.floor(q.defeated/SET_SIZE);
+export const showingCapture=q=>q?.phase==='decision'||q?.phase==='clearing';
 export function ventureProgress(q,stage){
+ if(showingCapture(q))return {kind:'fortress',fraction:1};
  if(q?.phase==='questing'){
   stage??=questStage(q);
   return {kind:stage.boss?'fortress':'sneak',fraction:q.damage/stage.target};

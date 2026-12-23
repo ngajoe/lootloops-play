@@ -43,7 +43,7 @@ export const lessons={
   ["Pack your next kit","Each pack has one signature tile and several copies of a support tile. Swap packs between your Kit Bag and Stash before you draw.",'kit'],
  ]},
  heistIntro:{title:'New Assignment',pages:[
-  ["The Grand Heist","The Grand Heist is a daring mission to steal the Crown’s Gems. Secure enough Gems to earn Prestige and bring new talent to your crew.",'heistPlan'],
+  ["The Grand Heist","To earn your first Prestige, Bramble must capture all 3 Gems in one run. Choose Press On after each of the first two Gems, then Return after the third.",'heistPlan'],
  ]},
  heist:{title:'Grand Heist',pages:[
   ["Steal the Gems","Every stolen Gem puts the guards on higher alert. Cover buys you time. If the Alert meter fills, your adventurer panics and drops every Gem from this attempt.",'gems'],

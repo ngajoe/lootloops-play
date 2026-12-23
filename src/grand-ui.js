@@ -34,12 +34,13 @@ export function heistBoard(fence,slots,visible){
  const {goal,secured,risk,active,won}=tally(fence,slots);
  const locked=!won&&!heistUnlocked(fence);
  const tab=$('show-grand');
+ tab.classList.toggle('prestige-ready',won);
  if(tab.disabled!==locked){
   tab.disabled=locked;
   update($('heist'),'Grand Heist'+(locked?heistLock(fence):''));
   $('heist').classList.toggle('level-locked',locked);
  }
- if(!locked)update($('gem-summary'),gem()+secured+' / '+goal);
+ if(!locked)update($('gem-summary'),gem()+secured+' / '+goal+(risk?' <span aria-label="'+risk+' at risk">'+gem('risk')+' '+risk+'</span>':''));
  else update($('gem-summary'),heistLock(fence));
  if(!visible)return;
  if(!$('grand-view').style.getPropertyValue('--table')){

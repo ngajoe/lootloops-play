@@ -28,7 +28,7 @@ export function ventureMeter(track,reducedMotion){
   if(!reducedMotion&&cleared){
    const backgroundColor=progressColors[previous.kind];
    fill.animate([{transform:scale(previous.fraction),backgroundColor},{transform:scale(1),backgroundColor}],{duration:110,easing:'ease-out'});
-  }else if(!reducedMotion&&advancing){
+  }else if(!reducedMotion&&advancing&&next.fraction>previous.fraction){
    fill.animate([{transform:scale(previous.fraction)},{transform:scale(next.fraction)}],{duration:Math.min(550,q.nextTickMs*.82),easing:'ease-out'});
   }
   previous={...next,loops:q.loops,defeated:q.defeated};

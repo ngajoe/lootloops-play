@@ -27,7 +27,7 @@ import {kitPack,kitCount,averagePackLevel,packById,validLoadout,registerPacks} f
 import { trackWindow, circuitForecast, beatOffset, circuitBeats, circuitTickMs } from './loop-tracks.js';
 import {installIllustrations,CHARACTER_ART} from './illustrations.js';
 import { slotAction, prepareExpedition, restoreSlot, restoreWalls, resumeSlots } from './quest-slot.js';
-import { limitHaul, questStage, setQuestSpeed, beginExfil, TICK_MS, inFortress, EXTRA_HEAT_CHANCE, affinityGlyph } from './quest.js';
+import { limitHaul, questStage, showingCapture, ventureProgress, setQuestSpeed, beginExfil, TICK_MS, inFortress, EXTRA_HEAT_CHANCE, affinityGlyph } from './quest.js';
 
 let fenceTreasure=0,questWall=Date.now(),questSlot=null,currentView='outfit',slotExpanded=false,coverOpen=false,displayedAction=null;
 let fence=freshFence(),questSlots=[null],questWalls=[questWall];
@@ -1506,9 +1506,7 @@ function syncQuest(now=Date.now()){
  if(currentView!=='venture')return;
  if(rosterOpen){refreshRosterStatus();return;}
  if(!questSlot&&workshopComplete(state)){renderDetails();renderAction();}
- if(questSlot?.phase==='decision'){renderFocusedQuest();return;}
- if(tick!==questSlot?.tick||phase!==questSlot?.phase||questSlot?.phase==='returning'||questSlot?.phase==='hiding'){
-
+ if(questSlot?.phase==='decision'||tick!==questSlot?.tick||phase!==questSlot?.phase||questSlot?.phase==='returning'||questSlot?.phase==='hiding'){
    refreshPortraitStatus();
    renderFocusedQuest();
  }
@@ -1518,7 +1516,8 @@ function portraitStatus(slot,index,detail=false){
  let label=activity(board,q),value='';
  if(q?.phase==='hiding'||q?.phase==='returning')value=Math.ceil(q.remaining/1000)+'s';
  else if(q){
-  value=detail&&q.phase==='questing'?attributeIcon('sword')+glyphValue(q.damage)+' / '+glyphValue(q.encounter.target):
+  const captured=showingCapture(q);
+  value=detail&&(q.phase==='questing'||captured)?attributeIcon('sword')+glyphValue(captured?q.encounter.target:q.damage)+' / '+glyphValue(q.encounter.target):
    q.assignment==='heist'?gem()+q.gems:carriedTreasure(q.treasure)+attributeIcon('treasure')+glyphValue(q.spoils);
  }else if(detail)return '';
  else if(label==='Ready'){
@@ -1559,7 +1558,7 @@ function refreshRosterStatus(){
    if(button.dataset.phase!==phase)button.dataset.phase=phase;
    setPortraitStatus(button.querySelector('.roster-activity'),portraitStatus(slot,i));
    const bar=button.querySelector(".route");
-   const fraction=phase==="questing"?slot.damage/slot.encounter.target:phase==="hiding"||phase==="returning"?1-slot.remaining/30000:phase==="decision"?1:0;
+   const fraction=ventureProgress(slot)?.fraction??0;
    bar.style.transform="scaleX("+fraction+")";
  }
 }
