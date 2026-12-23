@@ -4,7 +4,7 @@ export const SET_SIZE=2;
 export const EXFIL_COST=10;
 export const RUSH_COST=10;
 const fortressDefaults={heatSeconds:10,heatGrowth:45,coverGrowth:40};
-const economyDefaults={sealedPercent:120,goalPercent:100,goalGrowth:120,salePercent:75};
+const economyDefaults={sealedPercent:120,goalPercent:100,goalGrowth:120};
 export const DEFAULT_TUNING=Object.freeze({
  target:200,difficulty:45,increase:100,base:10,growth:40,...economyDefaults,...fortressDefaults
 });
@@ -21,7 +21,7 @@ export function validateTuning(values){
     const value=optional&&values?.[key]===undefined?DEFAULT_TUNING[key]:values?.[key];
     const range={
       target:[1,100000],base:[1,100000],heatSeconds:[1,120],
-      sealedPercent:[25,500],goalPercent:[10,500],increase:[0,300],goalGrowth:[0,300],salePercent:[1,100]
+      sealedPercent:[25,500],goalPercent:[10,500],increase:[0,300],goalGrowth:[0,300]
     }[key]??[0,Object.hasOwn(fortressDefaults,key)?100:50];
     const growth=['growth','difficulty','increase'].includes(key);
     if(!Number.isFinite(value)||(!growth&&!Number.isInteger(value))||value<range[0]||value>range[1])return null;
@@ -65,8 +65,8 @@ export function wireMultiplier({direction,altCell}){
 export const roundPoints=Math.round;
 export const CARRY_LIMIT=5;
 export const referenceValue=(level,cycle=1)=>10*(1+tuning.increase/100)**level*2**(cycle-1);
-export const sealedValue=(level,cycle=1)=>referenceValue(level,cycle)*tuning.sealedPercent/100;
-export const saleValue=(level,cycle=1)=>Math.max(1,roundPoints(sealedValue(level,cycle)*tuning.salePercent/100));
+// Blind Invest, Forge and Patrol overflow round once per unopened pack.
+export const sealedCredit=(level,cycle=1)=>Math.max(1,roundPoints(referenceValue(level,cycle)*tuning.sealedPercent/100));
 
 const signatureShares={riposte:10,swipe:10,distract:10,focus:15,panache:15};
 // Each cell pairing rolls once, except double crosses get two signature slots.

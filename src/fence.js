@@ -1,4 +1,4 @@
-import {referenceValue,sealedValue,rollPack,tuning,SET_SIZE,RARITIES} from './progression.js';
+import {referenceValue,sealedCredit,rollPack,tuning,SET_SIZE,RARITIES} from './progression.js';
 import {GLYPHS} from './glyphs.js';
 import {PACKS,defaultLoadout,recruitKit} from './packs.js';
 
@@ -6,8 +6,7 @@ import {FORGE_LEVEL,adventurerName,stashCapacity,adventurers} from './unlocks.js
 export {nextPrize} from './unlocks.js';
 
 // Invest and Forge each round the original value once, per pack.
-export {referenceValue};
-export const sealedCredit=(level,cycle=1)=>Math.max(1,Math.round(sealedValue(level,cycle)));
+export {referenceValue,sealedCredit};
 export const levelGoal=level=>Math.round(90*tuning.goalPercent/100*(1+tuning.goalGrowth/100)**(level-1));
 export function packPrice({level=0,budget=40,rarity='ordinary'},cycle=1){
  return Math.round(referenceValue(level,cycle)*budget/40*RARITIES[rarity].premium/100);

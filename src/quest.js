@@ -1,4 +1,4 @@
-import {encounter,CARRY_LIMIT,saleValue,challenge,SET_SIZE,roundPoints,RUSH_COST,tuning} from './progression.js';
+import {encounter,CARRY_LIMIT,sealedCredit,challenge,SET_SIZE,roundPoints,RUSH_COST,tuning} from './progression.js';
 
 import {affinities,AFFINITY_BONUS,BRAMBLE_CAPACITY_BONUS,BROCK_HEAT_BONUS} from './unlocks.js';
 
@@ -68,7 +68,7 @@ export function limitHaul(q){
  for(const level of Object.keys(q.haul)){
   if(q.treasure<=CARRY_LIMIT)break;
   const sold=Math.min(q.haul[level],q.treasure-CARRY_LIMIT);
-  q.spoils+=sold*saleValue(level,q.prestige);
+  q.spoils+=sold*sealedCredit(level,q.prestige);
   q.treasure-=sold;
   q.haul[level]-=sold;
   if(!q.haul[level])delete q.haul[level];
