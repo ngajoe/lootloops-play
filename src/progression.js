@@ -170,10 +170,9 @@ function designTiles(level,signatureType,signatureShape,supportType,supportShape
   return [signature,...Array.from({length:supports},()=>structuredClone(support))];
 }
 
-// Unlocks now coincide with the first Gem's baseline. Changing access
-// should never change an encounter's Sneak or Alert requirements.
+// Access grows more slowly than the first Gem's Sneak and Alert requirements.
 const gemBaseLevel=prestige=>prestige===1?5:13+10*(prestige-2);
-export const heistUnlockLevel=prestige=>gemBaseLevel(prestige);
+export const heistUnlockLevel=prestige=>prestige===1?5:12+9*(prestige-2);
 export function gemEncounter(prestige,occupied=0){
   const level=gemBaseLevel(prestige);
   return {...encounter(level,true,occupied),index:occupied};

@@ -1,4 +1,5 @@
 import {packTileId} from './packs.js';
+import {cellsOf} from './engine.js';
 import {attributeLabel,attributeIcon,glyphValue} from './attribute-icons.js';
 import {RARITIES,rarityName} from './progression.js';
 
@@ -96,15 +97,15 @@ export function createPackCard(pack,drawTile,{area,slot,kit,selected}={}){
     <span class="pack-design" aria-hidden="true"></span>`;
   const design=card.lastElementChild;
   design.append(picture(signature,drawTile));
-  design.append(supportBox(picture(support,drawTile),copies,singleton));
+  design.append(supportBox(picture(support,drawTile),copies));
   return card;
 }
 
-function supportBox(canvas,copies,singleton=false){
+function supportBox(canvas,copies){
   const box=document.createElement('span');
   box.className='pack-support';
   const count=document.createElement('b');
-  count.textContent='×'+copies+(singleton?' +1':'');
+  count.textContent='×'+copies;
   box.append(canvas,count);
   return box;
 }
@@ -138,11 +139,18 @@ export function renderDrawTiles(packs,remaining,drawTile){
     group.classList.add(rarity);
     const last=pack.tiles.length-1;
     if(pack.tiles[last].cross){
+      const {pairs}=cellsOf(pack.tiles[last])[0];
+      const exit=pairs.find(pair=>pair.includes(0)).find(port=>port!==0);
+      const shape=exit===2?'cross':'curve';
+      const path=exit===2?'M10 2V18 M2 10H18':exit===1
+        ?'M10 2A8 8 0 0 0 18 10 M2 10A8 8 0 0 1 10 18'
+        :'M10 2A8 8 0 0 1 2 10 M18 10A8 8 0 0 0 10 18';
       const emblem=document.createElement('span');
       emblem.className='single-support';
+      emblem.innerHTML=`<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}" fill="none" stroke="#101519" stroke-width="4"/></svg>`;
       emblem.classList.toggle('drawn',!available(last));
       emblem.setAttribute('role','img');
-      emblem.setAttribute('aria-label',available(last)?'Single tile available':'Single tile drawn');
+      emblem.setAttribute('aria-label',`1×1 ${shape} tile ${available(last)?'available':'drawn'}`);
       group.append(emblem);
     }
     supports.push(group);
