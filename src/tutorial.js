@@ -29,11 +29,11 @@ export const lessons={
   ["The Action Track","Each loop takes one step at a time. After each lap, it tires and needs one more step to rest.",'beats'],
  ]},
  patrol:{title:'Loot Patrol',pages:[
-  ["Village and Keep","Loot Patrol has two stages: The Village gives you a pack one level below your Hideout, but you won't get caught. The Keep gives you a pack at your current level. Bramble repeats the route until the guards spot him or you tell him to return home.",BRAMBLE_ART.sword[0]],
-  ["Bring it home","There's only room in your knapsack for five treasures. Keep the best and sell the rest for Spoils. The journey home takes 30 seconds.",BRAMBLE_ART.exfil[0]],
+  ["Village and Keep","Villages give you a pack one level below your Hideout. Keeps give you a pack at your current level. Bramble repeats the route until you call him home or the guards spot him.",BRAMBLE_ART.sword[0]],
+  ["Bring it home","Your knapsack holds your five best treasures. The rest are sold for Spoils. Returning home takes 30 seconds.",BRAMBLE_ART.exfil[0]],
  ]},
  fortress:{title:'The Keep',pages:[
-  ["Watch the Alert meter","Cover lowers Alert. If the meter fills, Bramble gets Spooked! He hides for 30 seconds, keeps his loot, and sticks to Villages for the rest of this Patrol.",CHARACTER_ART.Bramble.fortress.sword[0]],
+  ["Watch the Alert meter","Cover lowers Alert. If the meter fills, Bramble gets Spooked! He hides for 30 seconds, then sticks to Villages for the rest of this Patrol. You keep all your treasures and Spoils.",CHARACTER_ART.Bramble.fortress.sword[0]],
  ]},
  fence:{title:'The Hideout',pages:[
   ["Your Haul","Time to divide the spoils. Drag a treasure to your Equipment Stash to reveal it, or Invest it directly into your Hideout.",'haul'],
@@ -43,16 +43,16 @@ export const lessons={
   ["Pack your next kit","Each pack has one signature tile and several copies of a support tile. Swap packs between your Kit Bag and Stash before you draw.",'kit'],
  ]},
  heistIntro:{title:'New Assignment',pages:[
-  ["The Grand Heist","To earn your first Prestige, Bramble must capture all 3 Gems in one run. Choose Press On after each of the first two Gems, then Return after the third.",'heistPlan'],
+  ["The Grand Heist","To complete the Grand Heist, your crew must steal all the Gems. Each adventurer contributes only their latest attempt.",'heistPlan'],
  ]},
  heist:{title:'Grand Heist',pages:[
-  ["Steal the Gems","Every stolen Gem puts the guards on higher alert. Cover buys you time. If the Alert meter fills, your adventurer panics and drops every Gem from this attempt.",'gems'],
+  ["Steal the Gems","Each Gem is harder to steal than the last. If the Alert meter fills, your adventurer gets Spooked and loses every Gem stolen during this attempt.",'gems'],
  ]},
  capture:{title:'Grand Heist',pages:[
-  ["Return or Press On","Quit while you're ahead or risk it all for another Gem. Return secures your Gems for the crew. Only secured Gems count toward Prestige.",CHARACTER_ART.Bramble.fortress.panache[0]],
+  ["Return or Press On","Press On to risk stealing another Gem, or Return to secure the Gems you've stolen. Only secured Gems count toward Prestige.",CHARACTER_ART.Bramble.fortress.panache[0]],
  ]},
  retry:{title:'Grand Heist',pages:[
-  ["A fresh attempt","Starting the Grand Heist again will reset the adventurer’s secured Gems, even if the new attempt fails.",'gems'],
+  ["A fresh attempt","Starting another Grand Heist with this adventurer surrenders all their previously secured Gems, even if the new attempt fails.",'gems'],
  ]},
 };
 
@@ -154,6 +154,16 @@ function illustrate(host,art,drawTile){
  }else host.innerHTML='<img src="'+art+'" alt="">';
 }
 
+export function lessonText({current,page=0,hero='Bramble',full},prestige){
+ const copy=lessons[current].pages[page][1];
+ if(current==='heistIntro'&&prestige===1)return copy+' Bramble must steal all 3 Gems in one run.';
+ if(current==='capture'&&full)return "Return to secure the Gems you've stolen. Only secured Gems count toward Prestige.";
+ if(current==='fortress'&&hero==='Sylvie')return 'Cover lowers Alert. If the meter fills, Sylvie gets Spooked and heads home. You keep all your treasures and Spoils.';
+ if(current==='patrol'&&page===0&&hero!=='Bramble')return copy.replace('Bramble',hero).replaceAll(' him',' them');
+ if(current==='fortress'&&hero!=='Bramble')return copy.replace('Bramble',hero).replace('He hides','They hide').replace('sticks','stick');
+ return copy.replaceAll('Bramble',hero);
+}
+
 // Save the page as well as the tutorial trigger.
 export function tutorialDialog(drawTile,onChange){
  const css=document.createElement('link');
@@ -174,21 +184,16 @@ export function tutorialDialog(drawTile,onChange){
   const action=e.target.closest('button')?.dataset.action;
   if(action)onChange(action);
  };
- return (progress)=>{
+ return (progress,prestige)=>{
   if(!progress.current){dialog.close();return;}
   const {title,pages}=lessons[progress.current],index=progress.page;
-  const [heading,copy,art]=pages[index];
+  const [heading,,art]=pages[index];
   find('header strong').textContent=title;
   const host=find('.lesson-art');
   host.replaceChildren();
   illustrate(host,art,drawTile);
   find('h2').textContent=heading;
-  let text=copy.replaceAll('Bramble',progress.hero??'Bramble');
-  if(progress.current==='fortress'&&progress.hero&&progress.hero!=='Bramble'){
-   text=progress.hero==='Sylvie'?'Cover lowers Alert. If the meter fills, Sylvie heads home with all her loot.':
-    `Cover lowers Alert. If the meter fills, ${progress.hero} gets Spooked! They hide for 30 seconds, keep their loot, and stick to Villages for the rest of this Patrol.`;
-  }
-  if(progress.current==='capture'&&progress.full)text=text.slice(text.indexOf('Return secures'));
+  const text=lessonText(progress,prestige);
   const paragraph=find('p');
   paragraph.textContent=text;
   if(progress.current==='fortress'){

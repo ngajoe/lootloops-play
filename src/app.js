@@ -698,7 +698,7 @@ const renderLesson=lesson&&tutorial.tutorialDialog(drawTile,action=>{
   delete lesson.pausedAt;
   delete lesson.view;
  }
- renderLesson(lesson);
+ renderLesson(lesson,fence.prestige);
  updateCraftHalo();
  save();
 });
@@ -720,7 +720,7 @@ function presentLesson(now){
  lesson.current=id;
  lesson.pausedAt??=now;
  lesson.view=currentView;
- renderLesson(lesson);
+ renderLesson(lesson,fence.prestige);
  save();
 }
 // Map coordinates are in unzoomed board pixels, relative to the starting cell.
