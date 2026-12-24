@@ -30,18 +30,23 @@ export function ensureWorkspaces(workspaces,kits){
   });
 }
 
-// Keep the selected board at the save root for compatibility. Other boards
-// contain only workshop data, never nested copies of the roster or quests.
+// Completed results need the replay inputs, not a second playtest log or board.
+function recapRecord(slot){
+  if(!slot)return;
+  const {snapshot,run,history,...record}=slot;
+  return record;
+}
+// Keep the selected board at the save root for compatibility.
 export function workspaceRecords(workspaces,active){
-  return workspaces.map(({state,history,viewport},i)=>({
-    state:i===active?undefined:state,history,viewport
+  return workspaces.map(({state,history,viewport,recap},i)=>({
+    state:i===active?undefined:state,history,viewport,recap:recapRecord(recap)
   }));
 }
 export function restoreWorkspaces(kits,active,workshop,records=[]){
   const workspaces=kits.map((ids,i)=>{
     const record=records[i];
     const state=i===active?workshop:record?.state??freshState(ids);
-    return {state,history:record?.history??[],viewport:record?.viewport};
+    return {state,history:record?.history??[],viewport:record?.viewport,recap:record?.recap};
   });
   ensureWorkspaces(workspaces,kits);
   return workspaces;

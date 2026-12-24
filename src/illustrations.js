@@ -59,7 +59,7 @@ export const SYLVIE_ASSETS=SYLVIE_ILLUSTRATIONS.map(p=>p.src);
 export const CHARACTER_ART={Sylvie:{base:SYLVIE_ART,fortress:SYLVIE_FORTRESS_ART,assets:SYLVIE_ASSETS},Flick:{base:FLICK_ART,fortress:FLICK_FORTRESS_ART,assets:FLICK_ASSETS},Brock:{base:BROCK_ART,fortress:BROCK_FORTRESS_ART,assets:BROCK_ASSETS},Vesper:{base:VESPER_ART,fortress:VESPER_FORTRESS_ART,assets:VESPER_ASSETS},Willa:{base:WILLA_ART,fortress:WILLA_FORTRESS_ART,assets:WILLA_ASSETS},Clover:{base:CLOVER_ART,fortress:CLOVER_FORTRESS_ART,assets:CLOVER_ASSETS},Bramble:{base:BRAMBLE_ART,fortress:BRAMBLE_FORTRESS_ART,assets:BRAMBLE_ASSETS},Pip:{base:PIP_ART,fortress:PIP_FORTRESS_ART,assets:PIP_ASSETS}};
 export const ALERT_ART=Object.fromEntries([...ALERT_ILLUSTRATIONS,...SYLVIE_ILLUSTRATIONS.filter(p=>p.action==='Alert / Panic'),...FLICK_ILLUSTRATIONS.filter(p=>p.action==='Alert / Panic'),...BROCK_ILLUSTRATIONS.filter(p=>p.action==='Alert / Panic'),...VESPER_ILLUSTRATIONS.filter(p=>p.action==='Alert / Panic')].map(p=>[p.character,p.src]));
 export const ILLUSTRATION_ASSETS=[...new Set([...Object.values(CHARACTER_ART).flatMap(art=>art.assets),...Object.values(ALERT_ART)])];
-export const ILLUSTRATION_TIMING={fade:10000,pulse:300,recoveryStart:3000,recoveryBlend:2000,homeCycle:12000,page:650,panic:5000};
+export const ILLUSTRATION_TIMING={fade:10000,pulse:300,homeCycle:12000,page:650,panic:5000};
 
 // Source manifests retain the original glyph labels. These fortress Sneak
 // panels depict concealment, so pair them with Distract and Focus for Cover.
@@ -82,10 +82,9 @@ export function illustrationEnvelope(age,phase,reducedMotion=false){
  const fade=clamp(age/ILLUSTRATION_TIMING.fade);
  const pulse=reducedMotion?0:1-clamp(age/ILLUSTRATION_TIMING.pulse);
  return {
-  brightness:1-.84*fade+.35*pulse,
+  brightness:phase==='hiding'?.85-.2*fade:1-(phase==='questing'?.35:.84)*fade+.35*pulse,
   flash:.10*pulse,
-  scale:reducedMotion?1:1+.16*(1-fade),
-  recovery:phase==='questing'?clamp((age-ILLUSTRATION_TIMING.recoveryStart)/ILLUSTRATION_TIMING.recoveryBlend):0
+  scale:reducedMotion?1:1+.16*(1-fade)
  };
 }
 
@@ -93,11 +92,13 @@ export function illustrationEnvelope(age,phase,reducedMotion=false){
 export function alertOverlay(character,quest,pendingMs=0){
  const src=ALERT_ART[character];
  if(!src||!Number.isFinite(quest?.elapsed))return null;
- const event=quest.phase==='hiding'?quest.panicAt:undefined;
+ const patrol=quest.assignment==='patrol';
+ if(quest.phase!=='hiding'&&!(patrol&&quest.phase==='returning'))return null;
+ const event=patrol?quest.alertAt:quest.panicAt;
  if(!Number.isFinite(event))return null;
  const age=quest.elapsed+Math.max(0,pendingMs)-event,duration=ILLUSTRATION_TIMING.panic;
  if(age<0||age>=duration)return null;
- return {src,kind:'panic',label:'PANIC!',age,opacity:1-age/duration};
+ return {src,kind:'panic',label:'SPOOKED!',age,opacity:patrol?clamp((duration-age)/1000):1-age/duration};
 }
 
 // Decks are visual only. Never consume gameplay randomness or save artwork.
@@ -124,7 +125,7 @@ export class IllustrationState{
  }
  update({character,activity,quest,now,pendingMs=0}){
   const results=quest?.phase==='home'&&activity==='Recap';
-  const phase=results?'returning':!quest||quest.phase==='home'?'home':quest.phase==='returning'?'returning':'questing';
+  const phase=results?'returning':!quest||quest.phase==='home'?'home':quest.phase==='returning'?'returning':quest.phase==='hiding'?'hiding':'questing';
   const arriving=phase==='home'&&this.phase==='returning';
   const identityChanged=character!==this.character;
   const phaseChanged=identityChanged||phase!==this.phase||(phase!=='home'&&quest!==this.quest);
@@ -135,6 +136,8 @@ export class IllustrationState{
   if(phase==='home'){
    key=activity==='Ready'?'ready':activity==='Crafting'?'crafting':'idle';
    reveal||=key!==this.key||(key!=='ready'&&now-this.since>=ILLUSTRATION_TIMING.homeCycle);
+  }else if(phase==='hiding'){
+   key='exhausted';
   }else if(phase==='returning'){
    key='return';
    const elapsed=RETURN_MS-(quest.remaining??RETURN_MS)+Math.max(0,pendingMs);
@@ -158,32 +161,28 @@ export class IllustrationState{
   }
   if(reveal){
    this.key=key;this.setting=setting;this.src=this.choose(key);this.since=now;this.serial++;
-   this.recoverySrc=null;
    this.transition=identityChanged?'none':arriving?'arrival':phaseChanged||phase!=='questing'?'page':'action';
   }
   const age=Math.max(0,now-this.since);
-  if(phase==='questing'&&this.key!=='clear'&&age>=ILLUSTRATION_TIMING.recoveryStart){
-   this.recoverySrc??=this.choose('exhausted');
-  }
   return {character,src:this.src,key:this.key,phase,serial:this.serial,transition:this.transition,
-   overlay:alertOverlay(character,quest,pendingMs),age,setting:this.setting,recoverySrc:this.recoverySrc};
+   overlay:alertOverlay(character,quest,pendingMs),age,setting:this.setting};
  }
 }
 
 export function installIllustrations(host,states=new Map()){
  const cache=new Map();
  const stage=document.createElement('span');stage.className='illustration';stage.setAttribute('aria-hidden','true');
- const old=document.createElement('span'),oldImage=document.createElement('img'),oldRecovery=document.createElement('img'),current=document.createElement('img'),recovery=document.createElement('img'),paper=document.createElement('span'),flash=document.createElement('span');
- for(const img of [oldImage,oldRecovery,current,recovery]){img.alt='';img.draggable=false;}
- old.append(oldImage,oldRecovery);
- old.className='illustration-old';current.className='illustration-current';recovery.className='illustration-recovery';paper.className='illustration-paper';
+ const old=document.createElement('span'),oldImage=document.createElement('img'),current=document.createElement('img'),paper=document.createElement('span'),flash=document.createElement('span');
+ for(const img of [oldImage,current]){img.alt='';img.draggable=false;}
+ old.append(oldImage);
+ old.className='illustration-old';current.className='illustration-current';paper.className='illustration-paper';
  flash.className='illustration-flash';
  const warning=document.createElement('span'),warningImage=document.createElement('img'),warningLabel=document.createElement('span');
  warning.className='illustration-warning';warningLabel.className='illustration-warning-label';
  warningImage.alt='';warningImage.draggable=false;warning.hidden=true;
  warning.append(warningImage,warningLabel);
  const clear=document.createElement('span');clear.className='illustration-clear';clear.textContent='CLEAR!';
- stage.append(current,recovery,flash,old,paper,clear,warning);host.prepend(stage);
+ stage.append(current,flash,old,paper,clear,warning);host.prepend(stage);
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  let requested=-1,displayed=-1,request=0,visible=null,latest=null,retryAfter=0;
  function load(src){
@@ -205,11 +204,9 @@ export function installIllustrations(host,states=new Map()){
   clearAnimations();
   if(visible){
    oldImage.src=visible;oldImage.style.filter=current.style.filter;oldImage.style.transform=current.style.transform;
-   if(recovery.getAttribute('src'))oldRecovery.src=recovery.src;
-   oldRecovery.style.opacity=recovery.style.opacity;oldRecovery.style.filter=recovery.style.filter;
   }
   current.src=view.src;visible=view.src;displayed=view.serial;
-  recovery.style.opacity='0';host.classList.add('has-illustration');
+  host.classList.add('has-illustration');
   stage.dataset.panel=view.key;stage.dataset.setting=view.setting;
   if((view.transition==='action'||view.transition==='arrival')&&oldImage.getAttribute('src')&&!motion.matches){
    old.hidden=false;
@@ -259,15 +256,10 @@ export function installIllustrations(host,states=new Map()){
    const left=q.phase==='clearing'?q.remaining-input.pendingMs:q.phase==='decision'?2000-input.pendingMs:2000-(q.elapsed-q.clearedAt+input.pendingMs);
    clear.style.opacity=String(clamp(left/2000));
   }
-  const envelope=view.phase==='home'?{brightness:1,scale:1,recovery:0,flash:0}:illustrationEnvelope(view.age,view.phase,motion.matches);
+  const envelope=view.phase==='home'?{brightness:1,scale:1,flash:0}:illustrationEnvelope(view.age,view.phase,motion.matches);
   current.style.filter=`brightness(${envelope.brightness})`;
   current.style.transform=`scale(${envelope.scale})`;
   flash.style.opacity=String(envelope.flash);
-  if(view.recoverySrc&&recovery.getAttribute('src')!==view.recoverySrc)recovery.src=view.recoverySrc;
-  recovery.style.opacity=String(view.recoverySrc?envelope.recovery:0);
-  // The source is already dark-blue graded; a second near-black filter loses
-  // the worried eyes at the portrait's actual ~185px logical width.
-  recovery.style.filter=`brightness(${.85-.2*clamp(view.age/ILLUSTRATION_TIMING.fade)})`;
   if(motion.matches)clearAnimations();
  };
 }

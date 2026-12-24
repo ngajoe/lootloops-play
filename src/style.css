@@ -325,7 +325,6 @@ body #outfit-view #fence-detail.detail-panel{padding:0;background:#2c2934}
 .illustration{position:absolute;inset:0;z-index:-2;pointer-events:none;display:none;background:#10131d;overflow:hidden}
 .has-illustration .illustration{display:block}
 .illustration img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:center}
-.illustration-recovery{opacity:0}
 .illustration-flash{position:absolute;inset:0;background:#fff3df;opacity:0;pointer-events:none}
 .illustration-old{position:absolute;inset:0;overflow:hidden}
 .illustration-paper{position:absolute;inset:-30% auto -30% 0;width:28%;background:linear-gradient(90deg,#9c815e,#e6d5b4 18%,#f4e7cb 80%,#b99b73);box-shadow:0 0 8px #0008}

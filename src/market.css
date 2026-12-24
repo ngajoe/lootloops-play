@@ -104,9 +104,12 @@ body:has(.parcel.drop-target) .pack-drag{opacity:.18}
  border-radius:20px;background:#f3bf75;color:#372110;font-weight:850;line-height:21px
 }
 #fence-summary .upgrade-level svg{transform:rotate(180deg);width:15px;height:15px}
+#show-fence.new-haul{background:#524128;box-shadow:inset 0 0 16px #ffc46b66}
+@keyframes haul-arrived{50%{background-color:#82572a;box-shadow:inset 0 0 24px #ffd38caa}}
 @keyframes hideout-ready{50%{background-color:#51412b;box-shadow:inset 0 0 12px #efb66930}}
 @media (prefers-reduced-motion:no-preference){
  #show-fence.level-ready{animation:hideout-ready 2.6s ease-in-out infinite}
+ #show-fence.new-haul{animation:haul-arrived 2s ease-in-out infinite}
 }
 .fence-market.no-forge{grid-template-columns:132px 81px 132px;justify-content:center}
 .no-forge .forge{display:none}
