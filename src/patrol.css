@@ -116,12 +116,16 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 #venture-view #specialty strong{font:850 25px/32px system-ui;color:var(--venture-accent)}
 #start{display:block;margin:10px auto 0;width:270px;height:72px}
 @media(prefers-reduced-motion:no-preference){
- #start.first-craft:enabled:not(.uncovered),
+ #start.first-craft:enabled:not(.uncovered){
+  --halo-low:0 0 0 2px #afffde99,0 0 14px 3px #64ffba80;
+  --halo-high:0 0 0 4px #e4fff3,0 0 26px 8px #61ffbddd;
+  animation:craft-halo 2s ease-in-out infinite
+ }
  #bag-place.first-draw:enabled[data-mode=bag] .draw-face{animation:craft-halo 3.2s ease-in-out infinite}
 }
 @keyframes craft-halo{
- 0%,100%{box-shadow:0 0 6px color-mix(in srgb,var(--venture-accent) 12%,transparent)}
- 50%{box-shadow:0 0 18px 2px color-mix(in srgb,var(--venture-accent) 40%,transparent)}
+ 0%,100%{box-shadow:var(--halo-low,0 0 6px color-mix(in srgb,var(--venture-accent) 12%,transparent))}
+ 50%{box-shadow:var(--halo-high,0 0 18px 2px color-mix(in srgb,var(--venture-accent) 40%,transparent))}
 }
 #supply .draw-tiles{--pack-unit:.78px;height:108px}
 #bag-supports .pack-support b{color:#fff}
