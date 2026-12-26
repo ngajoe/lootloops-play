@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<base href="../">
+<title>LootLoops · Dialog preview</title>
+<link rel="stylesheet" href="./src/style.css">
+<link rel="stylesheet" href="./src/unlocks.css">
+<link rel="stylesheet" href="./src/market.css">
+<link rel="stylesheet" href="./src/patrol.css">
+<link rel="stylesheet" href="./src/tutorial.css">
+<dialog id="unlock" aria-labelledby="unlock-title"></dialog>
+<script type="module">
+import {tutorialDialog} from './src/tutorial.js';
+import {showUnlockDialog} from './src/unlock-dialog.js';
+import {prestigeRewards} from './src/unlocks.js';
+
+// This frame contains only the dialog renderers. No game session, clocks or saves.
+window.connectPreview=(drawTile,step,exit)=>{
+ const unlock=document.getElementById('unlock');
+ const render=tutorialDialog(drawTile,action=>{
+  if(action==='skip')exit();
+  else step(action==='back'?-1:1);
+ });
+ const lesson=document.getElementById('tutorial');
+ unlock.oncancel=exit;
+ unlock.onsubmit=event=>{event.preventDefault();step(1)};
+ function size(){
+  const style=document.documentElement.style;
+  const game=getComputedStyle(parent.parent.document.documentElement);
+  for(const key of ['scale','height'])style.setProperty('--frame-'+key,game.getPropertyValue('--frame-'+key));
+  const panel=document.querySelector('dialog[open]');
+  if(panel)frameElement.style.height=Math.ceil(Math.max(760*Number(style.getPropertyValue('--frame-scale')),panel.getBoundingClientRect().height+24))+'px';
+ }
+ window.addEventListener('resize',size);
+ return ({id,page,cycle,full},hero)=>{
+  if(id){
+   unlock.close();
+   render({current:id,page,hero,full},cycle);
+  }else{
+   lesson.close();
+   if(unlock.open)unlock.close();
+   showUnlockDialog(unlock,prestigeRewards(cycle));
+  }
+  size();
+ };
+};
+</script>
+</html>

@@ -11,10 +11,10 @@ export function tally(fence,slots=[]){
   risk+=slot.gems;
   if(slot.phase==='questing')active++;
  }
- const goal=2*fence.kits.length+1;
+ const goal=fence.characterTest?3:2*fence.kits.length+1;
  return {goal,secured,risk,active,occupied:secured+risk+active,won:secured>=goal};
 }
-export const heistUnlocked=fence=>fence.level>=heistUnlockLevel(fence.prestige);
+export const heistUnlocked=fence=>!!fence.characterTest||fence.level>=heistUnlockLevel(fence.prestige);
 export function nextGem(fence,slots,retry){
  if(!heistUnlocked(fence))return null;
  return reservation(fence,slots,retry);
@@ -40,7 +40,6 @@ export function pressOn(q,fence,slots){
  if(!target)return false;
  Object.assign(q,{encounter:target,phase:'questing',damage:0,heat:0,fortressMs:0,stunMs:0});
  q.gemIndices.push(target.index);
- delete q.nextRollAt;
  delete q.capturedAt;
  return true;
 }
@@ -61,6 +60,7 @@ export function secureGems(index,fence,slots,walls,now){
  return true;
 }
 export function prestigeReset(fence){
+ if(fence.characterTest)return null;
  if(!tally(fence).won)return null;
  const next=freshFence(fence.prestige+1);
  next.pendingRewards=prestigeRewards(fence.prestige);

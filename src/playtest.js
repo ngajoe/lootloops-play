@@ -25,8 +25,8 @@ export function runRecord(q,outcome=q.phase,partialMs=0){
  return {
   adventurer,committedAt,seed,...run,
   craftElapsedMs:startedAt&&finishedAt?Math.max(0,finishedAt-startedAt):null,
-  puzzle:snapshot,loops:q.loops.map(({actions,sharedCells,startPort,laps,wait,index})=>
-    ({actions,sharedCells,startPort,laps,wait,index})),
+  puzzle:snapshot,loops:q.loops.map(({actions,startPort,laps,wait,index,soup})=>
+    ({actions,startPort,laps,wait,index,soup})),
   result:{outcome,departure:q.panicAt!=null?'panic':q.returnTick!=null?'return':null,
     questMs:q.elapsed+partialMs-returnMs,returnMs,ticks:q.returnTick??q.tick,
     defeated:q.defeated,stage:questStage(q),damage:q.damage,heat:pending?pendingHeat(q,partialMs):q.heat,fortressMs:q.fortressMs+pending,

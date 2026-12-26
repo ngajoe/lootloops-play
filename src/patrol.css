@@ -20,19 +20,23 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 .gem.active path{stroke:#ffc05a;stroke-dasharray:2 1}.gem.empty{opacity:.55}
 #grand-view{display:flex;flex-direction:column;background:linear-gradient(#110e2033,#0a0b170a,#06091426),var(--table) center 56%/cover;overflow:hidden}
 #grand-body{overflow:auto;scrollbar-width:none;flex:1;font:750 20px system-ui;font-variant-numeric:tabular-nums}
-#grand-view h2,.legend,.target,#rewards,#prizes div,#grand-view span{display:flex;align-items:center}
-#grand-view h2,.legend,.target,#rewards{justify-content:space-between;padding:0 20px}
+#grand-view h2,#rewards,#prizes div,#grand-view span{display:flex;align-items:center}
+#grand-view h2,#rewards{justify-content:space-between;padding:0 20px}
 #grand-view h2{height:50px;flex:none;margin:0;background:linear-gradient(105deg,#593f76,#302342);color:#f0e3ff;font:italic 800 22px system-ui}
 #grand-view h2 span{font-style:normal;gap:5px}
 #grand-view .contrib{background:linear-gradient(105deg,#235349,#173833);color:#eafff6}
 .gem-row{
  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(29px,58px);
- place-content:center;justify-items:center;background:#18142bb3;padding:20px 18px 12px;
+ place-content:center;justify-items:center;background:#18142bb3;padding:16px 18px;
 }
 .gem-row .gem{width:29px;height:43px}
-.legend{height:60px;background:#18142bb3}.legend span,.target span{gap:6px}
-.target{height:64px;background:#101222cc;color:#eadbff}.target span{color:white}
-.target svg,#reset-strip svg,#prizes svg{width:22px;height:24px;color:#ff937c}
+#grand-view .target{display:flex;align-items:center;height:64px;padding:0 20px;background:#101222cc;color:#eadbff;white-space:nowrap}
+.target>span:first-child{width:145px}
+.target-sneak{width:122px;gap:6px;color:#ffbc83}
+.target-rate{display:flex;align-items:center;width:130px;justify-content:flex-end;color:#ff9299}
+.target-rate svg{margin-left:6px}
+.target svg,.challenge-rate svg,#location .place svg{width:26px;height:26px}
+#reset-strip svg,#prizes svg{width:22px;height:24px;color:#ff937c}
 #grand-view table{width:100%;table-layout:fixed;border-collapse:collapse;background:#08191fc2}
 #grand-view th,#grand-view td{height:48px;border-block:1px solid #ffffff20;text-align:center}
 #grand-view th:first-child{text-align:left;padding-left:20px}
@@ -53,7 +57,8 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 #prizes div{gap:5px;white-space:nowrap}
 #mystery{text-align:center;position:relative;font-size:18px}
 #mystery svg{display:block;margin:auto;height:56px;width:70px;fill:currentColor}
-.guard{position:relative;overflow:hidden;isolation:isolate;border:2px solid var(--tone,#a8e4c5);background:var(--tone,#a8e4c5);color:#10181c;height:80px;font:800 22px system-ui;padding:0}
+.guard,#close-results{font:800 22px system-ui}
+.guard{position:relative;overflow:hidden;isolation:isolate;border:2px solid var(--tone,#a8e4c5);background:var(--tone,#a8e4c5);color:#10181c;height:80px;padding:0}
 .guard::after{content:attr(data-label);position:absolute;inset:0;display:grid;place-items:center;background:repeating-linear-gradient(135deg,#0002 0 12px,transparent 12px 24px),color-mix(in srgb,var(--tone,#a8e4c5) 15%,#112027);color:var(--tone,#a8e4c5);transition:transform .23s ease}
 .guard.uncovered:after{transform:translateY(-102%)}
 #prestige{--tone:#ffd488;width:166px}
@@ -110,7 +115,7 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 .quiet{filter:grayscale(1);opacity:.7}
 #venture-view .adventurer-rows{display:flex;flex:1 1 50%;flex-direction:column;justify-content:center;min-width:0;padding:0 14px;gap:0;background:var(--portrait-shade)}
 #venture-view #loops-toggle,#venture-view:not([data-mode=home]) #bio,#venture-view:not([data-mode=craft]) #supply,#venture-view:not([data-mode=away]) :is(.slot-bar,#location),#venture-view :is(#assignment){display:none}
-#venture-view[data-mode=ready] #assignment,#venture-view[data-mode=away] .heist #assignment{display:block}
+#venture-view[data-mode=ready] #assignment{display:block}
 #venture-view[data-mode=away] .heist .slot-bar{display:none}
 #venture-view #specialty{display:flex;flex-direction:column;padding:0;gap:5px;text-align:center;white-space:normal;background:none;border:0;font:700 21px/30px system-ui}
 #venture-view #specialty strong{font:850 25px/32px system-ui;color:var(--venture-accent)}
@@ -127,7 +132,8 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
  0%,100%{box-shadow:var(--halo-low,0 0 6px color-mix(in srgb,var(--venture-accent) 12%,transparent))}
  50%{box-shadow:var(--halo-high,0 0 18px 2px color-mix(in srgb,var(--venture-accent) 40%,transparent))}
 }
-#supply .draw-tiles{--pack-unit:.78px;height:108px}
+#supply .draw-tiles,.hold-slot{--pack-unit:.78px}
+#supply .draw-tiles{height:108px}
 #bag-supports .pack-support b{color:#fff}
 #assignment>span,#location strong{display:flex;align-items:center;justify-content:space-between;gap:5px;font:750 22px/56px system-ui;border-bottom:1px solid #ffffff38}
 #assignment b{display:flex;align-items:center;gap:6px;color:#d9baff;font-size:25px}
@@ -135,7 +141,17 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 #assignment svg{width:23px;height:25px}
 #location{font:700 22px/36px system-ui}
 #location strong{font:850 25px/40px system-ui;color:var(--venture-accent);border:none}
-#quest-detail .slot-bar{padding:24px 0 0;min-height:90px;background:none;border:0}
+#location .place,.challenge-rate,.capture-row,.challenge-rate .target-sneak{display:flex;align-items:center;gap:8px}
+#location .place{font:750 23px/36px system-ui}
+.village-place{color:#9cdbf7}.keep-place{color:#ffd27d}.gem-place{color:#d6adff}
+.challenge-rate{justify-content:space-between;font:750 21px/32px system-ui;font-variant-numeric:tabular-nums}
+.challenge-rate .target-rate{width:calc(6ch + 50px)}
+.challenge-rate .target-sneak{width:auto;gap:5px}
+.heist #location{height:192px;display:flex;flex-direction:column}
+.capture-row{margin-top:auto;height:74px;border-top:1px solid #ffffff38;justify-content:space-between}
+.capture-gems{display:grid;grid-auto-flow:column;grid-template-columns:repeat(var(--n),minmax(0,28px));justify-content:end;width:168px;padding-right:14px}
+.capture-gems .gem{width:22px;height:30px}
+#quest-detail .slot-bar{padding:6px 0 0;min-height:84px;background:none;border:0}
 #slot-summary .stage-line{display:none}
 #slot-summary .carry{height:78px;gap:8px;justify-content:center}
 .carry .cargo,.carry .cargo>span{width:40px;height:68px}
@@ -204,3 +220,33 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 #venture-view #specialty span{font:650 20px/24px system-ui}
 #venture-view #specialty strong{border:0;padding:0}
 #bio{max-height:224px}
+.character-test .titlebar::after{content:'Character Test';margin-left:auto;padding-right:15px;color:#ffcf80;font:750 19px system-ui}
+.resist-clock{display:flex;align-items:center;gap:8px;width:max-content;background:#04070af2;color:white;border:1.5px solid #99bcff99;border-radius:30px;font:800 25px/1 system-ui;font-variant-numeric:tabular-nums;padding:3px 14px 3px 8px;pointer-events:none}
+.resist-clock svg{width:40px;height:38px}
+.workbench>.resist-clock{position:absolute;top:16px;left:16px;z-index:3}
+.challenge-rate .resist-clock{font-size:22px;gap:6px;padding:1px 12px 1px 6px}
+.challenge-rate .resist-clock svg{width:32px;height:30px}
+#compare.with-resist>div{grid-template-columns:190px repeat(4,1fr)}
+#compare.with-resist span:last-child svg{width:35px;height:35px}
+#compare.with-resist>div:nth-child(2) span:last-child{color:white}
+.hold-slot{position:relative;grid-column:1;justify-self:end;align-self:end;margin-right:14px;width:86px;height:144px;color:var(--venture-accent);touch-action:none}
+#reserveRight{grid-column:3;justify-self:start;margin:0 0 0 14px}
+.hold-slot .bag-face{gap:4px;font:850 16px/18px system-ui;letter-spacing:1px}
+.hold-slot:not(.occupied) .bag-face{border-style:dashed;background:color-mix(in srgb,currentColor 9%,transparent);box-shadow:none}
+.hold-slot canvas{width:calc(66 * var(--pack-unit));height:calc(132 * var(--pack-unit))}
+.hold-slot small{font-size:14px;line-height:15px;text-align:center}
+.hold-slot .bag-drag-chevron{width:32px;top:-27px}
+.hold-slot.occupied small,.hold-slot:not(.occupied) :is(canvas,.bag-drag-chevron){display:none}
+.hold-slot.occupied{cursor:grab}
+.hold-slot[aria-disabled=true]{opacity:.4;cursor:default}
+.hold-slot:not(.occupied) b{position:absolute;top:10px;font-size:19px}
+.hold-slot.receiving .bag-face{box-shadow:0 0 18px currentColor;background:color-mix(in srgb,currentColor 42%,#10191e)}
+#passages{grid-column:3;display:flex;justify-self:start;margin-left:18px;gap:12px}
+#passages button{
+ position:relative;cursor:grab;touch-action:none;padding:0;width:80px;height:80px;
+ border:2px solid var(--venture-accent);border-radius:10px;background:#183131;box-shadow:0 3px 8px #0008
+}
+#passages canvas{width:100%;display:block;pointer-events:none}
+#passages button.away{border-style:dashed;background:#12202999;cursor:default;opacity:.65}
+#passages button.away canvas{opacity:.15;filter:grayscale(1)}
+#passages button:not(.away)::before{content:'';position:absolute;width:26px;height:19px;left:25px;top:-27px;background:var(--venture-accent);clip-path:polygon(0 35%,50% 0,100% 35%,100% 55%,50% 22%,0 55%,0 80%,50% 45%,100% 80%,100% 100%,50% 68%,0 100%)}

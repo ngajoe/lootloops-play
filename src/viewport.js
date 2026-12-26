@@ -59,7 +59,7 @@ function placements(state,tile){
  const cache=bounds.get(board);
  if(cache?.id===tile.id&&cache.count===board.length)return cache.anchors;
  const cells=circuitTiles(state).flatMap(cellsOf);
- const occupied=new Set(cells.map(c=>c.x+','+c.y));
+ const occupied=new Set(cells.filter(c=>state.field?.layout!=='garden'||!c.tile.blank).map(c=>c.x+','+c.y));
  const candidates=new Map();
  function add(x,y){
   if(tile.wrap)x=wrapX(x);

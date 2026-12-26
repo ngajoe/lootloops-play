@@ -9,7 +9,7 @@ export function showUnlockDialog(dialog,{recruit,glyph,wire,forge,stash}){
  dialog.style.setProperty('--tint','#ffcf80');
  dialog.innerHTML=`<header><strong id="unlock-title">Grand Heist Rewards</strong></header>
  ${hero?`<img src="${CHARACTER_ART[recruit].base.idle[0]}" alt="">
- <h2>${recruit} ${hero.title.replace(/^The /,'the ')}</h2><p>${hero.effect}</p>`:''}
+ <h2>${hero.fullName}</h2><p>${hero.effect}</p>${hero.detail?`<p>${hero.detail}</p>`:''}`:''}
  <div class="gains">${glyph?'<span>'+attributeIcon(glyph)+GLYPHS[glyph].label+'</span>':''}
  ${tileTypes[wire]?tileTypes[wire].name:forge?'Forge':''} <span>+${stash} Stash slots</span></div>
  <p class="doubled">${attributeIcon('treasure')} Pack Power +1 Lv</p>

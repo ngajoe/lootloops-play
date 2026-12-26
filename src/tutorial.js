@@ -8,6 +8,12 @@ import {gem} from './grand-ui.js';
 import {packPrice} from './fence.js';
 import {inFortress} from './quest.js';
 
+export const lessonTiming={check:100,spooked:5000,capture:2000,clear:2000};
+export function scenePending(slot,elapsed){
+ return elapsed-slot.panicAt<lessonTiming.spooked||
+   elapsed-slot.capturedAt<lessonTiming.capture||elapsed-slot.clearedAt<lessonTiming.clear;
+}
+
 export const lessons={
  build:{title:'First Steps',pages:[
   ["Meet Bramble","Bramble has a knack for relieving the wealthy of their treasure. Help him sneak past the guards by crafting his first circuit.",BRAMBLE_ART.idle[0]],
@@ -26,14 +32,14 @@ export const lessons={
   ["Choose an assignment","Loot Patrol fills your pockets with treasure. Scuttle discards the circuit and keeps your packs.",BRAMBLE_ART.ready[0]],
  ]},
  venture:{title:'On Assignment',pages:[
-  ["The Action Track","Each loop takes one step at a time. After each lap, it tires and needs one more step to rest.",'beats'],
+  ["The Action Track","Each loop advances one step at a time. Normally, each lap adds one more step of rest.",'beats'],
  ]},
  patrol:{title:'Loot Patrol',pages:[
   ["Village and Keep","Villages give you a pack one level below your Hideout. Keeps give you a pack at your current level. Bramble repeats the route until you call him home or the guards spot him.",BRAMBLE_ART.sword[0]],
-  ["Bring it home","Your knapsack holds your five best treasures. The rest are sold for Spoils. Returning home takes 30 seconds.",BRAMBLE_ART.exfil[0]],
+  ["Bring it home","Keep your five best treasures and sell the rest for Spoils. The trip home takes 3 seconds per Hideout level at departure.",BRAMBLE_ART.exfil[0]],
  ]},
  fortress:{title:'The Keep',pages:[
-  ["Watch the Alert meter","Cover lowers Alert. If the meter fills, Bramble gets Spooked! He hides for 30 seconds, then sticks to Villages for the rest of this Patrol. You keep all your treasures and Spoils.",CHARACTER_ART.Bramble.fortress.sword[0]],
+  ["Watch the Alert meter","Cover lowers Alert. If the meter fills, Bramble gets Spooked! He hides for 30 seconds before each remaining Village. You keep all your treasures and Spoils.",CHARACTER_ART.Bramble.fortress.sword[0]],
  ]},
  fence:{title:'The Hideout',pages:[
   ["Your Haul","Time to divide the spoils. Drag a treasure to your Equipment Stash to reveal it, or Invest it directly into your Hideout.",'haul'],
@@ -158,10 +164,9 @@ export function lessonText({current,page=0,hero='Bramble',full},prestige){
  const copy=lessons[current].pages[page][1];
  if(current==='heistIntro'&&prestige===1)return copy+' Bramble must steal all 3 Gems in one run.';
  if(current==='capture'&&full)return "Return to secure the Gems you've stolen. Only secured Gems count toward Prestige.";
- if(current==='fortress'&&hero==='Sylvie')return 'Cover lowers Alert. If the meter fills, Sylvie gets Spooked and heads home. You keep all your treasures and Spoils.';
  if(current==='patrol'&&page===1&&hero==='Bramble')return 'Bramble keeps his 4 best treasures and sells the rest for Spoils. He returns home instantly.';
  if(current==='patrol'&&page===0&&hero!=='Bramble')return copy.replace('Bramble',hero).replaceAll(' him',' them');
- if(current==='fortress'&&hero!=='Bramble')return copy.replace('Bramble',hero).replace('He hides','They hide').replace('sticks','stick');
+ if(current==='fortress'&&hero!=='Bramble')return copy.replace('Bramble',hero).replace('He hides','They hide');
  return copy.replaceAll('Bramble',hero);
 }
 
@@ -192,7 +197,12 @@ export function tutorialDialog(drawTile,onChange){
   find('header strong').textContent=title;
   const host=find('.lesson-art');
   host.replaceChildren();
-  illustrate(host,art,drawTile);
+  const hero=CHARACTER_ART[progress.hero];
+  const scene=hero&&({
+    patrol:index===0?hero.base.sword[0]:hero.base.exfil[0],
+    ready:hero.base.ready[0],fortress:hero.fortress.sword[0],capture:hero.fortress.panache[0]
+  })[progress.current];
+  illustrate(host,scene??art,drawTile);
   find('h2').textContent=heading;
   const text=lessonText(progress,prestige);
   const paragraph=find('p');

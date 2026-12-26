@@ -84,7 +84,31 @@ summary b{float:right;font-size:13px}
  #report:is([data-view=runs],[data-view=fence]) td:first-child{grid-column:1/-1;font-weight:bold;padding:2px 3px}
  #report:is([data-view=runs],[data-view=packs],[data-view=loot],[data-view=forge],[data-view=fence]) td::before{content:attr(data-label);display:block;color:#acc2c4;font-size:11px}
 }
+#viewer{max-width:1100px;margin:auto;padding:12px}
+#viewer header,#viewer nav{gap:6px}
+#viewer nav{margin:12px 0 8px}
+#viewer button{font-size:14px;padding:8px 10px;background:#1b3039;color:#d9e8e6}
+#viewer [aria-pressed=true]{background:#a8e4c5;color:#122525}
+#viewer .tabs{display:flex;gap:4px}
+#viewer select{min-width:0;flex:1;background:#112126;color:inherit;border:1px solid #455f66;border-radius:7px;padding:8px;font:inherit}
+#viewer label{margin-top:6px}
+#viewer iframe{width:100%;display:block;border:0;border-radius:10px;margin:10px 0;background:#101b20}
+#viewer small{display:block;margin:6px 0}
+#viewer #when{color:#d9e8e6;font-size:14px}
+#viewer [hidden]{display:none}
 </style>
+<div id="viewer" hidden>
+<header>
+ <div class="tabs"><button id="tutorials">Tutorial</button><button id="unlocks">Unlocks</button></div>
+ <button id="back-settings">Back to Tuning</button>
+</header>
+<label>Page <select id="dialog-page"></select></label>
+<label id="hero-row">Adventurer <select id="dialog-hero"></select></label>
+<nav><button id="previous">Previous</button><b id="position"></b><button id="replay">Replay</button><button id="next">Next</button></nav>
+<iframe id="dialog-preview" title="Game dialog preview"></iframe>
+<small id="when"></small>
+<small id="timing"></small>
+</div>
 <main>
 <header>
 <div><h1><b>∞</b> LootLoops · Progression</h1></div>
@@ -93,6 +117,9 @@ summary b{float:right;font-size:13px}
 <button id="current" hidden>Reset to Current Save</button>
 <button id="save">Export settings</button>
 <button id="playtest" hidden>Export Playtest Data</button>
+<button id="open-dialogs" hidden>Tutorial &amp; Unlocks</button>
+<button id="character-test" hidden>Character Test Mode</button>
+<button id="reset-test" hidden>Reset Character Test</button>
 <button id="start" hidden>Start New Save</button>
 </nav>
 </header>
@@ -138,9 +165,12 @@ const reports={
  forge:['Forge',['Level','Ordinary','Superior','Exquisite','Sublime'],(l,p)=>[l,...forgeCosts(l,p)]],
  heist:['Grand Heist',['Gem','Sneak','Max Alert','Alert/s'],(n,p)=>{const g=gemEncounter(p,n-1);return [n,g.target,g.capacity,g.capacity/tuning.heatSeconds]}]
 };
-let saved=DEFAULT_TUNING,view='challenge',draft;
+let saved=DEFAULT_TUNING,view='challenge',draft,testing=false;
 function render(){
- const p=$('cycle').valueAsNumber,first=$('level').valueAsNumber;
+ const level=$('level');
+ level.min=view==='packs'?'0':'1';
+ if(view!=='packs'&&$('report').dataset.view==='packs'&&level.valueAsNumber===0)level.value='1';
+ const p=$('cycle').valueAsNumber,first=level.valueAsNumber;
  $('from-level').hidden=$('level').disabled=view==='heist';
  const valid=[...document.querySelectorAll('input:enabled')].every(n=>n.checkValidity()&&Number.isInteger(n.valueAsNumber));
  draft=valid&&validateTuning({...saved,...Object.fromEntries(keys.map(k=>[k,$(k).valueAsNumber]))});
@@ -153,7 +183,7 @@ function render(){
  $('report').dataset.view=view;
  for(const b of $('views').children)b.setAttribute('aria-pressed',String(b.dataset.id===view));
  const series=view==='challenge'?2:1;
- $('chart').innerHTML='<h2>'+cols[series]+(view==='heist'?' · Unlock at Hideout Lv '+glyphValue(heistUnlockLevel(p)):view==='packs'?' · Pack Power +'+(p-1)+' Lv':'')+'</h2>'+data.map(r=>'<div><span>'+cols[0]+' '+r[0]+'</span><span class="bar"><i style="width:'+100*r[series]/data.at(-1)[series]+'%"></i></span><strong>'+glyphValue(r[series])+'</strong></div>').join('');
+ $('chart').innerHTML='<h2>'+cols[series]+(view==='heist'?testing&&p===1?' · Character Test':' · Unlock at Hideout Lv '+glyphValue(heistUnlockLevel(p)):view==='packs'?' · Pack Power +'+(p-1)+' Lv':'')+'</h2>'+data.map(r=>'<div><span>'+cols[0]+' '+r[0]+'</span><span class="bar"><i style="width:'+100*r[series]/data.at(-1)[series]+'%"></i></span><strong>'+glyphValue(r[series])+'</strong></div>').join('');
  document.querySelector('table').innerHTML='<thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+data.map(r=>'<tr>'+r.map((v,i)=>'<td data-label="'+cols[i]+'">'+glyphValue(v)+'</td>').join('')+'</tr>').join('')+'</tbody>';
 }
 function populate(values){for(const key of keys)$(key).value=values[key];render()}
@@ -167,10 +197,74 @@ for(const [key,[title]] of Object.entries(reports)){
 }
 $('save').onclick=()=>download('settings',draft);
 $('reset').onclick=()=>populate(DEFAULT_TUNING);
-document.addEventListener('input',render);
-window.connectGame=(_,values,start,exportRuns,cycle=1,level=1)=>{
+document.querySelector('main').addEventListener('input',render);
+let showPreview;
+async function openDialogs(drawTile){
+ const main=document.querySelector('main');
+ const viewer=$('viewer'),sheet=$('dialog-preview');
+ const page=$('dialog-page'),hero=$('dialog-hero');
+ const scroll=scrollY;
+ main.hidden=true;
+ viewer.hidden=false;
+ scrollTo(0,0);
+ $('back-settings').onclick=()=>{
+  viewer.hidden=true;
+  main.hidden=false;
+  scrollTo(0,scroll);
+  $('open-dialogs').focus({preventScroll:true});
+ };
+ if(!showPreview){
+  $('open-dialogs').disabled=true;
+  const {dialogPages,triggerText,timingText}=await import('../src/dialog-pages.js');
+  const {adventurers}=await import('../src/unlocks.js');
+  let kind='tutorial';
+  function step(delta){
+   page.selectedIndex=(page.selectedIndex+delta+page.length)%page.length;
+   showPreview();
+  }
+  function choose(next){
+   kind=next;
+   $('tutorials').setAttribute('aria-pressed',kind==='tutorial');
+   $('unlocks').setAttribute('aria-pressed',kind==='unlock');
+   $('hero-row').hidden=kind==='unlock';
+   page.replaceChildren(...dialogPages[kind].map(item=>new Option(item.title)));
+   showPreview();
+  }
+  const loaded=new Promise(resolve=>sheet.onload=resolve);
+  sheet.src='../src/dialog-preview.html';
+  await loaded;
+  const preview=sheet.contentWindow.connectPreview(drawTile,step,()=>$('back-settings').click());
+  showPreview=()=>{
+   const item=dialogPages[kind][page.selectedIndex];
+   $('position').textContent=(page.selectedIndex+1)+' / '+page.length;
+   $('when').textContent=triggerText(item);
+   $('timing').textContent=kind==='tutorial'?timingText:'Reward reveals still appear when tutorials are skipped.';
+   preview(item,hero.value);
+  };
+  hero.replaceChildren(...adventurers.map(name=>new Option(name)));
+  $('tutorials').onclick=()=>choose('tutorial');
+  $('unlocks').onclick=()=>choose('unlock');
+  $('previous').onclick=()=>step(-1);
+  $('next').onclick=()=>step(1);
+  page.onchange=hero.onchange=$('replay').onclick=showPreview;
+  $('open-dialogs').disabled=false;
+  choose(kind);
+ }else showPreview();
+}
+window.connectGame=(_,values,start,exportRuns,cycle=1,level=1,mode)=>{
  saved=values;$('cycle').value=cycle;$('level').value=level;
  for(const k of ['start','current','playtest'])$(k).hidden=false;
+ if(mode){
+  testing=mode.testing;
+  $('open-dialogs').hidden=false;
+  $('open-dialogs').onclick=()=>openDialogs(mode.drawTile);
+  $('character-test').hidden=false;
+  $('character-test').textContent=mode.testing?'Exit Character Test':'Character Test Mode';
+  $('character-test').onclick=()=>mode.switchCharacterTest();
+  $('reset-test').hidden=!mode.testing;
+  $('reset-test').onclick=()=>mode.switchCharacterTest(true);
+  $('start').hidden=mode.testing;
+ }
  $('current').onclick=()=>populate(saved);
  $('start').onclick=()=>start(draft);
  $('playtest').onclick=()=>download('playtest',exportRuns());

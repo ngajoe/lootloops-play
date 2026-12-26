@@ -128,6 +128,7 @@
    </div>
   </section>
   <div id="choice-copy" hidden></div>
+  <div id="soup-strip" class="soup-row" hidden></div>
   <section id="craft-board" aria-label="Board">
   <section class="workbench" aria-label="Circuit construction grid">
     <canvas id="board" tabindex="0" aria-label="Circuit grid"></canvas>
@@ -143,6 +144,17 @@
     </div>
   </section>
   <footer class="tile-dock">
+    <div id="reserve" class="hold-slot" role="group" hidden>
+      <span class="bag-face">
+        <svg class="bag-drag-chevron" viewBox="0 0 48 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round">
+          <path d="M5 24 24 14 43 24M5 13 24 3 43 13"/>
+        </svg>
+        <canvas width="132" height="264"></canvas>
+        <b>HOLD</b>
+        <small>DRAG<br>HERE</small>
+      </span>
+    </div>
+    <div id="passages" hidden></div>
 
     <button id="bag-place" class="primary" aria-label="Bag" data-mode="bag">
       <span class="bag-face draw-face" aria-hidden="true">
@@ -161,7 +173,7 @@
           <text class="bag-count" x="24" y="39" fill="white" stroke="none" text-anchor="middle"></text>
         </svg>
         <strong></strong><span class="tile-unit"></span>
-        <span class="remaining">REMAINING</span><span class="extra-risk"></span>
+        <span class="remaining">REMAINING</span>
       </span>
       <span class="bag-face commit-face" aria-hidden="true">
         <svg width="60" height="46" viewBox="0 0 60 46" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
@@ -172,7 +184,6 @@
       </span>
     </button>
 
-    <button id="extra-commit" class="primary" hidden><strong>Commit</strong><small></small></button>
   </footer>
 
   </section>
@@ -196,7 +207,7 @@
     <div class="title-details">
       <strong id="title-level"></strong>
       <span id="title-treasure"></span>
-      <small>Design by ngajoe · Build 31</small>
+      <small>Design by ngajoe · Build 32</small>
     </div>
   </form>
 </dialog>
@@ -204,7 +215,7 @@
   <form method="dialog"><h2 id="help-title">Help</h2><button>Close</button></form>
   <div id="guide-sections">
     <button data-guide="glyphs" aria-pressed="true" autofocus>Glyphs</button>
-    <button data-guide="packs" aria-pressed="false">Packs</button>
+    <button data-guide="tiles" aria-pressed="false">Special Tiles</button>
     <button data-guide="adventurers" aria-pressed="false">Adventurers</button>
   </div>
   <ul id="guide-list"></ul>

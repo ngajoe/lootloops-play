@@ -14,7 +14,7 @@ export function kitLocked(workspace,assignment){
 export function activity(workspace,quest){
   if(quest?.phase==='hiding')return 'In Hiding';
   if(quest?.phase==='returning')return 'Returning';
-  if(quest?.phase==='decision'||quest?.phase==='clearing')return 'Gem captured';
+  if(quest?.phase==='decision'||quest?.phase==='clearing')return 'Gem Captured!';
   if(quest?.assignment==='heist')return 'Grand Heist';
   if(quest?.phase==='questing')return 'Loot Patrol';
   if(workshopComplete(workspace.state))return 'Ready';

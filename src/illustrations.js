@@ -1,4 +1,4 @@
-import {RETURN_MS} from './quest.js';
+import {RETURN_MS,returnDuration} from './quest.js';
 import {SYLVIE_ILLUSTRATIONS} from './sylvie-illustrations.js';
 import {FLICK_ILLUSTRATIONS} from './flick-illustrations.js';
 import {BROCK_ILLUSTRATIONS} from './brock-illustrations.js';
@@ -58,7 +58,6 @@ export const SYLVIE_ART=characterArt(SYLVIE_ILLUSTRATIONS,false),SYLVIE_FORTRESS
 export const SYLVIE_ASSETS=SYLVIE_ILLUSTRATIONS.map(p=>p.src);
 export const CHARACTER_ART={Sylvie:{base:SYLVIE_ART,fortress:SYLVIE_FORTRESS_ART,assets:SYLVIE_ASSETS},Flick:{base:FLICK_ART,fortress:FLICK_FORTRESS_ART,assets:FLICK_ASSETS},Brock:{base:BROCK_ART,fortress:BROCK_FORTRESS_ART,assets:BROCK_ASSETS},Vesper:{base:VESPER_ART,fortress:VESPER_FORTRESS_ART,assets:VESPER_ASSETS},Willa:{base:WILLA_ART,fortress:WILLA_FORTRESS_ART,assets:WILLA_ASSETS},Clover:{base:CLOVER_ART,fortress:CLOVER_FORTRESS_ART,assets:CLOVER_ASSETS},Bramble:{base:BRAMBLE_ART,fortress:BRAMBLE_FORTRESS_ART,assets:BRAMBLE_ASSETS},Pip:{base:PIP_ART,fortress:PIP_FORTRESS_ART,assets:PIP_ASSETS}};
 export const ALERT_ART=Object.fromEntries([...ALERT_ILLUSTRATIONS,...SYLVIE_ILLUSTRATIONS.filter(p=>p.action==='Alert / Panic'),...FLICK_ILLUSTRATIONS.filter(p=>p.action==='Alert / Panic'),...BROCK_ILLUSTRATIONS.filter(p=>p.action==='Alert / Panic'),...VESPER_ILLUSTRATIONS.filter(p=>p.action==='Alert / Panic')].map(p=>[p.character,p.src]));
-export const ILLUSTRATION_ASSETS=[...new Set([...Object.values(CHARACTER_ART).flatMap(art=>art.assets),...Object.values(ALERT_ART)])];
 export const ILLUSTRATION_TIMING={fade:10000,pulse:300,homeCycle:12000,page:650,panic:5000};
 
 // Source manifests retain the original glyph labels. These fortress Sneak
@@ -76,6 +75,10 @@ function pools(character,{base,fortress}){
  };
 }
 export const ILLUSTRATION_POOLS=Object.fromEntries(Object.entries(CHARACTER_ART).map(([name,art])=>[name,pools(name,art)]));
+
+// Keep the unused Village Panache panels in the art archive only.
+const activeArt=Object.fromEntries(Object.entries(ILLUSTRATION_POOLS).map(([name,pool])=>[name,Object.values(pool).flat()]));
+export const ILLUSTRATION_ASSETS=[...new Set(Object.values(activeArt).flat())];
 
 const clamp=n=>Math.max(0,Math.min(1,n));
 export function illustrationEnvelope(age,phase,reducedMotion=false){
@@ -140,8 +143,9 @@ export class IllustrationState{
    key='exhausted';
   }else if(phase==='returning'){
    key='return';
-   const elapsed=RETURN_MS-(quest.remaining??RETURN_MS)+Math.max(0,pendingMs);
-   const step=results?Math.floor(pendingMs*4/RETURN_MS):Math.min(3,Math.floor(elapsed*4/RETURN_MS));
+   const duration=returnDuration(quest)||RETURN_MS;
+   const elapsed=duration-(quest.remaining??duration)+Math.max(0,pendingMs);
+   const step=results?Math.floor(pendingMs*4/RETURN_MS):Math.min(3,Math.floor(elapsed*4/duration));
    reveal||=step!==this.step;
    this.step=step;
   }else{
@@ -160,7 +164,9 @@ export class IllustrationState{
    }
   }
   if(reveal){
-   this.key=key;this.setting=setting;this.src=this.choose(key);this.since=now;this.serial++;
+   const stirring=character==='Brock'&&key==='crafting'&&(identityChanged||this.key!==key);
+   this.src=stirring?BROCK_ART.idle[0]:this.choose(key);
+   this.key=key;this.setting=setting;this.since=now;this.serial++;
    this.transition=identityChanged?'none':arriving?'arrival':phaseChanged||phase!=='questing'?'page':'action';
   }
   const age=Math.max(0,now-this.since);
@@ -196,7 +202,7 @@ export function installIllustrations(host,states=new Map()){
  function preload(character){
   if(warmed.has(character))return;
   warmed.add(character);
-  const warm=()=>[...CHARACTER_ART[character].assets,ALERT_ART[character]].filter(Boolean).forEach(load);
+  const warm=()=>activeArt[character].forEach(load);
   if('requestIdleCallback'in window)requestIdleCallback(warm);else setTimeout(warm,0);
  }
  function clearAnimations(){for(const el of [old,current,paper])for(const a of el.getAnimations())a.cancel();old.hidden=true;paper.hidden=true;}

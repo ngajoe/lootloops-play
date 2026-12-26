@@ -55,14 +55,7 @@ export function registerPacks(packs){acquired.clear();for(const p of packs)acqui
 export const packById=id=>PACKS.find(p=>p.id===id)||acquired.get(id);
 export function defaultLoadout(){return [1,2,3,4,5];}
 export const KIT_SIZE=5;
-export function kitPack(id,owner){
- const pack=packById(id);
- if(owner!=='Pip')return pack;
- // Pack cards display the domino vertically, with cell zero on top.
- const {attribute,value,patterns}=pack.tiles[1];
- const single={cross:true,attribute,value,patterns:[patterns[0]],rotation:1};
- return {...pack,tiles:[...pack.tiles,single]};
-}
+export const kitPack=packById;
 export function averagePackLevel(ids){
  return ids.reduce((sum,id)=>sum+(packById(id).level??1),0)/ids.length;
 }

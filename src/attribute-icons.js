@@ -41,15 +41,16 @@ export const sealedPackIcon=`<svg class="icon-sealed-pack" viewBox="0 0 26 32" a
 export function attributeIcon(key) {
   return `<svg class="attribute-icon icon-${key}" viewBox="0 0 32 32" aria-hidden="true">${shape(key)}</svg>`;
 }
-export function attributeBadge(key,value) {
+export function attributeBadge(key,value,coin=false) {
   const text=glyphValue(value), color=GLYPHS[key].color;
   const width=46;
   const capsule=Math.min(width-2,Math.max(22,text.length*9+8));
   const fit=text.length>3?' textLength="38" lengthAdjust="spacingAndGlyphs"':'';
   return `<svg class="attribute-badge" width="${width}" height="${width}" viewBox="0 0 ${width} ${width}" aria-hidden="true">
+    ${coin?'<circle cx="23" cy="23" r="21.5" fill="#482f15" stroke="#ffd374" stroke-width="3"/>':`
     <rect x=".5" y=".5" width="${width-1}" height="45" rx="8" fill="#142126" stroke="${color}" stroke-opacity=".65"/>
-    <rect x="1" y="1" width="${width-2}" height="44" rx="7.5" fill="${color}" fill-opacity=".24"/>
-    <g transform="translate(${width/2-13} 2) scale(.8125)">${shape(key)}</g>
+    <rect x="1" y="1" width="${width-2}" height="44" rx="7.5" fill="${color}" fill-opacity=".24"/>`}
+    <g transform="translate(${width/2-13} ${coin?4:2}) scale(.8125)">${shape(key)}</g>
     <rect x="${(width-capsule)/2}" y="26" width="${capsule}" height="19" rx="9.5" fill="#000"/>
     <text x="${width/2}" y="40.5" text-anchor="middle" font-family="system-ui" font-size="14" font-weight="900" fill="${glyphTint(key)}"${fit}>${text}</text>
   </svg>`;

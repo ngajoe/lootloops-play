@@ -12,6 +12,11 @@ export function makeBag(random = Math.random) {
 }
 export const WRAP_WIDTH=9;
 export const wrapX=x=>x-WRAP_WIDTH*Math.floor((x+4)/WRAP_WIDTH);
+export const soupTarget=(x,y)=>(x-3*y-5)%10===0;
+export function soupRecipe(board=[]){
+  return board.filter(tile=>tile.attribute&&cellsOf(tile).some(c=>soupTarget(c.x,c.y)))
+    .map(({attribute,value})=>({attribute,value}));
+}
 export function cellsOf(tile) {
   const r = (((tile.rotation??0) % 4) + 4) % 4;
   if(tile.cross){
@@ -68,9 +73,18 @@ export function longEnd(cell) {
   return {port,alternate:tile.altCell===index,flow:(tile.direction||0)*(index===0?-1:1)};
 }
 
-export function analyze(board) {
+// Each mark identifies a bidirectional link. The second disc starts opposite
+// the first, so an unrotated pair preserves travel direction.
+export const passageMarks=[[0,2,1,3],[1,3,0,2]];
+// Saved slot boards used a boolean for the original 20% bonus.
+export function tilePower(tile,percent=100){
+  const bonus=tile.gardenBonus??(tile.boosted?20:0);
+  return Math.round(tile.value*(bonus?100+bonus:percent)/100);
+}
+export function analyze(board,passages=[]) {
   const cells=board.flatMap(cellsOf);
   const occupied=new Map(cells.map(c=>[`${c.x},${c.y}`,c]));
+  const seam=new Map();
   const inside=new Map(), across=new Map(), arrows=new Map(), alternate=new Set();
   for(const c of cells){
     const key=p=>portKey(c.x,c.y,p);
@@ -83,8 +97,28 @@ export function analyze(board) {
     if(end?.flow)arrows.set(key(end.port),end.flow);
     DELTAS.forEach(([dx,dy],p)=>{
       const x=c.tile.wrap?wrapX(c.x+dx):c.x+dx;
+      if(x!==c.x+dx)seam.set(key(p),dx);
       if(occupied.has(`${x},${c.y+dy}`))across.set(key(p),portKey(x,c.y+dy,(p+2)%4));
     });
+  }
+
+  const stations=new Map();
+  for(const [i,site] of passages.entries()){
+    if(!site)continue;
+    const key=site.x+','+site.y,tile=occupied.get(key)?.tile;
+    if(i>1||!tile||tile.cross||tile.direction||tile.altCell!=null||stations.has(key)||
+       !Number.isInteger(site.rotation)||site.rotation<0||site.rotation>3)return {valid:false};
+    stations.set(key,{...site,index:i});
+  }
+  const links=new Set();
+  if(stations.size===2){
+    const ports=passages.map(({x,y,rotation},i)=>passageMarks[i].map((_,mark)=>
+      portKey(x,y,(passageMarks[i].indexOf(mark)+rotation)%4)));
+    for(let mark=0;mark<4;mark++){
+      const a=ports[0][mark],b=ports[1][mark];
+      inside.set(a,b);inside.set(b,a);
+      links.add(a);links.add(b);
+    }
   }
   let valid=true;
   const visited=new Set(),loops=[],activePorts=new Set();
@@ -93,6 +127,7 @@ export function analyze(board) {
     if(visited.has(first))return;
     let entry=first,orientation=0,conflict=false;
     const path=[];
+    let winding=0;
     do {
       const exit=inside.get(entry);
       path.push(entry,exit);
@@ -100,6 +135,8 @@ export function analyze(board) {
       const required=arrows.get(exit)||-arrows.get(entry)||0;
       if(required && orientation && orientation!==required)conflict=true;
       if(required)orientation=required;
+      // Opposite seam crossings cancel. Count internal domino joins too.
+      if(seam.size)winding+=seam.get(exit)??0;
       entry=across.get(exit);
       if(entry && alternate.has(exit)!==alternate.has(entry))conflict=true;
     }while(entry && entry!==first);
@@ -107,36 +144,25 @@ export function analyze(board) {
     if(!entry)return;
     // Both orientations start in the top-left cell. Prefer east if unrestricted.
     const anchor=path.map(k=>k.split(',').map(Number)).sort((a,b)=>a[1]-b[1]||a[0]-b[0])[0];
-    const south=portKey(anchor[0],anchor[1],2);
     // A winding loop may have no corner. Enter from the west in that case.
-    const anchorPort=path.includes(south)?south:portKey(anchor[0],anchor[1],3);
+    const anchorPort=[2,3,0,1].map(p=>portKey(anchor[0],anchor[1],p)).find(key=>path.includes(key));
     const preferExit=path.includes(portKey(anchor[0],anchor[1],1))?1:3;
     if(orientation<0 || (!orientation && path.indexOf(portKey(anchor[0],anchor[1],preferExit))%2===0))path.reverse();
     const start=2*Math.floor(path.indexOf(anchorPort)/2);
     const ordered=path.slice(start).concat(path.slice(0,start));
     for(const key of ordered)activePorts.add(key);
-    loops.push({ports:new Set(ordered),path:ordered,startPort:ordered[0],rewards:[]});
+    const passage=links.size>0&&ordered.some(port=>links.has(port));
+    loops.push({passage,wrapped:winding!==0,ports:new Set(ordered),path:ordered,startPort:ordered[0],rewards:[]});
   }
   for(const key of inside.keys())if(!across.has(key))walk(key);
   for(const key of inside.keys())walk(key);
   loops.sort((a,b)=>{const [ax,ay]=a.startPort.split(',').map(Number),[bx,by]=b.startPort.split(',').map(Number);return ay-by||ax-bx;});
-  // One vote per distinct loop per cell. A loop can visit both pairs itself.
-  const owners=new Map();
+  // Only saved pinwheel boards have Nightshade cells. New boards boost
+  // individual matching tiles and need no per-cell ownership analysis.
+  const flowers=board.filter(t=>t.nightshade);
   for(const loop of loops){
-    loop.sharedCells=[];
-    loop.nightshades=[];
-    for(const port of loop.path){
-      const cell=port.slice(0,port.lastIndexOf(','));
-      if(!owners.has(cell))owners.set(cell,new Set());
-      owners.get(cell).add(loop);
-    }
-  }
-  for(const [cell,users] of owners){
-    const flower=occupied.get(cell).tile.nightshade;
-    for(const loop of users){
-      if(users.size===2)loop.sharedCells.push(cell);
-      if(flower)loop.nightshades.push(cell);
-    }
+    loop.nightshades=flowers.filter(t=>[0,1,2,3].some(p=>loop.ports.has(portKey(t.x,t.y,p))))
+      .map(t=>t.x+','+t.y);
   }
   // Resolve the gate across ALL loops before awarding any entries. A long wire
   // can enable short wires in its own circuit or in completely separate ones.
@@ -156,20 +182,28 @@ export function analyze(board) {
       const cell = occupied.get(`${x},${y}`), previous = occupied.get(`${px},${py}`);
       // Only crossing from ANOTHER tile is entry: the join between this tile's
       // two cells is internal, so its long wire awards once rather than twice.
-      if (cell.tile.id === previous.tile.id || !enabledTiles.has(cell.tile.id)) return;
-      const wire = cell.tile.cross?'cross':cell.pairs[cell.primary].includes(port) ? 'long' : 'short';
-      const value=percent===100?cell.tile.value:Math.round(cell.tile.value*percent/100);
-      loop.rewards.push({ id: cell.tile.id, attribute: cell.tile.attribute, value, wire, entryPort: key });
+      if (cell.tile.id===previous.tile.id||!enabledTiles.has(cell.tile.id))return;
+      // The far end of a passage can itself enter a tile. Only its shared
+      // edge is still part of the long wire on an overlaid cell.
+      const long=links.has(key)?port===(1+cell.index*2+cell.tile.rotation)%4:cell.pairs[cell.primary].includes(port);
+      const wire = cell.tile.cross?'cross':long ? 'long' : 'short';
+      const value=tilePower(cell.tile,percent);
+      loop.rewards.push({ id: cell.tile.id, attribute: cell.tile.attribute, value, wire, entryPort: key,
+        ...(loop.wrapped?{wrapped:true}:{}),
+        ...(loop.passage?{passage:true}:{}),
+        ...(cell.tile.coin?{coin:true,ordinal:cell.tile.ordinal}:{}) });
     });
     // The anchor may lie halfway through the long wire. Its bonus still
     // starts this lap, once, rather than being delayed until the lap ends.
     const [x,y,port]=loop.startPort.split(',').map(Number),cell=occupied.get(`${x},${y}`);
-    if(!cell.tile.cross&&cell.pairs[cell.primary].includes(port)){
+    if(!links.has(loop.startPort)&&!cell.tile.cross&&cell.pairs[cell.primary].includes(port)){
       const index=loop.rewards.findIndex(r=>r.id===cell.tile.id&&r.wire==='long');
       if(index>0)loop.rewards=[...loop.rewards.slice(index),...loop.rewards.slice(0,index)];
     }
   }
   const totals = Object.fromEntries(Object.keys(ATTRIBUTES).map(k => [k, 0]));
-  loops.forEach(loop => loop.rewards.forEach(r => { totals[r.attribute] += r.value; }));
-  return { loops, activePorts, enabledTiles, totals, valid, openEnds: inside.size-across.size };
+  for(const loop of loops){
+    for(const r of loop.rewards)if(r.attribute in totals)totals[r.attribute]+=r.value;
+  }
+  return { loops, activePorts, enabledTiles, totals, valid, stations, openEnds: inside.size-across.size };
 }

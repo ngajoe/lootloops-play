@@ -1,4 +1,4 @@
-import {referenceValue,sealedCredit,rollPack,tuning,SET_SIZE,RARITIES} from './progression.js';
+import {referenceValue,sealedCredit,rollPack,buildPack,tuning,SET_SIZE,RARITIES} from './progression.js';
 import {GLYPHS} from './glyphs.js';
 import {PACKS,defaultLoadout,recruitKit} from './packs.js';
 
@@ -41,6 +41,30 @@ export function freshFence(prestige=1){
     questCapacity:Math.min(prestige,adventurers.length),packs:[],retiredStarters:prestige===1?[6,7,8]:PACKS.map(p=>p.id),kits:prestige===1?[defaultLoadout()]:[],nextPackId:9};
   fillKits(fence);
   return fence;
+}
+
+// Every kit gets identical starting equipment. The spare cards deliberately
+// cover shapes and glyphs that a random level-zero roll could miss.
+export function characterTestFence(){
+ const f=freshFence();
+ Object.assign(f,{characterTest:true,kits:[],questCapacity:adventurers.length,
+   inventoryCapacity:20,retiredStarters:PACKS.map(p=>p.id)});
+ for(const name of adventurers){
+   const kit=recruitKit('Bramble',0,()=>f.nextPackId++);
+   f.kits.push(kit.map(p=>p.id));
+   f.packs.push(...kit);
+ }
+ const types=['sword','exfil','sprint','focus','panache','riposte','distract','swipe'];
+ for(let i=0;i<20;i++){
+   const attribute=types[i%types.length],shape=i%9;
+   const wire={};
+   if(i%4&1)wire.direction=-1;
+   if(i%4&2)wire.altCell=i<10?0:1;
+   const support=['exfil','sprint'].includes(attribute)?'sword':['sword','exfil','sprint'][i%3];
+   const pack=buildPack(f.nextPackId++,0,attribute,shape,support,(shape+1)%9===4?5:(shape+1)%9,2,{signature:i%8<4,wire});
+   f.packs.push({...pack,price:packPrice(pack),rarity:'ordinary'});
+ }
+ return f;
 }
 
 const rarityOrder=Object.keys(RARITIES);
@@ -106,7 +130,7 @@ export function tradeAtFence(fence,source,destination,random=Math.random,crew=0)
   }else if(source.kind==='haul'&&frontHaul(fence).count&&frontHaul(fence).level===source.level){
    level=source.level;
   }else return null;
-  pack=rollPack(next.nextPackId++,level,random,{tier,discovery:fence.prestige});
+  pack=rollPack(next.nextPackId++,level,random,{tier,discovery:fence.characterTest?8:fence.prestige,powerCycle:fence.prestige});
   pack.price=packPrice(pack,fence.prestige);
   next.packs.push(pack);
  }else{

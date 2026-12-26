@@ -1,18 +1,18 @@
-import {packBorder} from './pack-card.js';
 import {adventurers,featureLevels,species,specialties} from './unlocks.js';
 import {GLYPHS} from './glyphs.js';
 import {attributeIcon} from './attribute-icons.js';
-import {RARITIES,rarityName,SUPPORT_COPIES,wireMultiplier} from './progression.js';
+import {wireMultiplier} from './progression.js';
 
+const glyphFamilies={sprint:'Boost',focus:'Boost',panache:'Boost',distract:'Sneak',riposte:'Sneak',swipe:'Sneak'};
 export const descriptions={
- "sword": "Adds its value toward clearing the current challenge.",
- "exfil": "Lowers Alert in the Keep and Grand Heist. Unused Cover expires.",
- "sprint": "Spend 10 Rush to halve the wait for the next step on all loops.",
- "focus": "Boosts the next glyph in this loop by the shown percentage. The boost lasts while the same glyph repeats.",
- "panache": "Boosts the next non-Panache glyph in every other loop by the shown percentage. Multiple boosts add together.",
- "distract": "Adds Sneak and stops Alert from rising for 2 seconds. Another Distract restarts the timer.",
- "riposte": "Adds Sneak. Each Riposte in this loop cuts one step from every rest, down to zero.",
- "swipe": "Adds Sneak. Triple the amount if the challenge starts the step below 25% health. A finishing step with Swipe steals one extra Patrol-level treasure on Loot Patrol."
+ sword:'Contributes its value toward clearing the current Challenge.',
+ exfil:'Reduces Alert by its value, giving you more time to clear the Challenge.',
+ sprint:'10 Rush halves the next step time for all loops.',
+ focus:'Percentage increase for the next glyph and every matching glyph after.',
+ panache:'Percentage increase for the next glyph of every other loop.',
+ distract:'Contributes Sneak and halts Alert gain for 2 seconds (non-stacking).',
+ riposte:'Contributes Sneak. Each Riposte reduces loop fatigue by one step.',
+ swipe:'Contributes Sneak. ×3 when a Challenge is over 75% complete.'
 };
 
 // Portrait bounds and outlines in the original 320 × 240 campfire study.
@@ -59,14 +59,14 @@ export function campfire(count){
 }
 
 
-function entry(icon,name,description,planned=false){
- const content=name?`<div><strong>${name}</strong>${planned?'<small>Planned</small>':''}${description?`<p>${description}</p>`:''}</div>`:'<strong>?</strong>';
+function entry(icon,name,description,planned=false,detail){
+ const content=name?`<div><strong>${name}</strong>${planned?'<small>Planned</small>':''}${description?`<p>${description}</p>`:''}${detail?`<p>${detail}</p>`:''}</div>`:'<strong>?</strong>';
  return `<li class="${name?'known':'unknown'}"><span>${icon}</span>${content}</li>`;
 }
 export const tileTypes={
- direction:{name:'Directional',patterns:[1,2],direction:1,rule:'All arrows along a connected wire must point in the same direction.'},
+ direction:{name:'Directional',patterns:[1,2],direction:-1,rule:'All arrows along a connected wire must point in the same direction.'},
  alternate:{name:'Alt gauge',patterns:[0,1],altCell:1,rule:'Double wires must connect to other double wires. The gauge changes at the glyph.'},
- both:{name:'Dual wire',patterns:[1,0],direction:1,altCell:0,rule:'Match both the wire gauge and direction.'}
+ both:{name:'Dual wire',patterns:[1,0],direction:-1,altCell:0,rule:'Match both the wire gauge and direction.'}
 };
 
 export function discoverTile(seen,tile){
@@ -77,29 +77,13 @@ export function discoverTile(seen,tile){
  if(tile.direction&&tile.altCell!=null)seen.add('both');
 }
 
-function packRows(level,seen){
- const packIcon=`<svg viewBox="0 0 60 60" aria-hidden="true">
-  <rect x="4" y="7" width="23" height="46" rx="4" fill="#344750" stroke="#93abb3"/>
-  <path d="M15.5 9V51M15.5 21l9 9-9 9-9-9Z" fill="#ffab68" stroke="#ffab68" stroke-width="2"/>
-  <rect x="31" y="7" width="25" height="46" rx="4" fill="#50636a"/>
-  <rect x="35" y="10" width="17" height="30" rx="3" fill="#22343d"/>
-  <path d="M43.5 11V39M37 31V24A6.5 6.5 0 0 1 50 24V31Z" fill="#8caeff" stroke="#8caeff" stroke-width="2"/>
-  <text x="43.5" y="51" fill="white" text-anchor="middle" font-size="12" font-weight="bold">×3</text>
- </svg>`;
- const intro=entry(packIcon,'Packs','Signature on the left, support and copy count on the right. Your packs refill for every circuit.')+
-  (level>=2?entry(packIcon,'Forge','Drop packs or unopened treasures here to build credit. Drag the forged pack to your Stash when you like its quality. Leftover credit carries over.'):entry(packIcon));
- const ranks=Object.entries(RARITIES).map(([rank,{share}],i)=>{
-  const marks='<span class="pack-card '+rank+'" style="width:42px;height:55px;min-height:0" aria-hidden="true">'+packBorder(rank)+'</span>';
-  return entry(marks,rarityName(rank),
-   `${SUPPORT_COPIES.join('–')} supports · The signature gets ${share.join('–')}% of base power.`);
- }).join('');
- const tiles=Object.entries(tileTypes).map(([key,tile])=>{
+function tileRows(level,seen){
+ return Object.entries(tileTypes).map(([key,tile])=>{
   if(level<featureLevels[key]&&!seen.has(key))return entry('<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M7 16h46q5 0 5 5v18q0 5-5 5H7q-5 0-5-5V21q0-5 5-5"/></svg>');
   const bonus=Math.round((wireMultiplier(tile)-1)*100);
   return entry(`<canvas data-tile="${key}" width="152" height="76" aria-hidden="true"></canvas>`,
    tile.name,`${tile.rule} +${bonus}% glyph power.`);
  }).join('');
- return intro+ranks+'<li class="guide-heading">Specialty tiles</li>'+tiles;
 }
 
 export function drawGuideTiles(list,drawTile){
@@ -110,16 +94,19 @@ export function drawGuideTiles(list,drawTile){
 }
 
 export function guideRows(section,fence,seen=new Set()){
- if(section==='packs')return packRows(fence.prestige,seen);
+ if(fence.characterTest)seen=new Set([...seen,...Object.keys(featureLevels)]);
+ if(section==='tiles')return tileRows(fence.prestige,seen);
  if(section==='adventurers'){
   return adventurers.map((name,i)=>{
    if(i>=fence.kits.length)return entry(portrait(i,false));
-   const {title,effect,live}=specialties[name];
-   return entry(portrait(i,true),`${name} ${title.replace(/^The /,'the ')} · ${species[i]}`,effect,!live);
+   const {fullName,effect,live,detail}=specialties[name];
+   return entry(portrait(i,true),`${fullName} · ${species[i]}`,effect,!live,detail);
   }).join('');
  }
  return Object.entries(descriptions).map(([key,description])=>{
   const known=fence.prestige>=(featureLevels[key]??1)||seen.has(key);
-  return known?entry(attributeIcon(key),GLYPHS[key].label,description):entry(attributeIcon(key));
+  if(!known)return entry(attributeIcon(key));
+  const family=glyphFamilies[key];
+  return entry(attributeIcon(key),GLYPHS[key].label+(family?` (${family})`:''),description);
  }).join('');
 }

@@ -41,26 +41,30 @@ export function challenge(defeated){
   return {level,index,boss,target};
 }
 
-// Discovery is permanent. Pack level controls the frequency within the unlocked pool.
-export function wiringOdds(level,cycle=1){
-  const chance=(key,initial,cap)=>cycle<featureLevels[key]?0:Math.min(cap,initial+level);
-  return [chance('direction',10,25),chance('alternate',10,25),chance('both',5,10)];
-}
-export function rollWiring(level,random,cycle=1){
-  const [directional,alternate,both]=wiringOdds(level,cycle);
-  const roll=random()*100;
-  const type=roll<directional?'direction':roll<directional+alternate?'alternate':
-    roll<directional+alternate+both?'both':null;
-  if(!type)return null;
+// One shared chance per eligible pack, independent of equipment level.
+const specialtyChance=.33;
+const wirePool={
+  ordinary:[],
+  strong:['direction'],
+  excellent:['direction','alternate'],
+  exceptional:['direction','alternate','both'],
+};
+function rollWiring(rarity,random,cycle){
+  const types=wirePool[rarity].filter(key=>cycle>=featureLevels[key]);
+  const roll=random();
+  if(!types.length||roll>=specialtyChance)return null;
+  const type=types[Math.floor(roll*types.length/specialtyChance)];
   // Only direction needs a choice between signature and supports.
   const signature=type==='alternate' || random() < (type==='both' ? .8 : .75);
   const wire={};
-  if(type!=='alternate')wire.direction=random()<.5?1:-1;
+  // Cell zero is on top in the upright pack preview. Flow exits there.
+  if(type!=='alternate')wire.direction=-1;
   if(type!=='direction')wire.altCell=random()<.5?0:1;
   return {signature,wire};
 }
 export function wireMultiplier({direction,altCell}){
-  return (direction?1.6:1)*(altCell!=null?1.6:1);
+  if(altCell!=null)return direction?1.9:1.6;
+  return direction?1.3:1;
 }
 export const roundPoints=Math.round;
 export const CARRY_LIMIT=5;
@@ -107,15 +111,15 @@ export const RARITIES={
 
 export const packPowerLevel=(level,cycle=1)=>level+cycle-1;
 
-export function rollPack(id,level,random=Math.random,{tier,discovery=1}={}){
+export function rollPack(id,level,random=Math.random,{tier,discovery=1,powerCycle=discovery}={}){
   const integer=([min,max])=>min+Math.floor(random()*(max-min+1));
-  const wiring=rollWiring(level,random,discovery);
+  const roll=random();
+  const rarity=tier??Object.keys(RARITIES).find(key=>roll<RARITIES[key].until);
   const signatureType=rollSignature(level,random(),discovery);
   const supportType=rollSupport(signatureType,random());
   const signatureShape=signatureShapes[Math.floor(random()*signatureShapes.length)];
   const supportShape=supportShapes[Math.floor(random()*supportShapes.length)];
-  const roll=random();
-  const rarity=tier??Object.keys(RARITIES).find(key=>roll<RARITIES[key].until);
+  const wiring=rollWiring(rarity,random,discovery);
   const rule=RARITIES[rarity];
   // The sum of two uniform rolls gives a triangular distribution around 40.
   const budget=34+integer([0,6])+integer([0,6]);
@@ -124,7 +128,7 @@ export function rollPack(id,level,random=Math.random,{tier,discovery=1}={}){
   const share=integer(rule.share);
   const signaturePower=budget*rule.power*share/10000;
   const supportPower=budget*rule.power*(100-share)/(10000*supports);
-  const tiles=designTiles(packPowerLevel(level,discovery),signatureType,signatureShape,supportType,supportShape,
+  const tiles=designTiles(packPowerLevel(level,powerCycle),signatureType,signatureShape,supportType,supportShape,
     supports,signaturePower,supportPower,wiring);
   return {id,level,rarity,budget,tiles};
 }

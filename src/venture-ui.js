@@ -2,6 +2,12 @@ import {CARRY_LIMIT} from "./progression.js";
 import {attributeIcon,sealedPackIcon,glyphValue} from './attribute-icons.js';
 import {carryLimit,estimateReturnMs,pendingHeat,heatRate,inFortress,maxHeat,ventureProgress} from './quest.js';
 const statusIcon=path=>`<svg class="status-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg>`;
+export const resistIcon='<svg viewBox="0 0 40 38" aria-hidden="true"><g fill="#e4ecfa" font-family="system-ui" font-weight="950"><text x="3" y="31" font-size="30">Z</text><text x="23" y="20" font-size="20">z</text></g><path d="M6 5L34 33" stroke="#090e13" stroke-width="7" stroke-linecap="round"/><path d="M6 5L34 33" stroke="#ff525b" stroke-width="4" stroke-linecap="round"/></svg>';
+export const resistClock=`<span class="resist-clock" role="timer" aria-label="Fatigue Resist" hidden>${resistIcon}<b></b></span>`;
+export function resistTime(ms){
+ const seconds=Math.ceil(Math.max(0,ms)/1000);
+ return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+}
 export const homeIcon=statusIcon('M2 11 12 3 22 11 M5 9v12h5v-7h4v7h5V9');
 
 export function carriedTreasure(value){

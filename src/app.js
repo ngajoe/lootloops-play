@@ -1,39 +1,45 @@
 import {adventureRecap,recapMarkup} from './recap.js';
-import {guarded,closeGuards,heistBoard,heistLock,gem} from './grand-ui.js';
+import {guarded,closeGuards,adventureLocation,heistBoard,heistLock,gem} from './grand-ui.js';
 import {startHeist,heistUnlocked,nextGem,nextPressGem,secureGems,pressOn,prestigeReset} from './heist.js';
 import {renderMarket,animateTrade,animateHideoutLevel} from './market.js';
 import {startRecording,runRecord,recentRuns,playtestData} from './playtest.js';
 import {openSave} from './save.js';
 import {showUnlockDialog} from './unlock-dialog.js';
-import {isSpooked,ventureReadout,carriedTreasure,updateMeter,ventureMeter} from './venture-ui.js';
-import {PINWHEEL,crossingsInView,circuitTiles,ghostPreview,legalGhost,enclosedGaps} from './crossings.js';
+import {resistClock,resistTime,resistIcon,ventureReadout,carriedTreasure,updateMeter,ventureMeter} from './venture-ui.js';
+import {nightshadeField,gardenMatches,gardenPads,slotTile,crossingsInView,circuitTiles,ghostPreview,legalGhost,enclosedGaps} from './crossings.js';
 import {campfire,guideRows,discoverTile,drawGuideTiles} from './field-guide.js';
 import {createPackCard,renderDrawTiles} from './pack-card.js';
 import {DEFAULT_TUNING,tuning,loadTuning,validateTuning} from './progression.js';
 import {arrowhead,strandColor} from './wire-art.js';
 import {activity,ventureSummary,kitLocked,ensureWorkspaces,restoreWorkspaces,workspaceRecords} from './ventures.js';
-import {adventurers,kitLevels,adventurerName,specialties,tickSpeed} from './unlocks.js';
-import {advanceFence,levelGoal,settleHomeQuest,freshFence,tradeAtFence,spares,sortedInventory,INVENTORY_SORTS,equipPack,forgeStatus,frontHaul,contribution} from './fence.js';
+import {CLOVER_RESIST_SECONDS,adventurers,kitLevels,adventurerName,specialties,tickSpeed} from './unlocks.js';
+import {advanceFence,levelGoal,settleHomeQuest,freshFence,characterTestFence,tradeAtFence,spares,sortedInventory,INVENTORY_SORTS,equipPack,forgeStatus,frontHaul,contribution} from './fence.js';
 import {GLYPHS} from './glyphs.js';
 import {attributeIcon,attributeBadge,attributeLabel,drawAttributeBadge,drawReward,glyphValue} from './attribute-icons.js';
 import {frame,installFrame,installTitleSky,installWordmark,localPoint} from './layout.js';
 installFrame();
 installWordmark(document.querySelector('.wordmark'));
 installTitleSky(document.getElementById('title-sky'));
-import { WRAP_WIDTH, wrapX, ATTRIBUTES, cellsOf, overlaps, connectedToOrigin, analyze, wireState, longEnd } from './engine.js';
+import { WRAP_WIDTH, wrapX, tilePower, soupTarget, soupRecipe, ATTRIBUTES, cellsOf, overlaps, connectedToOrigin, analyze, wireState, longEnd } from './engine.js';
 import { keepTilesVisible, nearestCopy, obscured, clampGhostPosition } from './viewport.js';
-import { extraAvailable, singletonRemaining, freshState, remember, drawNextTile, discardGhost, placeGhost, rotateGhost, undoWorkshop, workshopComplete, discardWorkshop } from './workshop.js';
+import {drawPassage,passagePreview} from './passages.js';
+import { drawReserve,storeReserve,holdKeys,hasHeldTile,holdsFull, singletonRemaining, freshState, remember, drawNextTile, discardGhost, placeGhost, rotateGhost, undoWorkshop, workshopComplete, discardWorkshop } from './workshop.js';
 
 import {kitPack,kitCount,averagePackLevel,packById,validLoadout,registerPacks} from './packs.js';
 import { trackWindow, circuitForecast, beatOffset, circuitBeats, circuitTickMs } from './loop-tracks.js';
 import {installIllustrations,CHARACTER_ART} from './illustrations.js';
 import { slotAction, prepareExpedition, restoreSlot, restoreWalls, resumeSlots } from './quest-slot.js';
-import { limitHaul, questStage, showingCapture, ventureProgress, setQuestSpeed, beginExfil, TICK_MS, inFortress, EXTRA_HEAT_CHANCE, affinityGlyph } from './quest.js';
+import { resistanceBudget,limitHaul, questStage, showingCapture, ventureProgress, setQuestSpeed, beginExfil, TICK_MS, inFortress, affinityGlyph } from './quest.js';
 
 let fenceTreasure=0,questWall=Date.now(),questSlot=null,currentView='outfit',slotExpanded=false,coverOpen=false,displayedAction=null;
 let fence=freshFence(),questSlots=[null],questWalls=[questWall];
 const $=id=>document.getElementById(id), canvas=$('board'), effects=$('board-effects'), ctx=effects.getContext('2d');
 let boardCache,overlayCache;
+const cauldron='<svg viewBox="0 0 54 54" width="49" height="49" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="#ffedc0" stroke-width="3" d="M17 18C22 13 12 12 17 7M26 16C32 10 21 10 27 3M35 18C40 13 31 12 36 7"/><path d="M35 26 47 10" stroke="#e7a35e" stroke-width="4"/><path d="M11 25C4 22 0 29 9 32M43 25C50 22 54 29 45 32M16 43l-3 5M38 43l3 5" stroke="#edb367" stroke-width="4"/><path d="M9 25Q4 47 27 46Q50 47 45 25Z" fill="#271c1b" stroke="#f6bb6c" stroke-width="3"/><ellipse cx="27" cy="24" rx="19" ry="4.5" fill="#e58034" stroke="#ffda96" stroke-width="2.8"/><path d="M15 33q1 5 7 6" stroke="#cc9054" stroke-width="3"/></svg>';
+const soupLabel='<div class="loop-label soup-label" aria-label="Soup Loop"><span aria-hidden="true">LOOP</span>'+cauldron+'</div>';
+const potImage=new Image();
+potImage.onload=()=>{boardCache=null;};
+potImage.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(cauldron.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '));
 const portraitStates=new Map();
 const renderIllustration=installIllustrations($('portrait'),portraitStates);
 // Tuning's iframe has its own document. Leave its dialog controls alone too.
@@ -47,11 +53,16 @@ document.addEventListener('keydown',event=>{
 });
 const scenario=new URLSearchParams(location.search).get('fixture');
 const fixture=false;
+const inspecting=fixture&&scenario==='crew-review';
 const tutorial=!fixture||scenario==='tutorial'?await import('./tutorial.js'):null;
 const review=fixture&&!!tutorial&&new URLSearchParams(location.search).has('review');
 const previewKey=review?'tutorial-review':scenario;
 let lesson=tutorial?.lessonForSave(null,review);
-const SIZE=76, STORAGE=fixture?`lootloops-fixture-${previewKey}-v1`:'lootloops-workshop-v1';
+const TEST_KEY='lootloops-character-test-v1';
+let testing=false;
+try{testing=!fixture&&sessionStorage.getItem(TEST_KEY)==='on';}catch{/* Normal save still works without session storage. */}
+if(testing)document.body.classList.add('character-test');
+const SIZE=76, STORAGE=testing?TEST_KEY:fixture?`lootloops-fixture-${previewKey}-v1`:'lootloops-workshop-v1';
 let completedRuns=[];
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const updateVentureProgress=ventureMeter(document.getElementById('venture-progress'),reducedMotion);
@@ -61,14 +72,18 @@ let rosterOpen=false;
 // A settled run is only a display snapshot. Never put it back into a save or slot.
 let recapStarted=0,liftingLoot=false;
 
-let gaps=[],fillableGaps=false;
+let gaps=[],fillableGaps=false,gardenHints;
 let preview,validGhost=false,saveId=null,saveFile,replacingSave=false;
 let state=session.state,result,traces=[],camera={x:0,y:0,zoom:1},width=0,height=0;
 let traceBeat=0,lastTraceFrame;
 let cursor={x:0,y:0},pointer=null,tracing=true,toastTimer,confirmAction;
 try {
-  saveFile=openSave(localStorage,STORAGE);
+  saveFile=inspecting?{write(){}}:openSave(localStorage,STORAGE);
   let saved=saveFile.record;
+  if((testing||inspecting)&&!saved){
+    fence=characterTestFence();
+    saved={...freshState(fence.kits[0]),fence,lesson:{skipped:true}};
+  }
   if(!saved&&fixture&&scenario==='fortress'){
     const puzzle=await (await fetch('./fixtures/ready-quest.json')).json();
     const {slot}=prepareExpedition(puzzle,null,analyze(puzzle.board));
@@ -84,7 +99,25 @@ try {
     delete saved.completedRuns;
     saveId=saved.saveId??null;
     loadTuning(saved.tuning);
-    const tiles=[...saved.bag,...saved.board,...(saved.discarded??[]),...(saved.hand?[saved.hand]:[])];
+    // An unfinished local character test can still have a paired draw.
+    // Return its two dominoes to the draw pile without changing the board.
+    if(testing)for(const puzzle of [saved,...(saved.workspaces??[]).map(w=>w?.state)]){
+      if(!puzzle?.hand?.block)continue;
+      puzzle.bag.push(...puzzle.hand.block.slice().reverse());
+      puzzle.hand=null;
+    }
+    // Remove unplayed rewires from in-progress Flick boards without redrawing the kit.
+    for(const s of [saved,...(saved.workspaces??[]).map(w=>w?.state)]){
+      // A saved preview may use retired rules. Recompute once on opening the board.
+      if(s)delete s.forecast;
+      if(!s?.bag?.some(t=>t.overlay)&&!s?.hand?.overlay)continue;
+      const removed=s.bag.filter(t=>t.overlay).length+Number(!!s.hand?.overlay);
+      s.bag=s.bag.filter(t=>!t.overlay);
+      if(s.hand?.overlay)s.hand=null;
+      s.tileCount-=removed;
+      if(!s.bag.length&&!s.hand&&s.board.length)s.awaitingCommit=true;
+    }
+    const tiles=[...saved.bag,...saved.board,...(saved.usedOverlays??[]),...holdKeys.map(key=>saved[key]).filter(Boolean),...(saved.discarded??[]),...(saved.hand?[saved.hand]:[])];
     fence=saved.fence??freshFence();
     registerPacks(fence.packs);
     if(!fence.kits.every(ids=>validLoadout(ids)))throw Error('Invalid kit');
@@ -92,13 +125,13 @@ try {
     delete saved.activeKit;
     if(saved.stage==='construction')saved.packIds=[...fence.kits[activeKit]];
     if((saved.stage==='construction'?(tiles.length!==0||!validLoadout(saved.packIds,adventurerName(activeKit))):tiles.length!==(saved.tileCount||20))||new Set(tiles.map(t=>t.id)).size!==tiles.length||!tiles.every(t=>
-      typeof t.id==='string'&&(t.blank?t.value===0&&!t.attribute&&t.patterns?.[0]===1&&t.patterns[1]===1:
+      typeof t.id==='string'&&(t.coin&&t.attribute==='rest'?t.value===0:t.blank?t.value===0&&!t.attribute&&(t.overlay&&t.cross||t.patterns?.[0]===1&&t.patterns[1]===1):
         ATTRIBUTES[t.attribute]&&Number.isInteger(t.value)&&t.value>0)&&
       (t.altCell==null||[0,1].includes(t.altCell))&&(!t.direction||[1,-1].includes(t.direction))&&
       Number.isInteger(t.rotation)&&t.rotation>=0&&t.rotation<4&&Array.isArray(t.patterns)&&t.patterns.length===(t.cross?1:2)&&t.patterns.every(p=>[0,1,2].includes(p)))||
       !saved.board.every(t=>Number.isInteger(t.x)&&Number.isInteger(t.y)&&!overlaps(saved.board.filter(b=>b!==t),t)))throw Error('Invalid save');
     if(!connectedToOrigin(circuitTiles(saved)))throw Error('Disconnected save');
-    if(!analyze(circuitTiles(saved)).valid)throw Error('Incompatible wiring');
+    if(!analyze(circuitTiles(saved),saved.passages).valid)throw Error('Incompatible wiring');
     if(saved.hand){saved.hand.x=Number.isInteger(saved.hand.x)?saved.hand.x:0;saved.hand.y=Number.isInteger(saved.hand.y)?saved.hand.y:0;}
     if(saved.committedAt&&saved.hand)throw Error('Committed ghost');
     fenceTreasure=Number.isSafeInteger(saved.fenceTreasure)&&saved.fenceTreasure>=0?saved.fenceTreasure:0;
@@ -128,6 +161,7 @@ function rememberViewport(){
 }
 function activateWorkspace(index){
  activeKit=index;session=workspaces[index];state=session.state;
+ if(session.adventurer==='Flick'&&state.awaitingCommit)state.passages??=[null,null];
  liftingLoot=false;
  recapStarted=performance.now()-800;
  const view=session.viewport;
@@ -184,62 +218,121 @@ function writeSave(record,backup=false){
   saveFile.write(record,backup);
 }
 function save(){if(replacingSave)return false;bankReturnedQuest();try{writeSave(saveRecord());return true;}catch{toast('Could not save changes on this device.');return false;}}
+const leftHold=$('reserve'),rightHold=leftHold.cloneNode(true);
+rightHold.id='reserveRight';
+leftHold.after(rightHold);
+const holdSlots=[leftHold,rightHold];
 function updateControls(ghostOnly=false){
-  const extra=extraAvailable(state);
-  const bagCount=state.stage==='construction'?kitCount(fence.kits[activeKit],session.adventurer):state.bag.length;
   validGhost=!!state.hand&&legalGhost(state);
+  // Moving the same piece does not change its compatible garden positions.
+  if(state.field?.layout==='garden'&&state.hand){
+    const {board,hand}=state;
+    if(gardenHints?.board!==board||gardenHints.count!==board.length||
+       gardenHints.id!==hand.id||gardenHints.rotation!==hand.rotation){
+      gardenHints={board,count:board.length,id:hand.id,rotation:hand.rotation,tiles:gardenMatches(state)};
+      overlayCache=null;
+    }
+  }else gardenHints=null;
+  if(session.adventurer==='Brock'){
+    const strip=$('soup-strip'),ghost=validGhost?soupRecipe([state.hand])[0]:null;
+    const key=state.board.length+':'+(ghost?ghost.attribute+ghost.value:'');
+    if(strip.board!==state.board||strip.key!==key){
+      strip.board=state.board;strip.key=key;
+      strip.innerHTML=recipeMarkup(ghost);
+    }
+  }
+  docks.hidden=session.adventurer!=='Flick'||!state.awaitingCommit;
+  if(!docks.hidden&&!ghostOnly)paintDocks();
+  const bagCount=state.stage==='construction'?kitCount(fence.kits[activeKit],session.adventurer):state.bag.length;
   preview=validGhost?ghostPreview(state,result):result;
   updateOrigin();
-  gaps=enclosedGaps(state,validGhost?state.hand:null);
+  gaps=state.coins?[]:enclosedGaps(state,validGhost?state.hand:null);
   fillableGaps=session.adventurer==='Pip'&&singletonRemaining(state);
   const locked=!!state.committedAt;
-  const last=!!state.awaitingCommit||(!extra&&!!state.hand&&!state.bag.length);
-  const commit=$('extra-commit');
-  commit.hidden=!extra;
-  commit.disabled=locked||(state.hand?!validGhost:!state.board.length);
-  $('bag-place').classList.toggle('extra-draw',extra);
-  $('bag-place').disabled=questSlot?true:pointer?.source===$('bag-place')?false:locked||(!last&&!extra&&!bagCount&&!state.hand)||(!!state.hand&&!validGhost);
-  $('bag-place').setAttribute('aria-label',last?'Commit final tile':`Bag, ${bagCount} ${bagCount===1?'tile':'tiles'}`);
-  $('bag-place').dataset.mode=last?'place':'bag';
+  const last=!!state.awaitingCommit||(!!state.hand&&!state.bag.length&&!hasHeldTile(state));
   const bag=$('bag-place');
-  bag.querySelector('.bag-count').textContent=extra||last?'':bagCount;
+  const blocked=locked||!!state.hand&&!validGhost;
+  bag.disabled=!!questSlot||(pointer?.source!==bag&&(blocked||holdsFull(state)||(!last&&!bagCount)));
+  const finishBoard=session.adventurer==='Flick'&&last&&!!state.hand;
+  bag.querySelector('.commit-face b').textContent=finishBoard?'PLACE':'COMMIT';
+  bag.setAttribute('aria-label',finishBoard?'Place final tile':last?'Commit final tile':`Bag, ${bagCount} ${bagCount===1?'tile':'tiles'}`);
+  bag.dataset.mode=last?'place':'bag';
+  bag.querySelector('.bag-count').textContent=last?'':bagCount;
   bag.querySelector('strong').textContent='';
   bag.querySelector('.tile-unit').textContent=bagCount===1?'TILE':'TILES';
-  if(extra){
-    const penalty=n=>'Avg Alert +'+glyphValue(100*EXTRA_HEAT_CHANCE*n)+'%';
-    const next=penalty(state.extraDraws+1);
-    commit.querySelector('small').textContent=penalty(state.extraDraws);
-    bag.setAttribute('aria-label','Extra draw, '+next);
-    bag.querySelector('strong').textContent=state.extraPool.length===1?'Blank tile':'Extra draw';
-    bag.querySelector('.extra-risk').textContent=next;
-  }
   $('trash-tile').disabled=locked||!state.hand;
-
+  for(const slot of holdSlots){
+    slot.hidden=session.adventurer!=='Pip';
+    if(slot.hidden)continue;
+    const held=state[slot.id];
+    slot.setAttribute('aria-disabled',String(!!held&&blocked));
+    if(ghostOnly)continue;
+    slot.classList.toggle('occupied',!!held);
+    slot.querySelector('b').textContent=held?'HELD':'HOLD';
+    const side=slot===leftHold?'Left':'Right';
+    slot.setAttribute('aria-label',side+' hold · '+(held?attributeLabel(held.attribute,held.value):'Empty'));
+    if(held){
+      const c=slot.querySelector('canvas').getContext('2d');
+      c.clearRect(0,0,c.canvas.width,c.canvas.height);
+      c.save();c.scale(2,2);
+      drawTile(c,{...held,x:0,y:0,rotation:1},66);
+      c.restore();
+    }
+  }
   if(!ghostOnly)renderQuest();
   $('board').setAttribute('aria-label',`Circuit grid. ${state.hand?'Ghost at '+state.hand.x+', '+state.hand.y+'.':'Cursor at '+cursor.x+', '+cursor.y+'.'}`);
 }
 function refresh(){
-  state=session.state;renderBag();result=analyze(circuitTiles(state));
+  state=session.state;renderBag();result=analyze(circuitTiles(state),state.passages);
   if(workshopComplete(state))state.forecast??=circuitForecast(result.loops,tickSpeed(fence.level),session.adventurer,state);
   constrainView();save();
   traces=result.loops.map(circuitBeats);
   renderCircuitPreview();renderWorkspace();updateControls();
 }
+const bench=document.querySelector('.workbench');
+bench.insertAdjacentHTML('beforeend',resistClock);
+const boardTimer=bench.querySelector('.resist-clock');
+function showResistance(clock,ms){
+ if(!clock)return;
+ const seconds=Math.max(0,Math.ceil(ms/1000));
+ if(clock.seconds===seconds)return;
+ clock.seconds=seconds;
+ clock.hidden=!seconds;
+ if(seconds)clock.querySelector('b').textContent=resistTime(ms);
+}
+function updateResistance(now){
+ const crafting=session.adventurer==='Clover'&&$('venture-view').dataset.mode==='craft';
+ showResistance(boardTimer,crafting?(state.startedAt==null?CLOVER_RESIST_SECONDS*1000:resistanceBudget(state,now)):0);
+ if(questSlot?.resistMs&&questSlot.phase==='questing'){
+  showResistance($('location').querySelector('.resist-clock'),questSlot.resistMs-questSlot.elapsed-Math.max(0,now-questWall));
+ }
+}
+function recipeMarkup(ghost){
+  const icons=soupRecipe(state.board).map(action=>badge(affinityGlyph('Brock',action)));
+  if(ghost)icons.push(badge(affinityGlyph('Brock',ghost),true));
+  return soupLabel+'<div class="preview-sequence">'+icons.join('')+'</div>';
+}
 function renderCircuitPreview(){
   if(!workshopComplete(state))return;
   const {forecast}=state;
-  $('circuits').innerHTML='<div class="preview-loops">'+forecast.order.map((index,rank)=>{
+  const clover=session.adventurer==='Clover';
+  $('compare').classList.toggle('with-resist',clover);
+  const brock=session.adventurer==='Brock';
+  const soup=brock?'<div class="preview-row soup-row">'+recipeMarkup()+'</div>':'';
+  $('circuits').innerHTML='<div class="preview-loops">'+soup+forecast.order.map((index,rank)=>{
     const icons=result.loops[index].rewards.map(reward=>badge(affinityGlyph(session.adventurer,reward)));
+    if(brock&&icons.length)icons.push(badge({attribute:'soup'}));
     return `<div class="preview-row">${loopLabel(rank)}<div class="preview-sequence">${icons.join('')}</div></div>`;
   }).join('')+'</div>';
   const row=(label,data)=>{
     const values=data?[glyphValue(data.totals.sword/6),glyphValue(data.totals.exfil/6),Math.round(data.fatigue*100)+'%']:['—','—','—'];
+    if(clover)values.push(data?.resistMs==null?'—':resistTime(data.resistMs));
     return `<div><strong>${label}</strong>${values.map(value=>'<span>'+value+'</span>').join('')}</div>`;
   };
-  $('compare').innerHTML=`<div><strong>60s Forecast</strong><span>${attributeIcon('sword')} /10s</span><span>${attributeIcon('exfil')} /10s</span><span aria-label="Fatigue"><i>Z<sup>z</sup></i></span></div>`+
+  $('compare').innerHTML=`<div><strong>60s Forecast</strong><span>${attributeIcon('sword')} /10s</span><span>${attributeIcon('exfil')} /10s</span><span aria-label="Fatigue"><i>Z<sup>z</sup></i></span>${clover?`<span aria-label="Fatigue Resist">${resistIcon}</span>`:''}</div>`+
     row('Current',forecast)+row('Previous',fence.previousForecasts?.[session.adventurer]);
 }
-const ends = [[.5,0],[1,.5],[.5,1],[0,.5]];
+const ends = [[.5,0],[1,.5],[.5,1],[0,.5],[.5,.5]];
 function wirePath(c, pair, x, y, size) {
   const [a,b] = pair, [ax,ay] = ends[a], [bx,by] = ends[b];
   c.beginPath(); c.moveTo(x+ax*size,y+ay*size);
@@ -313,6 +406,10 @@ function drawNightshade(c,tile,size,analysis){
   }
  }
  c.scale(.82,.82);
+ drawNightshadeFlower(c,lit);
+ c.restore();
+}
+function drawNightshadeFlower(c,lit=false){
  c.beginPath();
  for(let k=0;k<5;k++){
   const a=k*2*Math.PI/5-Math.PI/2;
@@ -323,25 +420,92 @@ function drawNightshade(c,tile,size,analysis){
   c.bezierCurveTo(...xy(a+.957,12),...xy(a+.937,19),...xy(a+2*Math.PI/5,22));
  }
  c.closePath();c.strokeStyle='#260f2c';c.lineJoin='round';c.lineWidth=5;c.stroke();
- c.fillStyle=lit?'#ffecfb':'#cd76b0';c.fill();
- c.strokeStyle=lit?'#ffaad4':'#ea94c4';c.lineWidth=1.5;c.stroke();
- for(let i=0;i<5;i++){c.rotate(Math.PI*2/5);c.beginPath();c.moveTo(0,-7);c.lineTo(0,-15);c.strokeStyle=lit?'#ff76ba':'#944273';c.lineWidth=2.5;c.stroke()}
- c.beginPath();c.arc(0,0,6.6,0,Math.PI*2);c.fillStyle=lit?'#ffe182':'#f2c88f';c.fill();c.strokeStyle='#471533';c.lineWidth=2.6;c.stroke();c.restore();
+ c.fillStyle=lit?'#ffecfb':'#9651dc';c.fill();
+ c.strokeStyle=lit?'#ffaad4':'#deb3ff';c.lineWidth=1.5;c.stroke();
+ for(let i=0;i<5;i++){c.rotate(Math.PI*2/5);c.beginPath();c.moveTo(0,-7);c.lineTo(0,-15);c.strokeStyle=lit?'#ff76ba':'#582679';c.lineWidth=2.5;c.stroke()}
+ c.beginPath();c.arc(0,0,6.6,0,Math.PI*2);c.fillStyle=lit?'#ffe182':'#ffda52';c.fill();c.strokeStyle='#471533';c.lineWidth=2.6;c.stroke();
+}
+function drawGarden(c,field){
+ for(const t of gardenPads(field,state.board)){
+  c.save();c.translate(t.x*SIZE,t.y*SIZE)
+  c.beginPath();c.roundRect(2,2,SIZE-4,SIZE-4,8);c.fillStyle='#302043';c.fill();c.lineWidth=1;c.strokeStyle='#49365e';c.stroke()
+  const cell=cellsOf(t)[0];
+  for(const pair of cell.pairs){
+   const active=preview.activePorts.has([t.x,t.y,pair[0]].join(','))
+   wirePath(c,pair,0,0,SIZE);c.strokeStyle='#302043';c.lineWidth=8;c.stroke()
+   c.lineWidth=active?4:3;c.strokeStyle=active?'#a8e4c5':'#b5a4c9';c.stroke()
+  }
+  c.restore()
+ }
+ drawGardenVines(c);
+}
+function drawGardenHints(c){
+ for(const t of gardenHints.tiles){
+  if(t.x===state.hand.x&&t.y===state.hand.y)continue
+  const v=t.rotation%2
+  c.save();c.beginPath();c.roundRect(t.x*SIZE+4,t.y*SIZE+4,SIZE*(2-v)-8,SIZE*(1+v)-8,9)
+  c.fillStyle='#57ffba21';c.fill();c.strokeStyle='#91e9c4';c.lineWidth=3;c.setLineDash([8,6]);c.stroke();c.restore()
+ }
+}
+function drawGardenVines(c){
+ c.save();c.translate(-2*SIZE,-2*SIZE)
+ const side=5*SIZE
+ function leaf(x,y,a,w){
+  c.save();c.translate(x,y);c.rotate(a)
+  c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(w*.34,-w*.52,w,0);c.quadraticCurveTo(w*.5,w*.43,0,0)
+  c.fillStyle='#d58ab5';c.fill();c.restore()
+ }
+ for(let j=0;j<4;j++){
+  c.save()
+  for(const sign of [1,-1]){
+   c.save()
+   if(sign<0){c.translate(side,0);c.scale(-1,1)}
+   c.beginPath();c.moveTo(13,16);c.bezierCurveTo(57,2,88,19,142,8);c.quadraticCurveTo(167,3,190,11)
+   c.strokeStyle='#c682ac';c.lineWidth=2.3;c.stroke()
+   for(const args of [[17,15,.37,20],[23,13,-.45,15],[41,11,.47,21],[49,11,-.35,17],[68,12,.29,17],[82,12,-.42,14],[97,12,.25,13],[125,11,-.51,13],[143,8,.45,11],[161,6,.58,9]])leaf(...args)
+   c.restore()
+  }
+  c.restore()
+  c.translate(side,0);c.rotate(Math.PI/2)
+ }
+ for(let j=0;j<4;j++){
+  c.save();c.translate(16,16);c.scale(.77,.77);drawNightshadeFlower(c);c.restore()
+  c.translate(side,0);c.rotate(Math.PI/2)
+ }
+ c.restore()
+}
+const coinFlipMs=460;
+let coinReveal=null;
+function revealCoins(previousLength){
+ if(reducedMotion||session.adventurer!=='Sylvie')return;
+ const tiles=state.board.slice(previousLength).filter(t=>t.coin);
+ if(tiles.length)coinReveal={board:state.board,tiles,start:performance.now()};
+}
+function luckyCoin(c,{x,y}){
+ c.save();c.translate((x+.5)*SIZE,(y+.5)*SIZE);c.scale(SIZE/76,SIZE/76);
+ c.beginPath();c.arc(0,0,29,0,2*Math.PI);
+ c.fillStyle='rgba(255,193,73,.14)';c.fill();
+ c.strokeStyle='rgba(255,212,121,.55)';c.lineWidth=3;c.stroke();
+ c.beginPath();c.moveTo(0,-20);
+ for(const [dx,dy] of [[6,-6],[20,0],[6,6],[0,20],[-6,6],[-20,0],[-6,-6]])c.lineTo(dx,dy);
+ c.closePath();c.fillStyle='rgba(255,219,140,.72)';c.fill();
+ c.restore();
 }
 function drawTile(c, tile, size, analysis = {}, ghost = false, invalid = false, pulse = 0) {
   if(tile.nightshade)return drawNightshade(c,tile,size,analysis);
   const cells = cellsOf(tile), vertical = !tile.cross&&tile.rotation%2;
-  c.save(); c.globalAlpha = ghost ? .91 : 1;
+  c.save(); c.globalAlpha = ghost&&state.field?.layout!=='garden' ? .91 : 1;
   if(analysis.lit?.has(tile.id))pulse=1;
   const active = analysis.enabledTiles?.has(tile.id);
-  const hue = GLYPHS[tile.attribute]?.color;
-  const surface = invalid ? '#73363c' : ghost ? '#286456' : '#283c42';
+  const hue = GLYPHS[tile.attribute]?.color??'#adb9bc';
+  const gardenTile=tile.gardenBonus;
+  const surface = invalid ? '#73363c' : ghost ? '#286456' : gardenTile ? '#45275b' : tile.coin&&tile.attribute!=='rest' ? '#50361d' : '#283c42';
   c.beginPath();
   c.roundRect(tile.x*size+3,tile.y*size+3,(vertical||tile.cross?1:2)*size-6,(vertical?2:1)*size-6,9);
   const background=active?`color-mix(in srgb, ${hue} ${13+16*pulse}%, ${surface})`:surface;
   c.fillStyle = background;
   c.fill();
-  c.strokeStyle='#52696d';
+  c.strokeStyle=gardenTile?'#61427a':'#52696d';
   c.lineWidth=1.3;
   if(ghost){
     c.lineWidth=4;
@@ -356,6 +520,11 @@ function drawTile(c, tile, size, analysis = {}, ghost = false, invalid = false, 
   }
   c.stroke();
   c.shadowBlur=0;
+  if(tile.coin){
+    const rest=tile.attribute==='rest';
+    c.beginPath();c.arc((tile.x+.5)*size,(tile.y+.5)*size,size*.41,0,Math.PI*2);
+    c.fillStyle=rest?'#54636a':'#926526';c.fill();
+  }
   if(!tile.cross){
     c.setLineDash([3,4]);c.strokeStyle='#4b6063';c.lineWidth=1;
     c.beginPath();
@@ -365,6 +534,11 @@ function drawTile(c, tile, size, analysis = {}, ghost = false, invalid = false, 
   }
   for (const cell of cells) {
     const x = (tile.wrap&&cell.x<tile.x?cell.x+WRAP_WIDTH:cell.x)*size, y = cell.y*size, end=longEnd(cell);
+    const station=analysis.stations?.get(cell.x+','+cell.y);
+    if(station&&analysis.stations.size===2){
+      drawPassage(c,station,x+size/2,y+size/2,size,analysis);
+      continue;
+    }
     // Paint secondary first; the dark under-stroke makes overpasses explicit.
     const order = [1-cell.primary, cell.primary];
     for (const i of order) {
@@ -388,6 +562,11 @@ function drawTile(c, tile, size, analysis = {}, ghost = false, invalid = false, 
       const [ex,ey]=ends[p],status=wireState(cell,cell.pairs.findIndex(pair=>pair.includes(p)),analysis);
       c.beginPath();c.arc(x+ex*size,y+ey*size,2.5,0,Math.PI*2);c.fillStyle=strandColor(status);c.fill();
     }
+    if(station){
+      c.save();c.globalAlpha=.65;
+      drawPassage(c,station,x+size/2,y+size/2,size);
+      c.restore();
+    }
     if(end?.flow)arrowhead(c,end,wireState(cell,cell.primary,analysis).active,x,y,size);
   }
   // The shared edge is the tile's exact center and always lies on its long wire.
@@ -404,7 +583,23 @@ function drawTile(c, tile, size, analysis = {}, ghost = false, invalid = false, 
     c.lineWidth=7;c.strokeStyle='#08161c';c.stroke();
     c.lineWidth=4;c.strokeStyle=invalid?'#ff9692':'#effff7';c.stroke();c.restore();
   }
-  if(!tile.blank)drawAttributeBadge(c,tile.attribute,tile.value,bx,by,background,size);
+  if(tile.coin){
+    const rest=tile.attribute==='rest';
+    // A passing trace turns the coin without revealing a future live roll.
+    if(pulse&&!reducedMotion){
+      c.translate(bx,by);c.scale(Math.abs(Math.cos(Math.PI*pulse)),1);c.translate(-bx,-by);
+    }
+    if(rest){
+      c.fillStyle='#e4e9eb';c.font='900 23px system-ui';c.textAlign='center';c.fillText('Zᶻ',bx,by+7);
+    }
+  }
+  if(!tile.blank&&tile.attribute!=='rest'){
+    if(tile.boosted){
+     c.strokeStyle='#ffa6cc';c.lineWidth=3;c.beginPath();
+     c.roundRect(tile.x*size+3,tile.y*size+3,(vertical?1:2)*size-6,(vertical?2:1)*size-6,9);c.stroke();
+    }
+    drawAttributeBadge(c,tile.attribute,tilePower(tile),bx,by,background,size);
+  }
   c.restore();
 }
 let selectedPack=null,packDrag=null,showingTrade=false;
@@ -417,8 +612,8 @@ function renderBag(){
  if(packDrag)endPackDrag({pointerId:packDrag.id},true);
  const banner=$('specialty'),name=adventurerName(activeKit),specialty=specialties[name];
  banner.style.setProperty('--accent',specialty.accent);
- banner.querySelector('strong').textContent=name+' '+specialty.title.replace(/^The /,'the ');
- banner.querySelector('span').innerText=specialty.effect.replace(/ · (?=\+20% )/,'\n');
+ banner.querySelector('strong').textContent=specialty.fullName;
+ banner.querySelector('span').innerText=specialty.kitEffect;
  if(!workshopComplete(state)){
   const packs=state.gear??fence.kits[activeKit].map(id=>kitPack(id,name));
   renderDrawTiles(packs,state.stage==='construction'?null:state.bag,drawTile);
@@ -630,7 +825,7 @@ function wrapping(){
   return state.wrap||(state.stage==='construction'&&session.adventurer==='Willa');
 }
 // Measure in logical board units only when the layout changes, never during a drag.
-const boardControls=document.querySelectorAll('.board-actions,.board-controls,#bag-place,#extra-commit');
+const boardControls=document.querySelectorAll('.board-actions,.board-controls,#bag-place,.hold-slot,#passages');
 let controlBounds=[];
 function measureControls(){
   controlBounds=[];
@@ -658,9 +853,15 @@ function constrainView(){
   updateOrigin();
 }
 function home(){
+  const field=state.field??session.layout;
+  if(field&&width&&height){
+    camera.zoom=field.layout==='garden'
+      ?Math.min((width-50)/(SIZE*7),(height-214)/(SIZE*6.8))
+      :Math.min(1,(width-32)/(SIZE*7),(height-210)/(SIZE*7));
+  }
   const step=SIZE*camera.zoom;
   camera.x=(width-step)/2;
-  camera.y=Math.max(16,(height-step)/2-2*step);
+  camera.y=field?(height-190-step)/2:Math.max(16,(height-step)/2-2*step);
   cursor={x:0,y:0};constrainView();
 }
 function recenter(){
@@ -712,6 +913,8 @@ const renderLesson=lesson&&tutorial.tutorialDialog(drawTile,action=>{
   lessonCheck=0;
   questWalls=tutorial.resumeClocks(questWalls,lesson.pausedAt,Date.now());
   questWall=questWalls[activeKit];
+  const clover=workspaces[adventurers.indexOf('Clover')]?.state;
+  if(clover?.startedAt&&!clover.finishedAt)clover.craftPauseMs=(clover.craftPauseMs??0)+Math.max(0,Date.now()-lesson.pausedAt);
   delete lesson.pausedAt;
   delete lesson.view;
  }
@@ -724,7 +927,7 @@ function presentLesson(now){
  if(showingTrade||lesson.skipped||$('tutorial').open||pointer||packDrag||document.hidden||!$('app-menu').hidden)return;
  const slot=questSlot;
  const since=slot?slot.elapsed+now-questWall:0;
- if(!lesson.current&&!review&&slot&&(since-slot.panicAt<5000||since-slot.capturedAt<2000||since-slot.clearedAt<2000))return;
+ if(!lesson.current&&!review&&slot&&tutorial.scenePending(slot,since))return;
  const id=tutorial.nextLesson(lesson,{view:currentView,mode:$('venture-view').dataset.mode,
   placed:state.board.length,loops:result.loops.length,ready:workshopComplete(state),slot,
   loot:lesson.banked||Object.keys(fence.haul).length,equipment:currentView==='venture'&&state.stage==='construction'&&spares(fence).length,
@@ -750,8 +953,9 @@ function syncBoardMap({x,y,zoom}) {
 }
 function drawFrame(time) {
   const clockNow=lesson?.pausedAt??Date.now();syncQuest(clockNow);
+  if(currentView==='venture'&&!rosterOpen)updateResistance(clockNow);
   if(lesson&&!lesson.skipped&&!commitPhase&&!fence.pendingRewards&&!$('title-screen').open&&clockNow>=lessonCheck){
-    lessonCheck=clockNow+100;presentLesson(clockNow);
+    lessonCheck=clockNow+tutorial.lessonTiming.check;presentLesson(clockNow);
   }
   claimHideoutLevels();
   if(fence.pendingRewards)presentUnlock();
@@ -802,8 +1006,31 @@ function drawPlacedBoard(ctx,dpr){
   ctx.stroke();
   ctx.restore();
   ctx.save();ctx.translate(camera.x,camera.y);ctx.scale(camera.zoom,camera.zoom);
-  const field=state.field??(session.adventurer==='Vesper'&&state.stage==='construction'?PINWHEEL:null);
-  if(field){
+  if(session.adventurer==='Brock'){
+    ctx.save();
+    ctx.fillStyle='#a565322b';ctx.strokeStyle='#ffc07177';ctx.lineWidth=2;ctx.setLineDash([6,5]);
+    for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
+      if(!soupTarget(x,y))continue;
+      ctx.beginPath();ctx.roundRect(x*SIZE+4,y*SIZE+4,SIZE-8,SIZE-8,12);
+      ctx.fill();ctx.stroke();
+      if(potImage.naturalWidth){
+        ctx.globalAlpha=.5;ctx.drawImage(potImage,x*SIZE+11,y*SIZE+10,54,54);ctx.globalAlpha=1;
+      }
+    }
+    ctx.restore();
+  }
+  const field=state.field??(session.adventurer==='Vesper'&&state.stage==='construction'?session.layout:null);
+  for(const {x,y,dx,dy} of field?.slots??[]){
+   ctx.save();
+   ctx.fillStyle='#70355299';ctx.strokeStyle='#ffa6cc';ctx.lineWidth=3;ctx.setLineDash([9,6]);
+   ctx.beginPath();ctx.roundRect(x*SIZE+3,y*SIZE+3,(1+dx)*SIZE-6,(1+dy)*SIZE-6,10);
+   ctx.fill();ctx.stroke();ctx.setLineDash([]);
+   ctx.translate((x+.5+dx/2)*SIZE,(y+.5+dy/2)*SIZE);
+   drawNightshadeFlower(ctx);
+   ctx.restore();
+  }
+  if(field?.layout==='garden')drawGarden(ctx,field);
+  else if(field){
     for(const cross of crossingsInView(field,left,top,right,bottom)){
       drawTile(ctx,cross,SIZE,preview);
     }
@@ -817,13 +1044,17 @@ function drawPlacedBoard(ctx,dpr){
       ctx.save();ctx.lineWidth=2;ctx.strokeStyle='#8bc7bd';ctx.setLineDash([9,7]);
       ctx.beginPath();ctx.moveTo(-4*SIZE,top*SIZE);ctx.lineTo(-4*SIZE,bottom*SIZE);ctx.stroke();ctx.restore();
     }
-    for(const tile of state.board)drawTile(ctx,visibleTile(tile),SIZE,preview);
+    for(const tile of state.board)if(!coinReveal?.tiles.includes(tile))drawTile(ctx,visibleTile(tile),SIZE,preview);
     ctx.restore();
   }
   ctx.restore();
   return {...camera,preview,dpr,first,last,repeat,visibleTile};
 }
 function drawBoard(time){
+  const flip=coinReveal?Math.max(0,time-coinReveal.start)/coinFlipMs:1;
+  if(coinReveal&&(flip>=1||coinReveal.board!==state.board)){
+    coinReveal=null;boardCache=null;
+  }
   const dpr=(window.devicePixelRatio||1)*frame.scale;
   const dirty=!boardCache||boardCache.preview!==preview||boardCache.dpr!==dpr||
     boardCache.x!==camera.x||boardCache.y!==camera.y||boardCache.zoom!==camera.zoom;
@@ -831,30 +1062,31 @@ function drawBoard(time){
   const {first,last,repeat,visibleTile}=boardCache;
   const focus=!state.hand&&!state.committedAt&&canvas.matches(':focus-visible');
   const animated=tracing&&!reducedMotion&&traces.length>0;
-  if(!dirty&&!animated&&overlayCache&&overlayCache.hand===state.hand&&overlayCache.focus===focus&&
+  if(!dirty&&!animated&&!coinReveal&&overlayCache&&overlayCache.hand===state.hand&&overlayCache.focus===focus&&
      overlayCache.x===cursor.x&&overlayCache.y===cursor.y)return;
   overlayCache={hand:state.hand,focus,x:cursor.x,y:cursor.y};
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,width,height);
   ctx.save();ctx.translate(camera.x,camera.y);ctx.scale(camera.zoom,camera.zoom);
   const bubbles=[], dots=[], pulses=new Map();
-  const tickMs=circuitTickMs(result.loops,tickSpeed(fence.level),session.adventurer);
+  const tickMs=circuitTickMs(tickSpeed(fence.level));
   if(lastTraceFrame!==undefined&&!lesson?.current)traceBeat+=(time-lastTraceFrame)/tickMs;
   lastTraceFrame=time;
-  if(animated) for(const beats of traces) {
+  if(animated&&!preview.passages&&!coinReveal) for(const beats of traces) {
     const beat=beats[Math.floor(traceBeat)%beats.length];
     if(!beat)continue;
     const {reward,segments}=beat;
+    if(!segments.length)continue;
     const fraction=traceBeat%1,progress=fraction*segments.length,t=progress%1;
     const {from:[x,y,a],to:[,,b],nightshade}=segments[Math.floor(progress)],[ax,ay]=ends[a],[bx,by]=ends[b];
-    if(reward){
+    if(reward&&reward.attribute!=='rest'){
       const [rx,ry,port]=segments[0].from,[dx,dy]=ends[port];
       const age=fraction*tickMs;
       bubbles.push({reward,x:(rx+dx)*SIZE,y:(ry+dy)*SIZE,age:Math.max(age,bubbleDuration*fraction)});
       const pulse=Math.max(0,1-age/Math.min(320,tickMs));
       if(pulse>0)pulses.set(reward.id,Math.max(pulses.get(reward.id)||0,pulse));
     }
-    const straight=(a+2)%4===b;
+    const straight=a===4||b===4||(a+2)%4===b;
     const u=1-t;
     function position(start,end){
       if(straight)return u*start+t*end;
@@ -866,6 +1098,16 @@ function drawBoard(time){
   for(let copy=first;copy<=last;copy++){
     ctx.save();ctx.translate(copy*WRAP_WIDTH*SIZE,0);
     for(const gap of gaps)drawGap(ctx,gap);
+    for(const coin of preview.coins??[])luckyCoin(ctx,coin);
+    if(coinReveal)for(const tile of coinReveal.tiles){
+      const x=(tile.x+.5)*SIZE,y=(tile.y+.5)*SIZE;
+      ctx.save();ctx.translate(x,y-10*Math.sin(Math.PI*flip));
+      ctx.scale(Math.max(.045,Math.abs(Math.cos(Math.PI*flip))),1);
+      ctx.translate(-x,-y);
+      if(flip<.5)luckyCoin(ctx,tile);
+      else drawTile(ctx,tile,SIZE,preview);
+      ctx.restore();
+    }
     if(pulses.size)for(const tile of state.board){
       const pulse=pulses.get(tile.id);
       if(pulse)drawTile(ctx,visibleTile(tile),SIZE,preview,false,false,pulse);
@@ -873,8 +1115,25 @@ function drawBoard(time){
     for(const [px,py] of dots){
       ctx.beginPath();ctx.arc(px,py,4,0,Math.PI*2);ctx.fillStyle='#f1ffe5';ctx.shadowColor='#a8e4c5';ctx.shadowBlur=9;ctx.fill();ctx.shadowBlur=0;
     }
-    if(!state.board.length)drawStartMarker(ctx,validGhost);
-    if(state.hand)drawTile(ctx,visibleTile(state.hand),SIZE,preview,true,!validGhost);
+    if(gardenHints)drawGardenHints(ctx);
+    if(!state.board.length&&!state.field&&!session.layout)drawStartMarker(ctx,validGhost);
+    if(preview.broken?.length){
+      ctx.save();ctx.lineWidth=4;ctx.strokeStyle='#ff736d';ctx.setLineDash([7,6]);
+      for(const loop of preview.broken)for(const beat of circuitBeats(loop)){
+        for(const {from:[x,y,a],to:[,,b]} of beat.segments){
+          wirePath(ctx,[a,b],x*SIZE,y*SIZE,SIZE);ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+    if(pointer?.mode==='passage'&&pointer.moved&&!pointer.back){
+      const {site,index,next}=pointer,x=site.x*SIZE,y=site.y*SIZE;
+      ctx.save();
+      if(!next){ctx.globalAlpha=.75;drawPassage(ctx,{...site,index},x+SIZE/2,y+SIZE/2,SIZE);}
+      ctx.strokeStyle=next?'#afffda':'#ff736d';ctx.lineWidth=3;ctx.setLineDash([6,4]);
+      ctx.strokeRect(x+3,y+3,SIZE-6,SIZE-6);ctx.restore();
+    }
+    if(state.hand)drawTile(ctx,visibleTile(validGhost?slotTile(state.field,state.hand):state.hand),SIZE,preview,true,!validGhost);
     else if(focus){ctx.strokeStyle='#a8e4c5';ctx.lineWidth=2;ctx.strokeRect((repeat?wrapX(cursor.x):cursor.x)*SIZE+3,cursor.y*SIZE+3,SIZE-6,SIZE-6);}
     bubbles.forEach(drawBonusBubble);
     ctx.restore();
@@ -890,6 +1149,7 @@ function commitTransition(phase){
   board.inert=phase==='rolling';
   board.classList.toggle('deploying',phase==='embarking');
   $('adventure-detail').classList.toggle('deploying',phase==='embarking');
+  board.style.setProperty('--coin-delay',phase==='rolling'&&coinReveal?coinFlipMs+'ms':'0ms');
   board.classList.toggle('rolling',phase==='rolling');
   $('craft-preview').classList.toggle('unrolling',phase==='unrolling');
 }
@@ -911,8 +1171,10 @@ for(const event of ['pointerdown','keydown','visibilitychange']){
   document.addEventListener(event,finishTransition,true);
 }
 function place(){
+  const length=state.board.length;
   if(pointer||!placeGhost(session))return;
-  if(!reducedMotion)commitTransition('rolling');
+  revealCoins(length);
+  if(!reducedMotion&&workshopComplete(state))commitTransition('rolling');
   refresh();
   if(workshopComplete(state))setView('venture');
 }
@@ -920,7 +1182,7 @@ function undo(){cancelPointer();if(undoWorkshop(session)){state.hand=limitTile(s
 function beginBoard(e){
   if(e.button!==0||document.querySelector('dialog[open]'))return;
   if(pointer){
-    if(pointer.source!==canvas||!pointer.touch||pointer.pair||e.pointerType!=='touch')return;
+    if(pointer.mode==='passage'||pointer.source!==canvas||!pointer.touch||pointer.pair||e.pointerType!=='touch')return;
     canvas.setPointerCapture(e.pointerId);
     pointer.mode='pinch';
     pointer.pair={id:e.pointerId,lastX:e.clientX,lastY:e.clientY};
@@ -928,6 +1190,8 @@ function beginBoard(e){
     return;
   }
   canvas.focus({preventScroll:true});const cell=eventCell(e);cursor=cell;
+  const index=state.awaitingCommit?state.passages?.findIndex(s=>s&&s.x===cell.x&&s.y===cell.y):-1;
+  if(index>=0)return beginPassage(e,index);
   const ghost=state.hand&&contains(state.hand,cell);
   if(ghost&&state.wrap)state.hand.x+=WRAP_WIDTH*Math.round((cell.x-state.hand.x)/WRAP_WIDTH);
   const mode=ghost?'ghost':'pan';
@@ -936,9 +1200,11 @@ function beginBoard(e){
 }
 function beginBag(e){
   const source=e.currentTarget;
-  if(e.button!==0||pointer||source.disabled||state.committedAt||(state.hand&&!legalGhost(state)))return;
+  if(e.button!==0||pointer||source.disabled||state.committedAt)return;
+  const reserve=holdSlots.includes(source);
+  if((reserve&&!state[source.id])||(state.hand&&!legalGhost(state)))return;
   // The gesture that draws the last tile must never commit it too.
-  const mode=source.dataset.mode==='place'?'commit':'bag';
+  const mode=reserve?'reserve':source.dataset.mode==='place'?'commit':'bag';
   pointer={id:e.pointerId,source,mode,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false};
   source.setPointerCapture(e.pointerId);
 }
@@ -949,12 +1215,15 @@ function resetCommitDrag(g){
   g.source.classList.remove('commit-ready');
   g.source.parentElement.style.removeProperty('--commit-lift');
 }
-function drawAt(position){
+function drawAt(position,holdKey){
  if(questSlot)return false;
  const stash=state.stage==='construction'&&session.adventurer==='Sylvie'?spares(fence):[];
- if(!drawNextTile(session,fence.kits[activeKit],position,Math.random,stash))return false;
+ const length=state.board.length;
+ const drawn=holdKey?drawReserve(session,position,holdKey):drawNextTile(session,fence.kits[activeKit],position,Math.random,stash);
+ if(!drawn)return false;
  if(lesson?.awaitingFirstDraw)delete lesson.awaitingFirstDraw;
  state=session.state;
+ revealCoins(length);
  state.hand=limitTile(state.hand);
  return true;
 }
@@ -971,17 +1240,30 @@ function movePinch(e,g){
   const mid=localPoint((g.lastX+b.lastX)/2,(g.lastY+b.lastY)/2,g.rect,frame.scale);
   zoom(distance()/old,mid.x,mid.y);
 }
+function holdTarget(e){
+ if(session.adventurer!=='Pip')return;
+ return holdSlots.find(slot=>{
+   if(state[slot.id])return false;
+   const r=slot.getBoundingClientRect();
+   return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+ });
+}
 function movePointer(e){
   if(pointer?.pair)return movePinch(e,pointer);
   if(!pointer||pointer.id!==e.pointerId)return;
   const g=pointer,dx=e.clientX-g.x,dy=e.clientY-g.y;
   if(Math.hypot(dx,dy)>8)g.moved=true;
-  if(g.mode==='bag'&&!reducedMotion)g.source.style.translate='0 '+Math.max(-35,Math.min(0,dy/frame.scale*.45))+'px';
+  if(g.mode==='passage'){
+    if(g.moved)movePassage(g,e);
+    return;
+  }
+  const pulling=g.mode==='bag'||g.mode==='reserve';
+  if(pulling&&!reducedMotion)g.source.style.translate='0 '+Math.max(-35,Math.min(0,dy/frame.scale*.45))+'px';
   if(g.mode==='commit'){
     g.source.classList.toggle('commit-ready',overBoard(g,e));
     g.source.parentElement.style.setProperty('--commit-lift',Math.max(-90,Math.min(0,dy/frame.scale))+'px');
-  }else if(g.mode==='bag'&&overBoard(g,e)){
-    if(drawAt(eventCell(e))){
+  }else if(pulling&&overBoard(g,e)){
+    if(drawAt(eventCell(e),g.mode==='reserve'?g.source.id:null)){
       const lift=g.source.style.translate;
       g.source.style.translate='';
       if(!reducedMotion)g.source.animate([{translate:lift},{translate:'0 6px',offset:.67},{translate:'0 0'}],{duration:270});
@@ -989,6 +1271,8 @@ function movePointer(e){
       refresh();
     }
   } else if(g.mode==='ghost'&&g.moved){
+    const target=holdTarget(e);
+    for(const slot of holdSlots)slot.classList.toggle('receiving',slot===target);
     const cell=eventCell(e),candidate=limitTile({...state.hand,x:cell.x-g.offset.x,y:cell.y-g.offset.y});
     if(candidate.x!==state.hand.x||candidate.y!==state.hand.y){if(!g.recorded){remember(session);g.recorded=true;}state.hand=candidate;save();updateControls(true);}
   } else if(g.mode==='pan'&&g.moved){camera.x+=(e.clientX-g.lastX)/frame.scale;camera.y+=(e.clientY-g.lastY)/frame.scale;constrainView();}
@@ -1005,11 +1289,24 @@ function endPointer(e){
   if(!pointer||pointer.id!==e.pointerId)return;
   const g=pointer;pointer=null;g.source.style.translate='';
   if(g.source.hasPointerCapture(e.pointerId))g.source.releasePointerCapture(e.pointerId);
+  if(g.mode==='passage'){
+    if(g.moved)movePassage(g,e);
+    else if(g.source===canvas){
+      const site=state.passages[g.index];
+      g.next=passagePreview(state,result,g.index,{...site,rotation:(site.rotation+1)%4});
+    }
+    if(g.next)state.passages=g.next.passages;
+    boardCache=null;refresh();
+    return;
+  }
   if(g.mode==='commit'){
     resetCommitDrag(g);
     if(overBoard(g,e))place();
     return;
   }
+  for(const slot of holdSlots)slot.classList.remove('receiving');
+  const target=g.mode==='ghost'&&g.moved&&holdTarget(e);
+  if(target&&storeReserve(session,target.id)){refresh();return;}
   if(g.mode==='ghost'&&!g.moved&&!g.drawn){rotate({x:state.hand.x+g.offset.x,y:state.hand.y+g.offset.y});}
   else if(g.mode==='ghost'){save();updateControls(true);}
   else if(g.mode==='pan'&&g.moved)save();
@@ -1017,14 +1314,54 @@ function endPointer(e){
 function cancelPointer(){
   if(!pointer)return;
   const g=pointer;pointer=null;g.source.style.translate='';
+  for(const slot of holdSlots)slot.classList.remove('receiving');
+  if(g.mode==='passage')boardCache=null;
   if(g.mode==='commit')resetCommitDrag(g);
   if(g.pair&&canvas.hasPointerCapture(g.pair.id))canvas.releasePointerCapture(g.pair.id);
   if(g.id!==undefined&&g.source?.hasPointerCapture(g.id))g.source.releasePointerCapture(g.id);
   save();updateControls();
 }
+const docks=$('passages');
+function paintDocks(){
+ for(const [index,button] of Array.from(docks.children).entries()){
+   const site=state.passages[index];
+   const away=!!site||(pointer?.mode==='passage'&&pointer.index===index&&pointer.moved);
+   button.classList.toggle('away',away);
+   const c=button.firstChild.getContext('2d');
+   c.clearRect(0,0,168,168);
+   drawPassage(c,{index,rotation:site?.rotation??0},84,84,168);
+ }
+}
+function beginPassage(e,index){
+ if(pointer||e.button!==0||!state.awaitingCommit||!state.passages)return;
+ const source=e.currentTarget;
+ if(source!==canvas&&state.passages[index])return;
+ pointer={id:e.pointerId,source,mode:'passage',index,x:e.clientX,y:e.clientY};
+ source.setPointerCapture(e.pointerId);
+}
+function movePassage(g,e){
+ const rect=docks.getBoundingClientRect();
+ const back=e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom;
+ const {x,y}=eventCell(e);
+ if(g.site?.x===x&&g.site.y===y&&g.back===back)return;
+ g.site={x,y,rotation:state.passages[g.index]?.rotation??0};
+ g.back=back;
+ g.next=back||inBoard(e)?passagePreview(state,result,g.index,back?null:g.site):null;
+ preview=g.next??result;
+ boardCache=null;
+ paintDocks();
+}
+for(let i=0;i<2;i++){
+ const button=document.createElement('button'),picture=document.createElement('canvas');
+ button.setAttribute('aria-label','Secret Passage '+(i+1));
+ picture.width=picture.height=168;
+ button.append(picture);
+ button.addEventListener('pointerdown',e=>beginPassage(e,i));
+ docks.append(button);
+}
 canvas.addEventListener('pointerdown',beginBoard);
-$('bag-place').addEventListener('pointerdown',beginBag);
-for(const element of [canvas,$('bag-place')]){
+for(const element of [$('bag-place'),...holdSlots])element.addEventListener('pointerdown',beginBag);
+for(const element of [canvas,$('bag-place'),...holdSlots,...docks.children]){
   element.addEventListener('pointermove',movePointer);
   element.addEventListener('pointerup',endPointer);
   for(const event of ['pointercancel','lostpointercapture']){
@@ -1082,7 +1419,6 @@ $('trash-tile').onclick=()=>{
   if(workshopComplete(state))setView('venture');
   else $('bag-place').focus({preventScroll:true});
 };
-$('extra-commit').onclick=place;
 $('origin').onclick=recenter;$('zoom-in').onclick=()=>zoom(1.2);$('zoom-out').onclick=()=>zoom(1/1.2);
 function confirm(title,action,description){closeMenu();cancelPointer();$('confirm-title').textContent=title;$('confirm-description').textContent=description??(title.startsWith('Abandon')?'This frees the quest slot. Your workshop stays intact.':'This replaces only the workshop. Your quest slot continues unchanged.');confirmAction=action;$('confirm-dialog').showModal();}
 $('cancel-confirm').onclick=()=>$('confirm-dialog').close();$('accept-confirm').onclick=()=>{$('confirm-dialog').close();confirmAction();};
@@ -1124,12 +1460,32 @@ function startTunedSave(draft){
     location.reload();
   },'This replaces your circuits, assignments, packs, Haul and Hideout progress with a fresh game using these settings.');
 }
+function switchCharacterTest(reset=false){
+ if(inspecting)return;
+ if(!save())return;
+ const switchMode=()=>{
+  try{
+   if(reset){
+    const next=characterTestFence();
+    writeSave({...freshState(next.kits[0]),fence:next,lesson:{skipped:true},tuning,saveId:crypto.randomUUID()},true);
+   }
+   if(!testing||reset)sessionStorage.setItem(TEST_KEY,'on');
+   else sessionStorage.removeItem(TEST_KEY);
+   replacingSave=true;
+   location.reload();
+  }catch{toast('Could not change test saves.');}
+ };
+ if(reset)confirm('Reset character test?',switchMode,'Only the character test save will be replaced.');
+ else switchMode();
+}
 $('tuning-sheet').onload=()=>{
   $('tuning-sheet').contentWindow.connectGame?.(DEFAULT_TUNING,tuning,startTunedSave,()=>{
     const now=Date.now();
     syncQuest(now);
-    return playtestData(completedRuns,questSlots,questWalls,lesson?.pausedAt??now);
-  },fence.prestige,fence.level);
+    const data=playtestData(completedRuns,questSlots,questWalls,lesson?.pausedAt??now);
+    if(testing)data.characterTest=true;
+    return data;
+  },fence.prestige,fence.level,{testing,switchCharacterTest,drawTile});
 };
 function renderGuide(section){
  const seen=new Set();
@@ -1144,7 +1500,7 @@ function renderGuide(section){
  }
  for(const button of $('guide-sections').children)button.setAttribute('aria-pressed',String(button.dataset.guide===section));
  $('guide-list').innerHTML=guideRows(section,fence,seen);
- if(section==='packs')drawGuideTiles($('guide-list'),drawTile);
+ if(section==='tiles')drawGuideTiles($('guide-list'),drawTile);
  $('guide-list').scrollTop=0;
 }
 for(const button of $('guide-sections').children)button.onclick=()=>renderGuide(button.dataset.guide);
@@ -1152,7 +1508,7 @@ function renderMenuScreen(){
  if($('help-dialog').open)renderGuide($('guide-sections').querySelector('[aria-pressed=true]').dataset.guide);
  const scene=$('campfire'),count=String(fence.kits.length);
  if(!$('title-screen').open)return;
- $('title-level').textContent='Lv '+glyphValue(fence.level)+' Hideout';
+ $('title-level').textContent=(testing?'Character Test · ':'')+'Lv '+glyphValue(fence.level)+' Hideout';
  $('title-treasure').textContent=glyphValue(fenceTreasure)+' Treasure Reclaimed';
  if(scene.dataset.crew!==count){
   scene.innerHTML=campfire(fence.kits.length);
@@ -1165,8 +1521,8 @@ for(const [button,dialog] of [['open-help','help-dialog'],['open-title','title-s
   $(dialog).showModal();
   renderMenuScreen();
  };
- $(dialog).onclose=()=>$('menu-toggle').focus();
 }
+$('help-dialog').onclose=()=>$('menu-toggle').focus();
 $('open-tuning').onclick=()=>{
   closeMenu();
   cancelPointer();
@@ -1195,6 +1551,8 @@ function renderWorkspaceSections(){
 }
 guarded('start',()=>{
  session.crafting=true;
+ if(session.adventurer==='Vesper')session.layout=nightshadeField();
+ boardCache=null;
  renderQuest();resize();home();
  $('board').focus({preventScroll:true});
 });
@@ -1245,6 +1603,7 @@ function renderDetails(){
  updateCraftHalo();
  const view=$('venture-view'),prepared=workshopComplete(state)&&commitPhase!=='rolling';
  const mode=rosterOpen?'roster':questSlot||session.recap?'away':prepared?'ready':session.crafting||state.stage==='puzzle'?'craft':'home';
+ $('soup-strip').hidden=mode!=='craft'||session.adventurer!=='Brock';
  const homeView=mode==='home'&&currentView==='venture';
  const parent=homeView?view:$('outfit-view');
  if($('bag-builder').parentNode!==parent)parent.append($('bag-builder'));
@@ -1321,7 +1680,7 @@ $('close-results').onclick=()=>{
  renderQuest();resize();
 };
 $('show-fence').onclick=()=>setView('outfit');
-const soloCrew=()=>fence.prestige===1;
+const soloCrew=()=>fence.kits.length===1;
 $('show-quest').onclick=()=>{rosterOpen=!soloCrew();setView('venture');};
 $('show-grand').onclick=()=>setView('grand');
 const viewTabs=['show-fence','show-quest','show-grand'];
@@ -1394,8 +1753,15 @@ guarded('prestige',()=>{
  replacingSave=true;
  location.reload();
 });
+const coinMiss='<span class="rest-beat coin-face" aria-label="Coin miss"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M5 5L23 23M23 5L5 23" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg></span>';
+const coinStar='<span class="rest-beat coin-face coin-star" aria-label="Coin hit"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 0L20 12L32 16L20 20L16 32L12 20L0 16L12 12Z" fill="currentColor"/></svg></span>';
+const coinTurn=`<span class="coin-turn" aria-label="Flipping coin"><span aria-hidden="true">${coinStar}${coinMiss}</span></span>`;
 function badge(action,dim=false){
-  return `<span class="bonus-chip ${action.attribute}${dim?' dim':''}" aria-label="${attributeLabel(action.attribute,action.value)}">${attributeBadge(action.attribute,action.value)}</span>`;
+  if(action.coinFace==='turning')return coinTurn;
+  if(action.attribute==='rest'&&action.coin)return coinMiss;
+  if(action.attribute==='soup')return '<span class="bonus-chip" aria-label="Stir"><span class="soup-step">'+cauldron+'</span></span>';
+  if(action.attribute==='rest')return '<span class="rest-beat" aria-label="Rest"><span>Z<sup>z</sup></span></span>';
+  return `<span class="bonus-chip ${action.attribute}${action.coin?' coin-face':''}${dim?' dim':''}" aria-label="${attributeLabel(action.attribute,action.value)}">${attributeBadge(action.attribute,action.value,action.coin)}</span>`;
 }
 function loopLabel(index){return `<div class="loop-label" aria-label="Loop ${index+1}"><span aria-hidden="true">LOOP</span><b aria-hidden="true">${index+1}</b></div>`;}
 const questLoopRanks=new WeakMap();
@@ -1426,21 +1792,41 @@ const fatigueMarkup=(value,index)=>`<span class="fatigue" role="img" aria-label=
 // Keep each step's SVG while it travels across the playhead. Only new or
 // corrected forecasts (e.g. after a fortress clear) need new badge content.
 let trackRows=[],trackRanks,trackStart=1;
+function renderSoupTrack(loop,future,fortress){
+  const row=$('soup-track'),strip=row.querySelector('.beat-strip');
+  row.querySelector('[data-fatigue]').textContent=glyphValue(loop.laps);
+  const past=loop.recent;
+  const markup=[...past,...future].map(a=>'<span class="beat">'+
+    badge(a??{attribute:'rest'},a?.attribute==='exfil'&&!fortress)+'</span>').join('');
+  if(strip.markup!==markup){strip.innerHTML=markup;strip.markup=markup;}
+  // Rest between cells. Only a spent stir moves this strip.
+  const x=-56*past.length;
+  strip.style.transform='translateX('+x+'px)';
+  if(!reducedMotion&&loop.steps===strip.steps+1){
+    strip.animate([{transform:'translateX('+(x+56)+'px)'},{transform:strip.style.transform}],{duration:230,easing:'ease-out'});
+  }
+  strip.steps=loop.steps;
+}
 function renderTracks(q){
   const ranks=loopRanks(q);
   if(trackRanks!==ranks){
     trackRanks=ranks;
     const windowMarkup='<div class="track-window"><div class="playhead"></div><div class="beat-strip"></div></div>';
     const ruler='<div class="track-ruler"><div class="track-label-spacer">Step</div>'+windowMarkup+'</div>';
-    $('quest-tracks').innerHTML=ruler+ranks.map(({index,rank})=>
+    const soup=q.adventurer==='Brock'?'<div id="soup-track" class="track-row soup-row"><div class="track-loop">'+soupLabel+
+      fatigueMarkup(0,'soup')+'</div>'+windowMarkup+'</div>':'';
+    $('quest-tracks').innerHTML=soup+ruler+ranks.map(({index,rank})=>
       `<div class="track-row"><div class="track-loop">${loopLabel(rank)}${fatigueMarkup(q.loops[index].laps,index)}</div>${windowMarkup}</div>`
     ).join('');
-    trackRows=Array.from($('quest-tracks').children,(row,i)=>({
+    trackRows=Array.from($('quest-tracks').querySelectorAll(':scope > :not(#soup-track)'),(row,i)=>({
       strip:row.querySelector('.beat-strip'),counter:row.querySelector('[data-fatigue]'),
       index:ranks[i-1]?.index,cells:new Map()
     }));
   }
-  const tracks=trackWindow(q);
+  const future=[];
+  const tracks=trackWindow(q,24,future);
+  const soup=q.loops.at(-1);
+  if(soup?.soup)renderSoupTrack(soup,future,inFortress(q));
   const start=q.history?.[0]?.tick??q.tick+1,end=q.tick+24;
   // Keep the outgoing step in the moving strip until it clears the left edge.
   trackStart=!reducedMotion&&trackRows[0].cells.has(start-1)?start-1:start;
@@ -1470,12 +1856,18 @@ function renderTracks(q){
       if(!counter)continue;
       const action=tracks.get(tick)?.[index];
       const dim=action?.attribute==='exfil'&&!fortress;
-      const key=action?action.attribute+':'+action.value+':'+dim:action===null?'rest':'empty';
+      const key=action?.coinFace==='turning'?'turning':(action?action.attribute+':'+action.value+':'+dim+':'+!!action.coin:action===null?'rest':'empty');
       if(cell.stepKey===key)continue;
+      const settling=cell.stepKey==='turning'&&action?.coin&&key!=='turning';
       cell.stepKey=key;
       cell.innerHTML=action?badge(action,dim):action===null
         ? '<span class="rest-beat" aria-label="Rest"><span aria-hidden="true">Z<sup>z</sup></span></span>'
         : '<span class="empty-beat" aria-hidden="true"></span>';
+      if(settling&&!reducedMotion){
+        const face=cell.firstElementChild;
+        face.style.setProperty('--settle-time',Math.min(360,q.nextTickMs*.8)+'ms');
+        face.classList.add('coin-settle');
+      }
     }
   }
   animateTracks();
@@ -1508,11 +1900,10 @@ function renderFocusedQuest(){
   const now=lesson?.pausedAt??Date.now();
   const stage=q&&questStage(q);
   if(q){
-   const heist=q.assignment==='heist',target=heist&&nextPressGem(fence,questSlots);
-   const status={home:'Home',decision:'Gem captured',clearing:'Secured',hiding:'In Hiding',returning:'Returning'}[q.phase]??(heist?'Current Gem':stage.boss?'Keep':'Village');
-   $('location').innerHTML='<strong>'+(heist?'Grand Heist':'<span>Loot Patrol'+(isSpooked(q)?' <span class="spooked-label">· Spooked</span>':'')+'</span><span><span class="level-prefix">Lv</span>'+glyphValue(q.level)+'</span>')+'</strong>'+status;
-   $('quest-detail').classList.toggle('heist',heist);
-   if(heist)$('assignment').innerHTML='<span>'+(q.bankedGems?'Secured':q.lostGems?'Lost':'At risk')+'<b>'+gem()+(q.bankedGems??q.lostGems??q.gems)+'</b></span>'+(q.phase==='decision'&&target?'<span>Next Gem<b>'+attributeIcon('sword')+glyphValue(target.target)+'</b></span>':'');
+   const next=q.phase==='decision'?nextPressGem(fence,questSlots):null;
+   const location=$('location'),markup=adventureLocation(q,stage,next);
+   if(location._markup!==markup){location.innerHTML=markup;location._markup=markup;}
+   $('quest-detail').classList.toggle('heist',q.assignment==='heist');
   }
   updateVentureProgress(q,stage);
   if(!q?.loops.length||q.phase!=='questing')slotExpanded=false;
@@ -1560,7 +1951,7 @@ function portraitStatus(slot,index,detail=false){
  }else if(detail)return '';
  else if(label==='Ready'){
   label='Prepared';
-  if(!preparedCounts.has(board.state))preparedCounts.set(board.state,analyze(circuitTiles(board.state)).loops.length);
+  if(!preparedCounts.has(board.state))preparedCounts.set(board.state,analyze(circuitTiles(board.state),board.state.passages).loops.length);
   value='<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" d="M21 10a9 9 0 1 0 0 5M15 10h6V4"/></svg>'+preparedCounts.get(board.state);
  }else if(label==='Crafting')value='<svg viewBox="0 0 24 24"><rect x="1" y="6" width="22" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 6v12" stroke="currentColor"/></svg>'+board.state.board.length;
  else label='Home';
@@ -1679,7 +2070,7 @@ function applyTrade(next,treasure){
 }
 setInterval(syncQuest,50);
 
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{type:'module'}).catch(()=>toast('Offline mode is unavailable in this browser.'));
+if(!fixture&&'serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{type:'module'}).catch(()=>toast('Offline mode is unavailable in this browser.'));
 const controlObserver=new ResizeObserver(()=>{if(canvas.clientWidth){measureControls();constrainView();}});
 for(const el of boardControls)controlObserver.observe(el);
 window.addEventListener('framechange',resize);new ResizeObserver(resize).observe(canvas);refresh();
@@ -1727,4 +2118,8 @@ async function launch(){
  title.querySelector('button').focus({preventScroll:true});
 }
 launch();
+if(inspecting){
+ const {installReview}=await import('../tools/crew-frame.js');
+ installReview({drawTile,setView,selectQuest,renderGuide});
+}
 requestAnimationFrame(drawFrame);

@@ -1,23 +1,26 @@
+import {soupRecipe} from './engine.js';
 import {encounter,CARRY_LIMIT,sealedCredit,challenge,SET_SIZE,roundPoints,RUSH_COST,tuning} from './progression.js';
 
-import {affinities,AFFINITY_BONUS,BROCK_HEAT_BONUS} from './unlocks.js';
+import {affinities,AFFINITY_BONUS,PASSAGE_BONUS,WRAPPED_LOOP_BONUS,CLOVER_RESIST_SECONDS} from './unlocks.js';
 
 export const TICK_MS = 1000;
-export const RETURN_MS=30000;
+export const RETURN_MS=30000; // Build 31 return trips already underway
+export const HIDING_MS=30000,TRAVEL_PER_LEVEL=3000;
 export const heatCapacity=level=>30*(1+tuning.heatGrowth/100)**(level-1);
 const baseHeat=q=>q.encounter?.capacity??heatCapacity(1+(q.skipped||0)+Math.floor(q.defeated/SET_SIZE));
 export const maxHeat=baseHeat;
 export const carryLimit=q=>q.adventurer==='Bramble'?4:CARRY_LIMIT;
-export const returnDuration=q=>q.adventurer==='Bramble'?0:RETURN_MS;
+export const returnDuration=q=>q.adventurer==='Bramble'?0:
+ q.travelMs??(q.phase==='returning'||q.phase==='home'?RETURN_MS:(q.level??1)*TRAVEL_PER_LEVEL);
 export const heatRate=q=>baseHeat(q)/tuning.heatSeconds;
 export const SPRINT_TICK_MS = TICK_MS/2;
-export const EXTRA_HEAT_CHANCE = .05;
-export function ventureSpeed(adventurer,loops,base){
-  if(adventurer==='Clover'){
-    const active=loops.filter(loop=>(loop.rewards??loop.actions).length).length;
-    return base*1.1**Math.max(0,active-1);
-  }
-  return base;
+// A saved expedition carries its original budget for deterministic replays.
+// A committed board freezes the crafting clock, even across reloads.
+export function resistanceBudget(rules,now=Date.now()){
+ if(rules.resistMs!=null)return rules.resistMs;
+ if(rules.startedAt==null)return 0;
+ const used=(rules.finishedAt??now)-rules.startedAt-(rules.craftPauseMs??0);
+ return Math.max(0,CLOVER_RESIST_SECONDS*1000-Math.max(0,used));
 }
 
 // Preserve the fraction of the current wait, including Rush, on a Fence upgrade.
@@ -27,7 +30,6 @@ export function setQuestSpeed(quest,speed){
     quest.run={...quest.run,speeds:[...quest.run.speeds,{tick:quest.tick,gameSpeed:speed}]};
   }
   quest.gameSpeed=speed;
-  speed=ventureSpeed(quest.adventurer,quest.loops,speed);
   const ratio=(quest.speed??1)/speed;
   quest.nextTickMs=(quest.nextTickMs??TICK_MS)*ratio;
   quest.speed=speed;
@@ -35,7 +37,6 @@ export function setQuestSpeed(quest,speed){
 }
 
 export const inFortress=q=>!!q?.expedition&&q.phase==='questing'&&(q.encounter?.boss??(q.defeated%SET_SIZE===SET_SIZE-1));
-const clearedFortress=q=>q.skipped+Math.floor(q.defeated/SET_SIZE);
 export const showingCapture=q=>q?.phase==='decision'||q?.phase==='clearing';
 export function ventureProgress(q,stage){
  if(showingCapture(q))return {kind:'fortress',fraction:1};
@@ -44,7 +45,7 @@ export function ventureProgress(q,stage){
   return {kind:stage.boss?'fortress':'sneak',fraction:q.damage/stage.target};
  }
  if(q?.phase==='returning'||q?.phase==='hiding'){
-  return {kind:'exfil',fraction:1-q.remaining/RETURN_MS};
+  return {kind:'exfil',fraction:1-q.remaining/(q.phase==='hiding'?HIDING_MS:returnDuration(q))};
  }
  return null;
 }
@@ -61,8 +62,7 @@ export function pendingHeat(q,ms){
 function heatDue(q){
  if(!inFortress(q))return Infinity;
  const time=Math.max(0,(maxHeat(q)-q.heat)*1000/heatRate(q));
- const roll=q.extraDraws?(q.nextRollAt??1000)-q.fortressMs:Infinity;
- return q.stunMs+Math.min(time,roll);
+ return q.stunMs+time;
 }
 // Numeric object keys enumerate in ascending order. Sell the lowest first.
 export function limitHaul(q){
@@ -80,7 +80,7 @@ export function limitHaul(q){
 }
 function startHiding(q){
  q.phase='hiding';
- q.remaining=RETURN_MS;
+ q.remaining=HIDING_MS;
  q.resumeTickMs=q.nextTickMs;
  q.nextTickMs=TICK_MS;
  q.lastActions=[];
@@ -93,15 +93,7 @@ function advanceClock(q,ms,cover=0){
  const active=Math.max(0,ms-q.stunMs);
  q.stunMs=Math.max(0,q.stunMs-ms);
  q.fortressMs+=active;
- let added=active*heatRate(q)/1000;
- if(q.extraDraws&&q.fortressMs+1e-6>=(q.nextRollAt??1000)){
-  const second=(q.nextRollAt??1000)/1000;
-  for(let i=0;i<q.extraDraws;i++){
-   if(ventureRoll(q.seed,second,i,'alert-'+q.defeated)<EXTRA_HEAT_CHANCE)added+=heatRate(q);
-  }
-  q.nextRollAt=(second+1)*1000;
- }
- const before=q.heat+added;
+ const before=q.heat+active*heatRate(q)/1000;
  q.heat=Math.max(0,before-cover);
  q.lastCoverRemoved=before-q.heat;
  if(q.run)q.run.coverRemoved+=q.lastCoverRemoved;
@@ -110,13 +102,12 @@ function advanceClock(q,ms,cover=0){
    q.alertAt=q.elapsed;
    if(q.assignment==='heist'){
      q.lostGems=q.gems;q.gems=0;q.panicAt=q.elapsed;startHiding(q);
-   }else if(q.adventurer==='Sylvie')beginExfil(q);
-   else startHiding(q);
+   }else startHiding(q);
  }
 }
 
-// A fixed roll per activation keeps previews, replay and live play identical.
-// Include both the loop and cell so shared cells roll independently per loop.
+// A fixed roll per activation keeps replay and live play identical.
+// The same coin visited by two loops rolls independently on each.
 export function ventureRoll(seed,tick,index,key){
   let h=(seed^Math.imul(tick,0x9e3779b1)^Math.imul(index+1,0x85ebca6b))>>>0;
   for(let i=0;i<key.length;i++)h=Math.imul(h^key.charCodeAt(i),16777619);
@@ -126,12 +117,29 @@ export function ventureRoll(seed,tick,index,key){
 }
 export function startQuest(analysis,speed=1,adventurer='Bramble',rules={}) {
   const gameSpeed=speed;
-  speed=ventureSpeed(adventurer,analysis.loops,speed);
+  const brock=adventurer==='Brock';
+  const addSoup=brock&&!analysis.recorded;
+  function newLoop(actions,startPort,soup=false){
+    if(addSoup&&!soup&&actions.length&&actions.at(-1).attribute!=='soup'){
+      actions.push({attribute:'soup',value:0});
+    }
+    return {
+      actions,index:0,laps:0,wait:0,lastIndex:null,multiplier:1,
+      protection:actions.filter(a=>a.attribute==='riposte'&&!a.coin).length,
+      ...(startPort!=null?{startPort}:{}),
+      ...(soup?{soup:true,steps:0,recent:[]}:{}),
+    };
+  }
+  const loops=analysis.loops.map(l=>newLoop(structuredClone(l.rewards),l.startPort,l.soup));
+  // Replay and forecast can already contain the completed recipe.
+  if(addSoup&&!loops.at(-1)?.soup){
+    const recipe=soupRecipe(rules.board);
+    if(recipe.length)loops.push(newLoop(recipe,null,true));
+  }
   return {
-    gameSpeed,
-    extraDraws:adventurer==='Sylvie'?rules.extraDraws??0:0,
+    gameSpeed,resistMs:adventurer==='Clover'?resistanceBudget(rules):0,
     seed:rules.seed??0,adventurer,phase:'questing',tick:0,defeated:0,damage:0,haul:{},treasure:0,spoils:0,secured:0,remaining:0,sprint:0,speed,nextTickMs:TICK_MS/speed,
-    loops:analysis.loops.map(loop=>({actions:structuredClone(loop.rewards),protection:loop.rewards.filter(a=>a.attribute==='riposte').length,sharedCells:adventurer==='Flick'?[...(loop.sharedCells??[])]:[],startPort:loop.startPort,index:0,laps:0,wait:0,lastIndex:null,multiplier:1})),
+    loops,...(brock?{stirs:0}:{}),
     lastActions:[],lastEffects:{attack:0,exfil:0,sprint:0},
   };
 }
@@ -147,13 +155,15 @@ export function scoreKey(key){
 }
 
 // Keep pack values and stored actions unmodified. Round only the resolved beat.
-function affinityPower(owner,{attribute,value}){
+function affinityPower(owner,{attribute,value,wrapped,passage}){
+  if(passage && owner==='Flick')value=value*(100+PASSAGE_BONUS)/100;
+  if(wrapped && owner==='Willa')value=value*(100+WRAPPED_LOOP_BONUS)/100;
   return affinities[owner]===attribute?value*(100+AFFINITY_BONUS)/100:value;
 }
 export function affinityGlyph(owner,action){
   return {...action,value:roundPoints(affinityPower(owner,action))};
 }
-function resolveAction(loop,raw,finishing,sneakMultiplier,owner){
+function resolveAction(loop,raw,finishing,owner){
   const action=applyBonus(loop,raw);
   const key=action.attribute;
   let power=affinityPower(owner,action);
@@ -170,7 +180,6 @@ function resolveAction(loop,raw,finishing,sneakMultiplier,owner){
     loop.panache=0;
   }
   if(key==='swipe'&&finishing)power*=3;
-  if(attackGlyph(key))power*=sneakMultiplier;
   power=roundPoints(power);
   if(key==='focus')loop.focus={percent:power};
   return power;
@@ -202,8 +211,9 @@ export function tickQuest(q){
   if(q.phase!=='questing')return true;
  }
  const ms=q.nextTickMs;
- const {stage,attack,swipe,distract}=advanceLoops(q);
+ const {stage,attack,distract,coinMisses}=advanceLoops(q);
  const step={tick:q.tick,actions:q.lastActions};
+ if(coinMisses)step.coinMisses=coinMisses;
  q.history??=[];
  if(q.history.length===5)q.history.shift();
  q.history.push(step);
@@ -228,14 +238,13 @@ export function tickQuest(q){
    if(!stage.boss)q.run.firstVillageMs??=q.elapsed;
    else q.run.firstKeepMs??=q.elapsed;
  }
- step.finds=[stage.boss?q.level:q.level-1];
- if(swipe)step.finds.push(q.level);
- for(const level of step.finds)q.haul[level]=(q.haul[level]??0)+1;
- q.earned=(q.earned??0)+step.finds.length;
- q.treasure+=step.finds.length;
+ const level=stage.boss?q.level:q.level-1;
+ step.finds=[level];
+ q.haul[level]=(q.haul[level]??0)+1;
+ q.earned=(q.earned??0)+1;
+ q.treasure++;
  limitHaul(q);
  q.damage=q.heat=q.stunMs=q.fortressMs=0;
- delete q.nextRollAt;
  if(q.alertAt!=null)startHiding(q);
  else q.encounter=encounter(q.level,!stage.boss);
  return true;
@@ -245,47 +254,69 @@ export function questStage(quest){
   return quest.encounter??challenge(quest.defeated+(quest.skipped||0)*SET_SIZE);
 }
 
-// All loops see the same Heat at the step boundary, before any Cover.
-function stepHeat(q){
-  return pendingHeat(q,q.nextTickMs);
+function coinHit(q,action,index){
+  if(action.attribute==='rest')return false;
+  q.visits??={};
+  const count=q.visits[action.id]??0;
+  q.visits[action.id]=count+1;
+  if(q.forecasting)return (count+action.ordinal)%2===0;
+  return ventureRoll(q.seed,q.tick+1,index,action.id)<.5;
 }
 
-// Advance the loops together without deciding a challenge, Panic or recovery.
-export function advanceLoops(quest,beatHeat=stepHeat(quest)) {
-  const sneakMultiplier=beatHeat&&quest.adventurer==='Brock'
-    ?1+BROCK_HEAT_BONUS/100*(beatHeat/maxHeat(quest)):1;
+export function advanceLoops(quest) {
+  const resisting=quest.resistMs>0&&(quest.elapsed??0)+quest.nextTickMs<=quest.resistMs+1e-6;
+  if(!quest.expedition&&quest.resistMs)quest.elapsed=(quest.elapsed??0)+quest.nextTickMs;
   const fast=quest.sprint>=RUSH_COST;
   quest.sprint=roundPoints(quest.sprint-(fast?RUSH_COST:0));
   quest.nextTickMs=(fast?SPRINT_TICK_MS:TICK_MS)/(quest.speed??1);
   const stage=questStage(quest);
-  let attack=0,exfil=0,sprint=0,panache=0,panacheSources,distract=0,swipe=false;
+  let attack=0,exfil=0,sprint=0,panache=0,panacheSources,distract=0;
   quest.lastCoverRemoved=0;
   quest.lastActions=[];
+  let coinMisses;
   quest.loops.forEach((loop,i)=>{
     if(!loop.actions.length)return;
+    // The recipe is always last. Spend at most one stir, even on a rest.
+    if(loop.soup){
+      if(!quest.stirs)return;
+      quest.stirs--;
+      loop.steps++;
+      if(!quest.forecasting){
+        loop.recent.push(null);
+        if(loop.recent.length>5)loop.recent.shift();
+      }
+    }
     if(loop.wait>0){
       loop.wait--;
-      for(const cell of loop.sharedCells??[]){
-        if(ventureRoll(quest.seed,quest.tick+1,i,cell)<.25&&loop.wait>0)loop.wait--;
-      }
       return;
     }
     const index=loop.index,action=loop.actions[index],key=action.attribute;
-    const value=resolveAction(loop,action,quest.damage>stage.target*.75,sneakMultiplier,quest.adventurer);
-    loop.lastIndex=index;
-    quest.lastActions.push({loop:i,index,value});
-    if(attackGlyph(key))attack+=value;
-    if(key==='distract')distract+=value;
-    if(key==='swipe'&&value>0)swipe=true;
-    if(key==='panache'){
-      panache+=value;
-      panacheSources??=new Map();
-      panacheSources.set(loop,value);
-    }
-    if(key==='exfil')exfil+=value;
-    if(key==='sprint')sprint+=value;
+    if(!action.coin||coinHit(quest,action,i)){
+      if(action.coin&&key==='riposte')loop.coinProtection=(loop.coinProtection??0)+1;
+      if(key==='soup'&&quest.loops.at(-1)?.soup)quest.stirs++;
+      const value=key==='soup'?0:resolveAction(loop,action,quest.damage>stage.target*.75,quest.adventurer);
+      if(loop.soup&&!quest.forecasting)loop.recent[loop.recent.length-1]={attribute:key,value};
+      loop.lastIndex=index;
+      quest.lastActions.push({loop:i,index,value});
+      if(attackGlyph(key))attack+=value;
+      if(key==='distract')distract+=value;
+      if(key==='panache'){
+        panache+=value;
+        panacheSources??=new Map();
+        panacheSources.set(loop,value);
+      }
+      if(key==='exfil')exfil+=value;
+      if(key==='sprint')sprint+=value;
+    }else (coinMisses??=[]).push(i);
     loop.index++;
-    if(loop.index===loop.actions.length){loop.index=0;loop.laps++;loop.wait=Math.max(0,loop.laps-(loop.protection??0));}
+    if(loop.index===loop.actions.length){
+      loop.index=0;
+      // Each loop skips its first, third, ... increase. No catch-up on expiry.
+      if(resisting)loop.resistedLastLap=!loop.resistedLastLap;
+      if(!resisting||!loop.resistedLastLap)loop.laps++;
+      loop.wait=Math.max(0,loop.laps-(loop.protection??0)-(loop.coinProtection??0));
+      delete loop.coinProtection;
+    }
   });
   // Simultaneous sources boost one another, never themselves, starting next tick.
   if(panache)for(const loop of quest.loops){
@@ -295,7 +326,7 @@ export function advanceLoops(quest,beatHeat=stepHeat(quest)) {
   quest.lastEffects={attack:roundPoints(attack),exfil:roundPoints(exfil),sprint:roundPoints(sprint)};
   quest.tick++;
   quest.sprint=roundPoints(quest.sprint+sprint);
-  return {stage,attack,sprint,swipe,distract};
+  return {stage,attack,sprint,distract,coinMisses};
 }
 
 export function beginExfil(q,partialMs=0,secured=false){
@@ -305,7 +336,7 @@ export function beginExfil(q,partialMs=0,secured=false){
  // The winning CLEAR can delay travel but never extends the run.
  q.returnAt??=q.elapsed;
  q.returnTick=q.tick;
- q.remaining=returnDuration(q);
+ q.remaining=q.travelMs=returnDuration(q);
  q.phase='returning';
  if(!q.remaining)finishWait(q,0);
  q.nextTickMs=TICK_MS;
@@ -315,13 +346,13 @@ export function beginExfil(q,partialMs=0,secured=false){
 }
 function idleTicks(quest){
   if(quest.phase!=='questing')return 0;
-  const active=quest.loops.filter(l=>l.actions.length);
-  if(active.some(l=>l.wait>0&&l.sharedCells?.length))return 0;
+  if(quest.stirs)return 0;
+  const active=quest.loops.filter(l=>!l.soup&&l.actions.length);
   return active.length?Math.min(...active.map(l=>l.wait)):Infinity;
 }
 function skipIdle(quest,count){
   const stock=Math.floor(quest.sprint/RUSH_COST);
-  quest.loops.filter(l=>l.actions.length).forEach(l=>l.wait-=count);
+  quest.loops.filter(l=>!l.soup&&l.actions.length).forEach(l=>l.wait-=count);
   quest.tick+=count;quest.sprint=roundPoints(quest.sprint-RUSH_COST*Math.min(stock,count));
   quest.nextTickMs=(stock>=count?SPRINT_TICK_MS:TICK_MS)/(quest.speed??1);
   quest.lastCoverRemoved=0;
