@@ -2,7 +2,7 @@ import {roundPoints} from './progression.js';
 import { ventureRoll, resistanceBudget, affinityGlyph, scoreKey, applyBonus, advanceLoops, startQuest, tickQuest, TICK_MS } from './quest.js';
 // Crafting has no running quest. Each beat travels from one award to the
 // next, including both halves of a long wire and any empty cells in between.
-export function circuitBeats({path,rewards,nightshades=[]}){
+export function circuitBeats({path,rewards}){
   const segments=[];
   for(let i=0;i<path.length;i+=2){
     const from=path[i].split(',').map(Number),to=path[i+1].split(',').map(Number);
@@ -10,7 +10,7 @@ export function circuitBeats({path,rewards,nightshades=[]}){
     if(from[0]!==to[0]||from[1]!==to[1]){
       segments.push({from,to:[from[0],from[1],4],entry:path[i]},
         {from:[to[0],to[1],4],to,entry:path[i+1]});
-    }else segments.push({from,to,entry:path[i],nightshade:nightshades.includes(from[0]+','+from[1])});
+    }else segments.push({from,to,entry:path[i]});
   }
   if(!rewards.length)return segments.map(segment=>({segments:[segment]}));
   const entries=new Map();

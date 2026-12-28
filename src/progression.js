@@ -3,10 +3,10 @@ import {featureLevels} from './unlocks.js';
 export const SET_SIZE=2;
 export const EXFIL_COST=10;
 export const RUSH_COST=10;
-const fortressDefaults={heatSeconds:10,heatGrowth:45,coverGrowth:40};
-const economyDefaults={sealedPercent:120,goalPercent:100,goalGrowth:120};
+const fortressDefaults={heatSeconds:10,heatGrowth:45,coverGrowth:30};
+const economyDefaults={goalPercent:100};
 export const DEFAULT_TUNING=Object.freeze({
- target:200,difficulty:45,increase:100,base:10,growth:40,...economyDefaults,...fortressDefaults
+ target:200,difficulty:45,increase:40,base:10,growth:30,...economyDefaults,...fortressDefaults
 });
 export let tuning=DEFAULT_TUNING;
 export let BASE_SNEAK=tuning.base;
@@ -21,7 +21,7 @@ export function validateTuning(values){
     const value=optional&&values?.[key]===undefined?DEFAULT_TUNING[key]:values?.[key];
     const range={
       target:[1,100000],base:[1,100000],heatSeconds:[1,120],
-      sealedPercent:[25,500],goalPercent:[10,500],increase:[0,300],goalGrowth:[0,300]
+      goalPercent:[10,500],increase:[0,300]
     }[key]??[0,Object.hasOwn(fortressDefaults,key)?100:50];
     const growth=['growth','difficulty','increase'].includes(key);
     if(!Number.isFinite(value)||(!growth&&!Number.isInteger(value))||value<range[0]||value>range[1])return null;
@@ -68,9 +68,9 @@ export function wireMultiplier({direction,altCell}){
 }
 export const roundPoints=Math.round;
 export const CARRY_LIMIT=5;
-export const referenceValue=(level,cycle=1)=>10*(1+tuning.increase/100)**level*2**(cycle-1);
+export const referenceValue=(level,cycle=1)=>10*(1+tuning.increase/100)**level*3**Math.max(0,cycle-2);
 // Blind Invest, Forge and Patrol overflow round once per unopened pack.
-export const sealedCredit=(level,cycle=1)=>Math.max(1,roundPoints(referenceValue(level,cycle)*tuning.sealedPercent/100));
+export const sealedCredit=(level,cycle=1)=>Math.max(1,roundPoints(referenceValue(level,cycle)*meanPrice));
 
 const signatureShares={riposte:10,swipe:10,distract:10,focus:15,panache:15};
 // Each cell pairing rolls once, except double crosses get two signature slots.
@@ -109,12 +109,19 @@ export const RARITIES={
   exceptional:{until:1,   share:[60,70], power:190, premium:190},
 };
 
-export const packPowerLevel=(level,cycle=1)=>level+cycle-1;
+const meanPrice=Object.values(RARITIES).reduce((total,r,i,all)=>
+ total+(r.until-(all[i-1]?.until??0))*r.premium/100,0);
 
-export function rollPack(id,level,random=Math.random,{tier,discovery=1,powerCycle=discovery}={}){
+
+function qualityRoll(roll,gap){
+  const weights=[55,30,12,3].map((w,i)=>w*1.05**(gap*i));
+  let remaining=roll*weights.reduce((sum,w)=>sum+w,0);
+  return Object.keys(RARITIES).find((_,i)=>(remaining-=weights[i])<0)??'exceptional';
+}
+export function rollPack(id,level,random=Math.random,{tier,discovery=1,smithy=level}={}){
   const integer=([min,max])=>min+Math.floor(random()*(max-min+1));
   const roll=random();
-  const rarity=tier??Object.keys(RARITIES).find(key=>roll<RARITIES[key].until);
+  const rarity=tier??qualityRoll(roll,smithy-level);
   const signatureType=rollSignature(level,random(),discovery);
   const supportType=rollSupport(signatureType,random());
   const signatureShape=signatureShapes[Math.floor(random()*signatureShapes.length)];
@@ -126,20 +133,21 @@ export function rollPack(id,level,random=Math.random,{tier,discovery=1,powerCycl
   const supports=integer(SUPPORT_COPIES);
   // Keep the original budget for pricing. Split boosted power before rounding glyphs.
   const share=integer(rule.share);
-  const signaturePower=budget*rule.power*share/10000;
-  const supportPower=budget*rule.power*(100-share)/(10000*supports);
-  const tiles=designTiles(packPowerLevel(level,powerCycle),signatureType,signatureShape,supportType,supportShape,
+  const power=100+(rule.power-100)*1.1**(smithy-level);
+  const signaturePower=budget*power*share/10000;
+  const supportPower=budget*power*(100-share)/(10000*supports);
+  const tiles=designTiles(level,signatureType,signatureShape,supportType,supportShape,
     supports,signaturePower,supportPower,wiring);
   return {id,level,rarity,budget,tiles};
 }
 
 // Starter patterns keep their original allocation and copy counts.
-export function buildPack(id,level,signatureType,signatureShape,supportType,supportShape,supportPower=2,wiring=null,cycle=1){
+export function buildPack(id,level,signatureType,signatureShape,supportType,supportShape,supportPower=2,wiring=null){
   if((utilitySignature(signatureType)&&supportType!=='sword')||
      supportShape===4||!['sword','exfil','sprint'].includes(supportType)||
      !(supportPower===2||(supportPower===1&&supportType==='sword')))throw Error('Invalid support design');
   const supports=supportPower===1?4:3;
-  return {id,level,tiles:designTiles(packPowerLevel(level,cycle),signatureType,signatureShape,supportType,supportShape,
+  return {id,level,tiles:designTiles(level,signatureType,signatureShape,supportType,supportShape,
     supports,40-supports*supportPower*5,supportPower*5,wiring)};
 }
 
@@ -168,25 +176,28 @@ function designTiles(level,signatureType,signatureShape,supportType,supportShape
     // Store the final face value so draws, short entries and reloads never
     // reapply the wiring premium.
     const value=Math.max(1,roundPoints(base*wireMultiplier(wire)));
-    return {patterns,attribute,value,rotation:0,...wire};
+    return {patterns,attribute,value,rawValue:base*wireMultiplier(wire),allocation:scale*wireMultiplier(wire),rotation:0,...wire};
   }
   const signature=design(signatureType,signaturePower,true,signatureShape),support=design(supportType,supportPower,false,supportShape);
   return [signature,...Array.from({length:supports},()=>structuredClone(support))];
 }
 
-// Access grows more slowly than the first Gem's Sneak and Alert requirements.
-const gemBaseLevel=prestige=>prestige===1?5:13+10*(prestige-2);
-export const heistUnlockLevel=prestige=>prestige===1?5:12+9*(prestige-2);
-export function gemEncounter(prestige,occupied=0){
-  const level=gemBaseLevel(prestige);
-  return {...encounter(level,true,occupied),index:occupied};
+export const heistGoal=crew=>crew===1?1:3*crew-1;
+export const heistUnlockLevel=prestige=>prestige===1?4:5*prestige;
+export function gemEncounter(prestige,index=0,facilities,characterTest=false){
+  if(characterTest)return {...encounter(5,true,index),index};
+  const level=heistUnlockLevel(prestige);
+  const keep=encounter(level,true,0,facilities);
+  const village=encounter(level+index,false,0,facilities);
+  return {...keep,target:keep.target+(prestige===1?1:2)*village.target,index};
 }
 
-// Patrol encounters and Heist reservations share the same baseline.
-// An occupied slot only changes the next Gem, never an active challenge.
-export function encounter(level,boss,occupied=0){
+export function encounter(level,boss,occupied=0,facilities){
   const multiplier=1.1**occupied;
-  const raw=tuning.target*(boss?2.5:1)*(1+tuning.difficulty/100)**(level-1)*multiplier;
+  const raw=tuning.target*(boss?2.5:1)*(1+tuning.difficulty/100)**(level-1)*multiplier*
+    (facilities?1.1**(level-facilities[Number(boss)]):1);
+  const base=30*(1+tuning.heatGrowth/100)**(level-1)*multiplier;
   return {level,boss,index:Number(boss),target:Math.ceil(raw-raw*Number.EPSILON),
-    capacity:30*(1+tuning.heatGrowth/100)**(level-1)*multiplier};
+    capacity:facilities?base*1.1**(facilities[2]-level):base,
+    ...(facilities?{baseCapacity:base}:{})};
 }

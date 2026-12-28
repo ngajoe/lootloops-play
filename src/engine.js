@@ -76,10 +76,8 @@ export function longEnd(cell) {
 // Each mark identifies a bidirectional link. The second disc starts opposite
 // the first, so an unrotated pair preserves travel direction.
 export const passageMarks=[[0,2,1,3],[1,3,0,2]];
-// Saved slot boards used a boolean for the original 20% bonus.
-export function tilePower(tile,percent=100){
-  const bonus=tile.gardenBonus??(tile.boosted?20:0);
-  return Math.round(tile.value*(bonus?100+bonus:percent)/100);
+export function tilePower(tile){
+  return Math.round(tile.value*(100+(tile.gardenBonus??0))/100);
 }
 export function analyze(board,passages=[]) {
   const cells=board.flatMap(cellsOf);
@@ -157,13 +155,6 @@ export function analyze(board,passages=[]) {
   for(const key of inside.keys())if(!across.has(key))walk(key);
   for(const key of inside.keys())walk(key);
   loops.sort((a,b)=>{const [ax,ay]=a.startPort.split(',').map(Number),[bx,by]=b.startPort.split(',').map(Number);return ay-by||ax-bx;});
-  // Only saved pinwheel boards have Nightshade cells. New boards boost
-  // individual matching tiles and need no per-cell ownership analysis.
-  const flowers=board.filter(t=>t.nightshade);
-  for(const loop of loops){
-    loop.nightshades=flowers.filter(t=>[0,1,2,3].some(p=>loop.ports.has(portKey(t.x,t.y,p))))
-      .map(t=>t.x+','+t.y);
-  }
   // Resolve the gate across ALL loops before awarding any entries. A long wire
   // can enable short wires in its own circuit or in completely separate ones.
   const enabledTiles = new Set(board.filter(tile => {
@@ -173,9 +164,6 @@ export function analyze(board,passages=[]) {
     return activePorts.has(portKey(c.x, c.y, (1 + tile.rotation) % 4));
   }).map(tile => tile.id));
   for (const loop of loops) {
-    // Snapshot whole glyph power once per entry. The same domino can pay
-    // different values on different loops, so never modify the physical tile.
-    const percent=100+20*loop.nightshades.length;
     loop.path.forEach((key, i) => {
       const [x, y, port] = key.split(',').map(Number);
       const [px, py] = loop.path[(i + loop.path.length - 1) % loop.path.length].split(',').map(Number);
@@ -187,7 +175,7 @@ export function analyze(board,passages=[]) {
       // edge is still part of the long wire on an overlaid cell.
       const long=links.has(key)?port===(1+cell.index*2+cell.tile.rotation)%4:cell.pairs[cell.primary].includes(port);
       const wire = cell.tile.cross?'cross':long ? 'long' : 'short';
-      const value=tilePower(cell.tile,percent);
+      const value=tilePower(cell.tile);
       loop.rewards.push({ id: cell.tile.id, attribute: cell.tile.attribute, value, wire, entryPort: key,
         ...(loop.wrapped?{wrapped:true}:{}),
         ...(loop.passage?{passage:true}:{}),

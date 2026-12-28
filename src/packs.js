@@ -55,7 +55,19 @@ export function registerPacks(packs){acquired.clear();for(const p of packs)acqui
 export const packById=id=>PACKS.find(p=>p.id===id)||acquired.get(id);
 export function defaultLoadout(){return [1,2,3,4,5];}
 export const KIT_SIZE=5;
-export const kitPack=packById;
+// Apply earned power only to copies. Boosts have their own point increments.
+export function kitPack(id,owner,personalLevel=0){
+ return poweredPack(packById(id),personalLevel);
+}
+export function poweredPack(pack,personalLevel){
+ if(!personalLevel)return pack;
+ return {...pack,tiles:pack.tiles.map(t=>{
+  const interval={sprint:10,focus:5,panache:5}[t.attribute];
+  const value=interval?(t.rawValue??t.value)+Math.floor(personalLevel/interval)*(t.allocation??1):
+    (t.rawValue??t.value)*1.1**personalLevel;
+  return {...t,value:Math.max(1,Math.round(value))};
+ })};
+}
 export function averagePackLevel(ids){
  return ids.reduce((sum,id)=>sum+(packById(id).level??1),0)/ids.length;
 }
@@ -72,8 +84,8 @@ export function swapPack(state,id,slot){
  state.packIds[slot]=id;return true;
 }
 export const packTileId=(id,i)=>`pack-${id}-tile-${i}`;
-export function bagFromPacks(ids,random=Math.random,owner){
- const tiles=ids.flatMap(id=>kitPack(id,owner).tiles.map((t,i)=>({...structuredClone(t),id:packTileId(id,i)})));
+export function bagFromPacks(ids,random=Math.random,owner,personalLevel){
+ const tiles=ids.flatMap(id=>kitPack(id,owner,personalLevel).tiles.map((t,i)=>({...structuredClone(t),id:packTileId(id,i)})));
  for(let i=tiles.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[tiles[i],tiles[j]]=[tiles[j],tiles[i]];}
  return tiles;
 }

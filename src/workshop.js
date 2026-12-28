@@ -9,8 +9,8 @@ export function startPuzzle(session,random=Math.random,stash=[]){
  if(state.stage!=='construction'||!validLoadout(state.packIds,session.adventurer))return false;
  state.startedAt=Date.now();
  // A completed puzzle can outlive the kit used to build it.
- state.gear=structuredClone(state.packIds.map(id=>kitPack(id,session.adventurer)));
- state.bag=bagFromPacks(state.packIds,random,session.adventurer);
+ state.gear=structuredClone(state.packIds.map(id=>kitPack(id,session.adventurer,state.personalLevel)));
+ state.bag=bagFromPacks(state.packIds,random,session.adventurer,state.personalLevel);
  if(session.adventurer==='Vesper')state.field??=nightshadeField(random);
  if(session.adventurer==='Sylvie'){
   state.seed=Math.floor(random()*2**32);

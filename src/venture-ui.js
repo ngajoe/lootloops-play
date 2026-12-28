@@ -115,21 +115,18 @@ export function updateMeter(host,q,partial){
  view.fill.style.transform=`scaleX(${Math.max(0,Math.min(1,progress))})`;
 }
 
-const lock='<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#ffe2a0" stroke="#271d18" stroke-width="1.5"/><path d="M7 9V7a3 3 0 0 1 6 0v2" stroke="#382712" stroke-width="2" fill="none"/><rect x="5" y="8" width="10" height="7" rx="1.5" fill="#382712"/></svg>';
 function levels(haul){
  return Object.entries(haul).reverse().flatMap(([level,n])=>Array(Math.min(n,CARRY_LIMIT)).fill(Number(level))).slice(0,CARRY_LIMIT);
 }
 
 export function ventureReadout(summary,reduced){
- let run,previousTick,previousEarned,slots,amount,loss,label,panic,warnings=[];
+ let run,previousTick,previousEarned,slots,amount,label;
  function init(q){
   summary.innerHTML=`<div class="carry">${'<span class="cargo"></span>'.repeat(carryLimit(q))}<em></em>
-   <span class="spoils">${attributeIcon('treasure')}<b></b><strong hidden>−50%</strong></span></div><div class="stage-line"></div>`;
+   <span class="spoils">${attributeIcon('treasure')}<b></b></span></div><div class="stage-line"></div>`;
   slots=summary.querySelectorAll('.cargo');
   amount=summary.querySelector('.spoils b');
-  loss=summary.querySelector('.spoils strong');
   label=summary.lastElementChild;
-  panic=false;
  }
  function frame(q,partial){
   if(run!==q.loops)return;
@@ -151,18 +148,6 @@ export function ventureReadout(summary,reduced){
    for(const slot of slots)if(slot.firstElementChild)lift(slot.firstElementChild);
    if(q.spoils)lift(amount.parentElement);
   }
-  if(q.phase==='questing'){
-   const heat=inFortress(q)?pendingHeat(q,Math.max(0,partial))/maxHeat(q):0;
-   for(const warning of warnings)warning.style.opacity=Math.min(1,heat);
-  }else if(panic){
-   const age=Math.max(0,q.elapsed+partial-q.panicAt);
-   const t=reduced?1:Math.min(1,Math.max(0,(age-120)/1150));
-   const value=glyphValue(q.spoils+(q.beforePanic.spoils-q.spoils)*(1-t)**2);
-   if(amount.textContent!==value)amount.textContent=value;
-   loss.hidden=!q.beforePanic.spoils||age>=2100;
-   if(!loss.hidden)loss.style.opacity=reduced?1:Math.min(1,age/160,(2100-age)/500);
-   if(age>=2100)panic=false;
-  }
  }
  function render(q,stage,partial,active,idle){
   if(!q){
@@ -172,30 +157,20 @@ export function ventureReadout(summary,reduced){
   if(fresh){init(q);run=q.loops;}
   const returning=q.phase==='returning',earned=q.earned??q.treasure;
   const gain=fresh?0:Math.min(slots.length,Math.max(0,earned-previousEarned));
-  const startPanic=q.beforePanic&&q.panicAt!=null&&!panic&&q.elapsed+partial-q.panicAt<2100;
   const carried=levels(q.haul);
-  if(fresh||gain||startPanic||returning!==summary.classList.contains('returning')){
+  if(fresh||gain||returning!==summary.classList.contains('returning')){
    summary.classList.toggle('returning',returning);
-   panic=Boolean(startPanic);
-   const before=panic?levels(q.beforePanic.haul):[];
    // Only carried finds displace older packs. Newest wins a tie at the same level.
    const finds=gain?q.history.filter(row=>row.tick>previousTick).flatMap(row=>row.finds??[]):[];
    let shifts=0;
    slots.forEach((slot,i)=>{
-    const lost=i>=carried.length&&before[i];
-    const level=carried[i]??before[i];
+    const level=carried[i];
     slot.replaceChildren();
     if(level==null)return;
     const card=document.createElement('span');
     card.innerHTML=sealedPackIcon+'<b>'+glyphValue(level)+'</b>';
     slot.append(card);
-    if(lost){
-     const age=q.elapsed+partial-q.panicAt;
-     if(reduced||age>800){card.remove();return;}
-     card.className="lost";
-     const fade=card.animate([{opacity:1},{opacity:0,transform:'translateY(-7px)'}],{duration:530,delay:75*(4-i)-age,fill:'both'});
-     fade.onfinish=()=>card.remove();
-    }else if(gain&&active&&!reduced){
+    if(gain&&active&&!reduced){
      const at=finds.indexOf(level);
      if(at>=0){finds.splice(at,1);shifts++;}
      if(!shifts)return;
@@ -203,7 +178,6 @@ export function ventureReadout(summary,reduced){
      card.animate([from,{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
     }
    });
-   warnings=summary.querySelectorAll('.cargo .triangle');
    amount.textContent=glyphValue(q.spoils??0);
   }
   previousTick=q.tick;previousEarned=earned;

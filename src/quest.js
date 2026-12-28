@@ -1,18 +1,18 @@
 import {soupRecipe} from './engine.js';
-import {encounter,CARRY_LIMIT,sealedCredit,challenge,SET_SIZE,roundPoints,RUSH_COST,tuning} from './progression.js';
+import {encounter,CARRY_LIMIT,sealedCredit,challenge,SET_SIZE,roundPoints,tuning} from './progression.js';
 
 import {affinities,AFFINITY_BONUS,PASSAGE_BONUS,WRAPPED_LOOP_BONUS,CLOVER_RESIST_SECONDS} from './unlocks.js';
 
 export const TICK_MS = 1000;
 export const RETURN_MS=30000; // Build 31 return trips already underway
-export const HIDING_MS=30000,TRAVEL_PER_LEVEL=3000;
+export const HIDING_MS=30000,TRAVEL_PER_LEVEL=5000;
 export const heatCapacity=level=>30*(1+tuning.heatGrowth/100)**(level-1);
 const baseHeat=q=>q.encounter?.capacity??heatCapacity(1+(q.skipped||0)+Math.floor(q.defeated/SET_SIZE));
 export const maxHeat=baseHeat;
-export const carryLimit=q=>q.adventurer==='Bramble'?4:CARRY_LIMIT;
+export const carryLimit=()=>CARRY_LIMIT;
 export const returnDuration=q=>q.adventurer==='Bramble'?0:
  q.travelMs??(q.phase==='returning'||q.phase==='home'?RETURN_MS:(q.level??1)*TRAVEL_PER_LEVEL);
-export const heatRate=q=>baseHeat(q)/tuning.heatSeconds;
+export const heatRate=q=>(q.encounter?.baseCapacity??baseHeat(q))/tuning.heatSeconds;
 export const SPRINT_TICK_MS = TICK_MS/2;
 // A saved expedition carries its original budget for deterministic replays.
 // A committed board freezes the crafting clock, even across reloads.
@@ -50,10 +50,21 @@ export function ventureProgress(q,stage){
  return null;
 }
 
-export function enableExpedition(q,level=1,prestige=1){
+// Only record changes between Challenges. Replays use the original levels.
+function patrolChallenge(q,boss,levels){
+ if(levels){
+  q.facilityHistory??={};
+  const previous=q.facilities;
+  if(levels.some((v,i)=>v!==previous?.[i]))q.facilityHistory[q.defeated]=levels;
+ }
+ if(q.facilityHistory)q.facilities=q.facilityHistory[q.defeated]??q.facilities;
+ return encounter(q.level,boss,0,q.facilities);
+}
+export function enableExpedition(q,level=1,prestige=1,levels){
  if(q.expedition)return;
  Object.assign(q,{expedition:true,assignment:'patrol',level,prestige,heat:0,fortressMs:0,elapsed:0,
-   encounter:encounter(level,false),villages:0,keeps:0,stunMs:0});
+   villages:0,keeps:0,stunMs:0});
+ q.encounter=patrolChallenge(q,false,levels);
 }
 export function pendingHeat(q,ms){
  if(!inFortress(q))return 0;
@@ -72,7 +83,7 @@ export function limitHaul(q){
  for(const level of Object.keys(q.haul)){
   if(q.treasure<=capacity)break;
   const sold=Math.min(q.haul[level],q.treasure-capacity);
-  q.spoils+=sold*sealedCredit(level,q.prestige);
+  if(q.prestige>=2)q.spoils+=sold*sealedCredit(level,q.prestige)/2;
   q.treasure-=sold;
   q.haul[level]-=sold;
   if(!q.haul[level])delete q.haul[level];
@@ -102,7 +113,10 @@ function advanceClock(q,ms,cover=0){
    q.alertAt=q.elapsed;
    if(q.assignment==='heist'){
      q.lostGems=q.gems;q.gems=0;q.panicAt=q.elapsed;startHiding(q);
-   }else startHiding(q);
+   }else{
+     if(q.patrolStart!=null)q.level=Math.max(1,q.level-1);
+     startHiding(q);
+   }
  }
 }
 
@@ -175,7 +189,7 @@ function resolveAction(loop,raw,finishing,owner){
       else delete loop.focus;
     }
   }
-  if(key!=='panache'&&loop.panache){
+  if(attackGlyph(key)&&loop.panache){
     power*=1+loop.panache/100;
     loop.panache=0;
   }
@@ -185,7 +199,7 @@ function resolveAction(loop,raw,finishing,owner){
   return power;
 }
 
-function finishWait(q,ms){
+function finishWait(q,ms,facilities){
  q.remaining=Math.max(0,q.remaining-ms);
  q.elapsed+=ms;
  if(q.remaining){q.nextTickMs=Math.min(TICK_MS,q.remaining);return;}
@@ -197,11 +211,11 @@ function finishWait(q,ms){
  }else{
    q.phase='questing';
    q.damage=q.heat=q.stunMs=q.fortressMs=0;
-   q.encounter=encounter(q.level,false);
+   q.encounter=patrolChallenge(q,false,facilities);
    q.nextTickMs=q.resumeTickMs;
  }
 }
-export function tickQuest(q){
+export function tickQuest(q,facilitiesAt,elapsed){
  if(q.phase==='home'||q.phase==='decision')return false;
  if(q.phase!=='questing'){finishWait(q,q.nextTickMs);return true;}
  while(heatDue(q)+1e-6<q.nextTickMs){
@@ -244,9 +258,10 @@ export function tickQuest(q){
  q.earned=(q.earned??0)+1;
  q.treasure++;
  limitHaul(q);
+ if(stage.boss&&q.patrolStart!=null)q.level++;
  q.damage=q.heat=q.stunMs=q.fortressMs=0;
  if(q.alertAt!=null)startHiding(q);
- else q.encounter=encounter(q.level,!stage.boss);
+ else q.encounter=patrolChallenge(q,!stage.boss,facilitiesAt?.(elapsed));
  return true;
 }
 
@@ -266,9 +281,9 @@ function coinHit(q,action,index){
 export function advanceLoops(quest) {
   const resisting=quest.resistMs>0&&(quest.elapsed??0)+quest.nextTickMs<=quest.resistMs+1e-6;
   if(!quest.expedition&&quest.resistMs)quest.elapsed=(quest.elapsed??0)+quest.nextTickMs;
-  const fast=quest.sprint>=RUSH_COST;
-  quest.sprint=roundPoints(quest.sprint-(fast?RUSH_COST:0));
-  quest.nextTickMs=(fast?SPRINT_TICK_MS:TICK_MS)/(quest.speed??1);
+  const speed=quest.sprint>=70?8:quest.sprint>=30?4:quest.sprint>=10?2:1;
+  if(speed>1)quest.sprint-=speed*5;
+  quest.nextTickMs=TICK_MS/speed/(quest.speed??1);
   const stage=questStage(quest);
   let attack=0,exfil=0,sprint=0,panache=0,panacheSources,distract=0;
   quest.lastCoverRemoved=0;
@@ -351,10 +366,9 @@ function idleTicks(quest){
   return active.length?Math.min(...active.map(l=>l.wait)):Infinity;
 }
 function skipIdle(quest,count){
-  const stock=Math.floor(quest.sprint/RUSH_COST);
+  spendIdle(quest,count,true);
   quest.loops.filter(l=>!l.soup&&l.actions.length).forEach(l=>l.wait-=count);
-  quest.tick+=count;quest.sprint=roundPoints(quest.sprint-RUSH_COST*Math.min(stock,count));
-  quest.nextTickMs=(stock>=count?SPRINT_TICK_MS:TICK_MS)/(quest.speed??1);
+  quest.tick+=count;
   quest.lastCoverRemoved=0;
   quest.lastActions=[];quest.lastEffects={attack:0,exfil:0,sprint:0};
   quest.history=(quest.history||[]).filter(row=>row.tick>=quest.tick-4);
@@ -371,7 +385,19 @@ export function advanceQuest(quest,ticks) {
 }
 // Cost to reach count idle ticks, starting with the already scheduled wait.
 function idleCost(quest,count){
-  return (quest.nextTickMs||TICK_MS)+((count-1)*TICK_MS-Math.min(Math.floor(quest.sprint/RUSH_COST),count-1)*SPRINT_TICK_MS)/(quest.speed??1);
+  return (quest.nextTickMs||TICK_MS)+spendIdle(quest,count-1);
+}
+// Batch consecutive empty steps in each Rush tier without consuming a future glyph.
+function spendIdle(q,count,apply=false){
+ let stock=q.sprint,time=0,last=TICK_MS;
+ for(const [threshold,speed] of [[70,8],[30,4],[10,2]]){
+  if(!count||stock<threshold)continue;
+  const spend=speed*5,n=Math.min(count,1+Math.floor((stock-threshold)/spend));
+  stock-=n*spend;count-=n;
+  last=TICK_MS/speed;time+=last*n;
+ }
+ if(apply){q.sprint=stock;q.nextTickMs=(count?TICK_MS:last)/(q.speed??1);}
+ return (time+count*TICK_MS)/(q.speed??1);
 }
 // Jump empty intervals without passing a beat that could settle a quest.
 export function nextActionMs(quest){
@@ -381,12 +407,12 @@ export function nextActionMs(quest){
   const idle=idleTicks(quest);
   return Number.isFinite(idle)?idleCost(quest,idle+1):Infinity;
 }
-export function advanceElapsed(quest,elapsedMs){
+export function advanceElapsed(quest,elapsedMs,facilitiesAt){
   let consumed=0;
   while(quest.phase!=='home'&&quest.phase!=='decision'&&elapsedMs-consumed+1e-6>=Math.min(heatDue(quest),quest.nextTickMs||TICK_MS)){
     if(quest.phase!=='questing'){
       const ms=Math.min(quest.remaining,Math.floor((elapsedMs-consumed+1e-6)/TICK_MS)*TICK_MS||quest.nextTickMs);
-      finishWait(quest,ms);consumed+=ms;continue;
+      consumed+=ms;finishWait(quest,ms,facilitiesAt?.(consumed));continue;
     }
     const due=heatDue(quest);
     if(due+1e-6<quest.nextTickMs){
@@ -397,10 +423,10 @@ export function advanceElapsed(quest,elapsedMs){
     }
     const idle=inFortress(quest)?0:idleTicks(quest),budget=elapsedMs-consumed+1e-6;
     if(idle>0){
-      let lo=1,hi=Math.min(idle,Math.floor(budget*(quest.speed??1)/SPRINT_TICK_MS));
+      let lo=1,hi=Math.min(idle,Math.floor(budget*(quest.speed??1)/(TICK_MS/8)));
       while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(idleCost(quest,mid)<=budget)lo=mid;else hi=mid-1;}
       const cost=idleCost(quest,lo);consumed+=cost;if(quest.expedition)quest.elapsed+=cost;skipIdle(quest,lo);
-    }else{consumed+=quest.nextTickMs||TICK_MS;tickQuest(quest);}
+    }else{consumed+=quest.nextTickMs||TICK_MS;tickQuest(quest,facilitiesAt,consumed);}
   }
   return consumed;
 }

@@ -564,17 +564,20 @@ body #outfit-view #fence-detail.detail-panel {background:#241b3540}
 body.launching #title-screen::backdrop{background:#101b20}
 #title-screen.awaiting-art>:not(form){visibility:hidden}
 @media (prefers-reduced-motion:no-preference){
+  #app-menu:not([hidden]),dialog[open]:not(#title-screen){animation:panel-in 180ms ease-out}
+  body:not(.launching) #title-screen[open]:not(.revealing,.awaiting-art,.revealing-art){animation:title-fade 240ms ease-out}
   #title-screen[open]:not(.awaiting-art) .title-details{animation:title-fade 420ms ease-out 520ms both}
   #title-screen.revealing{animation:title-fade 520ms ease-in-out both}
   #title-screen.revealing-art>:not(form){animation:title-fade 520ms ease-in-out both}
 }
+@keyframes panel-in{from{opacity:0;translate:0 6px}to{opacity:1;translate:0 0}}
 @keyframes title-fade{from{opacity:0}to{opacity:1}}
 
 .status-icon{display:inline-block;width:18px;height:18px;vertical-align:middle;flex:none}
 
 /* The map rolls up from its bottom edge before the prepared loops descend. */
-#craft-board:is(.rolling,.deploying){position:relative;overflow:hidden}
-#craft-board:is(.rolling,.deploying)::after{
+#craft-board.rolling{position:relative;overflow:hidden}
+#craft-board.rolling::after{
   content:"";position:absolute;inset:0 0 -100%;pointer-events:none;z-index:4;
   background:linear-gradient(transparent calc(50% - 48px),#08141dba calc(50% - 30px),
     #314e64 calc(50% - 27px),#90b1bf calc(50% - 17px),#365971 calc(50% - 7px),
@@ -599,8 +602,6 @@ body.launching #title-screen::backdrop{background:#101b20}
   .slot-action .covered{transition:transform 210ms ease-out}
   .slot-action div[inert]{transition:visibility 0s 210ms}
 }
-#craft-board.deploying::after{animation-direction:reverse;animation-delay:160ms;animation-duration:460ms}
-#adventure-detail.deploying{animation:reveal-loops 320ms ease-out both}
 
 #quest-detail #portrait{justify-content:flex-end}
 #portrait.has-illustration::after{background:linear-gradient(transparent 70%,#080e1980)}

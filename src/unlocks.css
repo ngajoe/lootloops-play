@@ -28,3 +28,8 @@
 #unlock button:focus:not(:focus-visible){outline:none}
 #unlock:is([data-type=stash],[data-type=speed]){width:450px}
 #unlock .picture>svg{height:160px;margin:20px}
+.glyph-rows{width:100%}
+.benefit{display:grid;align-items:center;grid-template-columns:58px 108px 1fr;width:100%;min-height:80px;text-align:left;background:color-mix(in srgb,var(--hue) 12%,#101d21);font-size:20px;padding:8px 16px}
+.benefit b{color:var(--hue)}
+.benefit svg{width:42px;height:42px}
+.inline-glyph svg{height:1em;width:1em;vertical-align:middle}

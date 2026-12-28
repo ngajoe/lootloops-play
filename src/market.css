@@ -137,3 +137,58 @@ body:has(.parcel.drop-target) .pack-drag{opacity:.18}
 }
 .level-rise>span>span:first-child{color:#76512a;font-size:20px}
 .level-rise svg{width:22px;height:22px;transform:rotate(-90deg)}
+
+/* Personal kit and supplies share a single canvas. Only the reserve grid scrolls. */
+.stock-meter,#haul-slots,.invest-caption strong{display:none}
+#start:disabled{opacity:.8;--tone:#c8cecf;white-space:pre;line-height:26px}
+#start:disabled:after{white-space:pre}
+#bag-builder .kit-power{color:#262016;background:var(--venture-accent);border-radius:22px;padding:0 14px;line-height:34px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kit-bonus::before{content:"";display:inline-block;width:2px;height:18px;vertical-align:middle;margin:0 10px 3px 4px;background:currentColor;opacity:.55;border-radius:1px}
+#venture-view #bag-builder.personal #bag-content{padding:0}
+#bag-builder.personal #bag-content h2{height:50px}
+#bag-builder.personal #outfit-bag{border-top:0;flex:none}
+#bag-builder.personal #outfit-inventory{padding:0;background:transparent;flex:none}
+#bag-builder.personal .inventory-bar{height:50px}
+#bag-builder.personal :is(#pack-inventory,#bag-content .pack-grid){padding-block:10px;max-height:194px;overflow-x:hidden}
+#bag-builder.personal #fence-content{margin:0 auto;width:100%;flex:none;padding:0}
+#bag-builder.personal .fence-market{
+ grid-template-columns:220px 220px 220px;justify-content:center;column-gap:20px;
+ grid-template-rows:50px 28px 174px 16px 32px;row-gap:0;padding:0;
+ background:linear-gradient(#577273 2px,#22373bba 2px 48px,#577273 48px 50px,transparent 50px)
+}
+.personal .market-title{width:132px;justify-self:center;font:italic 850 22px/32px system-ui}
+.personal .forge{grid-column:1}
+.personal .haul{grid-column:2}
+.personal .invest{grid-column:3}
+.personal .parcel{grid-row:3;justify-self:center;position:relative}
+.personal .parcel.forge:disabled{opacity:1;cursor:default}
+.personal .parcel.invest{width:220px;gap:7px;background:#182627ad;border-radius:14px}
+.personal .invest-caption strong{display:block;font:800 24px system-ui}
+.personal .invest-caption small{opacity:.75}
+.personal .stock-meter,.personal #haul-slots{grid-row:5;display:flex;align-items:center;justify-self:center}
+.personal #haul-slots{grid-column:2;gap:7px}
+#haul-slots i{width:23px;height:28px;border:2px solid #536166;background:#0a1013;border-radius:5px}
+#haul-slots i.filled{background:linear-gradient(#97673a,#704422);border-color:#e0ab72}
+.stock-meter{position:relative;gap:8px}
+.stock-meter svg{width:26px;height:22px;transform:rotate(180deg)}
+#charge{grid-column:1;width:132px;color:#91c9ed;--fill-ink:#78acd0}
+#charge svg{position:absolute;left:-34px}
+#investment{grid-column:3;width:220px;color:#ffda8b;--fill-ink:#d29b46}
+.stock-meter span{flex:1;border:2px solid currentColor;border-radius:16px;text-align:center;white-space:nowrap;
+ background:linear-gradient(90deg,var(--fill-ink) var(--fill),black var(--fill));font:750 20px/26px system-ui;
+ font-variant-numeric:tabular-nums;-webkit-text-stroke:2.5px #081013;paint-order:stroke fill;
+ -webkit-text-fill-color:white}
+.parcel.forge .market-value>span:only-child{
+ position:absolute;z-index:1;bottom:9px;left:50%;transform:translateX(-50%);
+ border:2px solid var(--rim);border-radius:22px;background:var(--bottom);color:var(--ink);
+ font-size:23px;line-height:29px;padding:0 11px;white-space:nowrap;box-shadow:0 2px 4px #160e09aa
+}
+.personal .cue{grid-row:2;color:#ffdb9e;pointer-events:none;--dy:-3px;--dx:0px}
+.personal .cue svg{width:26px;height:20px}
+.personal .cue:not(.side) svg{transform:rotate(180deg)}
+.personal #forge-down{color:#b9dff5}
+.personal #haul-right{grid-area:3/2;justify-self:end;margin-right:10px;--dx:5px;--dy:0px}
+@media(prefers-reduced-motion:no-preference){
+ .personal .cue{animation:supply-pulse 1.8s ease-in-out infinite}
+}
+@keyframes supply-pulse{0%,100%{opacity:.55}50%{transform:translate(var(--dx),var(--dy));opacity:1}}

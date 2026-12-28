@@ -13,10 +13,12 @@ export async function adventureRecap(run,visible=()=>true){
  const loops=run.loops.map(({actions,soup})=>({rewards:actions,soup}));
  // Respect the original actions, including older Brock runs without Soup.
  const q=startQuest({loops,recorded:true},run.gameSpeed,run.adventurer,run);
- enableExpedition(q,run.level,run.prestige);
+ q.facilityHistory=run.facilityHistory;
+ q.patrolStart=run.patrolStart;
+ enableExpedition(q,run.patrolStart??run.level,run.prestige);
  function enterGem(){
   q.assignment='heist';
-  q.encounter=gemEncounter(q.prestige,run.gemIndices[q.defeated]);
+  q.encounter=run.gemTargets?.[q.defeated]??gemEncounter(q.prestige,run.gemIndices[q.defeated]);
   q.phase='questing';
   q.damage=q.heat=q.stunMs=q.fortressMs=0;
  }
@@ -43,7 +45,7 @@ export async function adventureRecap(run,visible=()=>true){
    if(!visible())return null;
   }
   const from=q.elapsed,ms=Math.min(nextActionMs(q),end-from);
-  const boss=q.encounter.boss,previous=q.defeated,capacity=maxHeat(q);
+  const level=q.level,boss=q.encounter.boss,previous=q.defeated,capacity=maxHeat(q);
   const before=boss?pendingHeat(q,ms)/capacity:0;
   if(boss&&!trace){trace=[[from,q.heat/capacity]];traces.push(trace);}
   while(sample<n&&(sample+.5)*width<from+ms-1e-6){
@@ -63,9 +65,8 @@ export async function adventureRecap(run,visible=()=>true){
   }
   if(cleared){
    const kind=heist?'gem':boss?'keep':'village';
-   const number=heist?q.encounter.index+1:boss?q.keeps:q.villages;
+   const number=heist?q.encounter.index+1:level;
    events.push({kind,time:q.elapsed,number});
-   if(!heist&&events.length>6)events.shift();
    if(heist&&!last&&q.defeated<run.gemIndices.length)enterGem();
   }
   if(last||q.elapsed===from)break;

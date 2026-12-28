@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101b20"><meta name="description" content="Build circuits and lead a woodland crew on treasure heists.">
 <style>body.launching,body.launching #title-screen{visibility:hidden}</style>
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./icons/icon-192.png"><link rel="stylesheet" href="./src/style.css"><link rel="stylesheet" href="./src/unlocks.css"><link rel="stylesheet" href="./src/market.css"><link rel="stylesheet" href="./src/patrol.css"><title>LootLoops</title>
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./icons/icon-192.png"><link rel="stylesheet" href="./src/style.css"><link rel="stylesheet" href="./src/unlocks.css"><link rel="stylesheet" href="./src/market.css"><link rel="stylesheet" href="./src/patrol.css"><link rel="stylesheet" href="./src/hideout.css"><title>LootLoops</title>
 </head>
 <body class="launching">
 <header class="titlebar">
@@ -62,10 +62,13 @@
             <g class="invest-lock"><rect x="12" y="20" width="24" height="18" rx="4"/><path d="M17 20v-5a7 7 0 0 1 14 0v5M24 27v4"/></g>
           </svg>
           <span class="invest-caption">
-            <small aria-hidden="true">DRAG HERE</small>
+            <small aria-hidden="true">DRAG HERE</small><strong>Invest</strong>
           </span>
         </button>
 
+      <div id="charge" class="stock-meter"></div>
+      <div id="haul-slots"></div>
+      <div id="investment" class="stock-meter"></div>
         <span id="fence-next">
           <span id="fence-next-label"></span>
         </span>

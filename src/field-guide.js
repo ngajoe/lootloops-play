@@ -5,13 +5,13 @@ import {wireMultiplier} from './progression.js';
 
 const glyphFamilies={sprint:'Boost',focus:'Boost',panache:'Boost',distract:'Sneak',riposte:'Sneak',swipe:'Sneak'};
 export const descriptions={
- sword:'Contributes its value toward clearing the current Challenge.',
- exfil:'Reduces Alert by its value, giving you more time to clear the Challenge.',
- sprint:'10 Rush halves the next step time for all loops.',
- focus:'Percentage increase for the next glyph and every matching glyph after.',
- panache:'Percentage increase for the next glyph of every other loop.',
- distract:'Contributes Sneak and halts Alert gain for 2 seconds (non-stacking).',
- riposte:'Contributes Sneak. Each Riposte reduces loop fatigue by one step.',
+ sword:"Contributes its value toward clearing the current Challenge.",
+ exfil:"Reduces Alert by its value. Cover has no effect when the Alert meter is empty.",
+ sprint:"Rush accumulates across all loops and is spent automatically to increase their speed.",
+ focus:"Increases the next glyph’s power by this percentage. The bonus continues for every consecutive glyph of the same type.",
+ panache:"Increases the next Sneak-family glyph [icons] in every **other** loop by this percentage. Multiple Panache bonuses add together.",
+ distract:"Contributes Sneak and halts Alert gain for 2 seconds. Multiple distractions do not stack.",
+ riposte:"Contributes Sneak. Each Riposte reduces loop fatigue by one step.",
  swipe:'Contributes Sneak. ×3 when a Challenge is over 75% complete.'
 };
 
@@ -106,6 +106,10 @@ export function guideRows(section,fence,seen=new Set()){
  return Object.entries(descriptions).map(([key,description])=>{
   const known=fence.prestige>=(featureLevels[key]??1)||seen.has(key);
   if(!known)return entry(attributeIcon(key));
+  if(key==='panache')description=description.replace('**other**','<b>other</b>').replace('[icons]',
+    ['sword','distract','riposte','swipe'].filter(k=>fence.prestige>=(featureLevels[k]??1)||seen.has(k))
+      .map(k=>'<span class="inline-glyph" aria-label="'+GLYPHS[k].label+'">'+attributeIcon(k)+'</span>').join(''));
+  if(key==='sprint')description+='<br>Rush · Cost · Speed<br>10+ · 10 · ×2<br>30+ · 20 · ×4<br>70+ · 40 · ×8';
   const family=glyphFamilies[key];
   return entry(attributeIcon(key),GLYPHS[key].label+(family?` (${family})`:''),description);
  }).join('');

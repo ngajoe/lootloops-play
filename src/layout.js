@@ -1,5 +1,5 @@
 // Uniform logical frame. Reserve expansion room before any panels open.
-const baseWidth=740,maxWidth=780,minHeight=1000;
+const baseWidth=740,maxWidth=780,minHeight=1200;
 export function fitFrame(hostWidth,hostHeight){
  const scale=Math.min(hostWidth/baseWidth,hostHeight/minHeight);
  const width=scale===hostWidth/baseWidth?baseWidth:Math.min(maxWidth,hostWidth/scale);

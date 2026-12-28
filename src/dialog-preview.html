@@ -39,7 +39,7 @@ window.connectPreview=(drawTile,step,exit)=>{
   }else{
    lesson.close();
    if(unlock.open)unlock.close();
-   showUnlockDialog(unlock,prestigeRewards(cycle));
+   showUnlockDialog(unlock,prestigeRewards(cycle),drawTile,page);
   }
   size();
  };

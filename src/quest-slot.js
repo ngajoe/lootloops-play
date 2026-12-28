@@ -1,12 +1,14 @@
+import {investSpoils,recordPatrolLevel} from './fence.js';
+import {soloHeist,secureGems,pressOn} from './heist.js';
 import {freshState,workshopComplete} from './workshop.js';
 import {startQuest,advanceElapsed,enableExpedition,inFortress,nextActionMs} from './quest.js';
 export const slotBusy=slot=>!!slot&&slot.phase!=='home';
-export function prepareExpedition(workshop,slot,analysis,timestamp=new Date().toISOString(),nextPackIds=workshop.packIds,speed=1,adventurer='Bramble',level=1,prestige=1){
+export function prepareExpedition(workshop,slot,analysis,timestamp=new Date().toISOString(),nextPackIds=workshop.packIds,speed=1,adventurer='Bramble',level=1,prestige=1,facilities){
   if(!workshopComplete(workshop)||slotBusy(slot))return null;
   const snapshot=structuredClone(workshop);
   const expedition=startQuest(analysis,speed,adventurer,workshop);
   expedition.seed=workshop.seed??Math.floor(Math.random()*2**32);
-  enableExpedition(expedition,level,prestige);
+  enableExpedition(expedition,level,prestige,facilities);
   return {workshop:freshState(nextPackIds),slot:{...expedition,snapshot,committedAt:timestamp}};
 }
 export function restoreSlot(saved){
@@ -37,16 +39,31 @@ export function restoreWalls(slots,saved,now){
 
 // Each assignment snapshots its difficulty. Catch up once per slot, then
 // deposit arrivals together. Keep partial steps on their original clocks.
-export function resumeSlots(slots,walls,now,onHome){
+export function resumeSlots(slots,walls,now,onHome,fence){
+ const hideout=fence?.hideout;
  let changed=false,arrived=false;
  for(let i=0;i<slots.length;i++){
   const q=slots[i];
-  if(!q||q.phase==='decision')continue;
+  if(!q)continue;
   if(walls[i]>now)walls[i]=now;
   const elapsed=now-walls[i];
-  if(elapsed+1e-6>=q.nextTickMs||(inFortress(q)&&elapsed+1e-6>=nextActionMs(q))){
-   const consumed=advanceElapsed(q,elapsed);
+  if(q.phase!=='decision'&&(elapsed+1e-6>=q.nextTickMs||(inFortress(q)&&elapsed+1e-6>=nextActionMs(q)))){
+   // Level one plus all upgrades already earned when the next Challenge starts.
+   const levelsAt=ms=>{
+    if(q.patrolStart!=null)recordPatrolLevel(fence,i,q.level,walls[i]+ms);
+    return hideout?.milestones.map(times=>1+(times.findLastIndex(t=>t<=walls[i]+ms)+1));
+   };
+   let consumed=advanceElapsed(q,elapsed,levelsAt);
+   // Replay protected Gems without pausing or resetting accumulated Fatigue.
+   while(q.phase==='decision'&&q.gems<=q.previousBest&&pressOn(q,fence,slots,levelsAt(consumed))){
+    consumed+=advanceElapsed(q,elapsed-consumed,ms=>levelsAt(consumed+ms));
+   }
+   investSpoils(fence,q);
    if(consumed>0){walls[i]+=consumed;changed=true;}
+  }
+  if(q.phase==='decision'&&soloHeist(fence)){
+   // A single capture wins. Only the unplayed part of CLEAR remains on resume.
+   changed=secureGems(i,fence,slots,walls,now)||changed;
   }
   if(q.phase==='home')arrived=true;
  }
