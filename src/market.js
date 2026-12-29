@@ -132,6 +132,25 @@ export function renderMarket(fence,drag,kit=0){
  }
 }
 
+// The saved cards stay in their sorted slots. No screen overlay or input lock.
+export function flipHaul(cards){
+ return Promise.all(cards.map(async(card,i)=>{
+  const cover=document.createElement('span');
+  cover.className='haul-cover';
+  cover.innerHTML=sealedPackIcon;
+  card.append(cover);
+  const delay=i*100;
+  const flip=card.animate([
+   {transform:'perspective(480px) rotateY(-12deg) scale(.92)'},
+   {transform:'perspective(480px) rotateY(-89deg)',offset:.4},
+   {transform:'perspective(480px) rotateY(6deg) scale(1.03)',filter:'brightness(1.6)',boxShadow:'0 0 18px var(--rim)',offset:.73},
+   {transform:'none',filter:'brightness(1)',boxShadow:'0 0 0 transparent'}
+  ],{duration:380,delay,fill:'backwards',easing:'linear'});
+  cover.animate([{opacity:1},{opacity:0}],{delay:delay+152,duration:1,fill:'forwards'});
+  try{await flip.finished;}finally{cover.remove();}
+ }));
+}
+
 const point=el=>{
  const r=el.getBoundingClientRect();
  return localPoint(r.x+r.width/2,r.y+r.height/2,document.body.getBoundingClientRect(),frame.scale);

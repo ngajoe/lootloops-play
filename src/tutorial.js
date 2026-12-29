@@ -5,7 +5,7 @@ import {createPackCard,investmentIcon} from './pack-card.js';
 import {PACKS} from './packs.js';
 import {analyze} from './engine.js';
 import {gem} from './grand-ui.js';
-import {glyphRow} from './unlock-dialog.js';
+import {glyphRow,hideoutDiagram,lessonLayout,lessonNav} from './unlock-dialog.js';
 import {packPrice} from './fence.js';
 import {inFortress} from './quest.js';
 
@@ -56,7 +56,7 @@ export const lessons={
   ["Invest","Invest unwanted treasures and spare packs to improve your Hideout. You can Invest unopened treasures even when your Stash is full.",'invest'],
  ]},
  hideout:{title:'The Hideout',pages:[
-  ["A better Hideout","Slide the campfire to send Influence to adventurers and facilities. They improve automatically as they earn Influence.",'invest'],
+  ["A better Hideout","Slide the campfire or an emblem to add its value to a path. Influence levels up adventurers and facilities.",'hideout'],
  ]},
  kit:{title:'Your Equipment',pages:[
   ["Pack your next kit","Each pack contains one signature tile and several identical support tiles. Swap out packs to improve your performance!",'kit'],
@@ -159,6 +159,7 @@ function diagram(kind,drawTile){
 
 function illustrate(host,art,drawTile,prestige){
  if(['rotate','loop','active'].includes(art))host.append(diagram(art,drawTile));
+ else if(art==='hideout')host.innerHTML=hideoutDiagram(true);
  else if(art==='kit'||art==='haul'||art==='invest'){
   const packs=(art==='kit'?['ordinary','excellent','exceptional']:['strong']).map((rarity,i)=>{
    const pack={...PACKS[i],rarity};
@@ -188,18 +189,12 @@ export function lessonText({current,page=0,hero='Bramble',full},prestige){
 
 // Save the page as well as the tutorial trigger.
 export function tutorialDialog(drawTile,onChange){
- const css=document.createElement('link');
- css.rel='stylesheet';css.href=new URL('./tutorial.css',import.meta.url);
- document.head.append(css);
  const dialog=document.createElement('dialog');
  dialog.id='tutorial';
- dialog.setAttribute('aria-labelledby','lesson-title');
- dialog.setAttribute('aria-describedby','lesson-copy');
+ dialog.setAttribute('aria-labelledby','tutorial-heading');
+ dialog.setAttribute('aria-describedby','tutorial-copy');
  document.body.append(dialog);
- dialog.innerHTML=`<header><strong></strong><button data-action="skip">Skip Tutorial</button></header>
-  <div class="lesson-art" aria-hidden="true"></div>
-  <section aria-live="polite"><h2 id="lesson-title"></h2><p id="lesson-copy"></p></section>
-  <footer><button data-action="back">Back</button><span></span><button data-action="next" class="primary" autofocus></button></footer>`;
+ lessonLayout(dialog,true);
  const find=s=>dialog.querySelector(s);
  dialog.oncancel=e=>e.preventDefault();
  dialog.onclick=e=>{
@@ -235,11 +230,7 @@ export function tutorialDialog(drawTile,onChange){
     paragraph.append(term);
    }
   }
-  find('footer span').innerHTML=pages.length===1?'':pages.map((_,i)=>'<i class="'+(index===i?'active':'')+'"></i>').join('');
-  find('footer span').setAttribute('aria-label','Page '+(index+1)+' of '+pages.length);
-  find('[data-action=back]').disabled=index===0;
-  const next=find('.primary');
-  next.textContent=index===pages.length-1?'Continue':'Next';
+  const next=lessonNav(dialog,index,pages);
   if(!dialog.open)dialog.showModal();
   next.focus();
  };

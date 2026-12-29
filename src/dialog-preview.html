@@ -4,10 +4,10 @@
 <base href="../">
 <title>LootLoops · Dialog preview</title>
 <link rel="stylesheet" href="./src/style.css">
-<link rel="stylesheet" href="./src/unlocks.css">
+<link rel="stylesheet" href="./src/tutorial.css"><link rel="stylesheet" href="./src/unlocks.css">
 <link rel="stylesheet" href="./src/market.css">
 <link rel="stylesheet" href="./src/patrol.css">
-<link rel="stylesheet" href="./src/tutorial.css">
+
 <dialog id="unlock" aria-labelledby="unlock-title"></dialog>
 <script type="module">
 import {tutorialDialog} from './src/tutorial.js';
@@ -23,7 +23,6 @@ window.connectPreview=(drawTile,step,exit)=>{
  });
  const lesson=document.getElementById('tutorial');
  unlock.oncancel=exit;
- unlock.onsubmit=event=>{event.preventDefault();step(1)};
  function size(){
   const style=document.documentElement.style;
   const game=getComputedStyle(parent.parent.document.documentElement);
@@ -39,7 +38,7 @@ window.connectPreview=(drawTile,step,exit)=>{
   }else{
    lesson.close();
    if(unlock.open)unlock.close();
-   showUnlockDialog(unlock,prestigeRewards(cycle),drawTile,page);
+   showUnlockDialog(unlock,prestigeRewards(cycle),drawTile,page,step);
   }
   size();
  };

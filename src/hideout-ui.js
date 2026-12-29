@@ -92,18 +92,19 @@ export function mountHideout(root,getFence,persist,summary){
   $('#details time').textContent=time(selected);
  }
  function details(){
-  const level=getFence().level;
-  const key=level+'-'+selected+'-'+levels[selected];
+  const key=selected+'-'+levels[selected];
   if($('#details').dataset.key===key)return refreshDetail();
   $('#details').dataset.key=key;
-  const i=selected,n=levels[i],boost=Math.round(100*(1.1**n-1));
-  const delta=Math.round(100*(1.1**((i===8||i===9)?level-n:n-level)-1));
-  const mod=(delta>0?'+':'')+glyphValue(delta)+'%';
-  const rows=i<8?['Glyph power','+'+glyphValue(boost)+'%']:[['Lv '+level+' Village',mod],['Lv '+level+' Keep',mod],['Lv '+level+' Alert capacity',mod],['Lv '+level+' quality bonus',mod]][i-8];
+  const i=selected,n=levels[i];
+  // Compare facilities with Patrol Lv1 (pack Lv1 for Smithy).
+  const exponent=i<8?n:i<10?1-n:n-1;
+  const delta=Math.round(100*(1.1**exponent-1));
+  const mod=(i<8||delta>0?'+':'')+glyphValue(delta)+'%';
+  const label=i<8?'Glyph power':['Lv 1 Village','Lv 1 Keep','Lv 1 Alert capacity','Lv 1 quality bonus'][i-8];
   const title=names[i];
   $('#details').innerHTML=`<div style="${css(i)}"><h2><span>${title} · ${lv(n)}</span> <span class="rate">${spark}<span><span class="roll" id="earning"></span>/min</span></span></h2>
   <div class="stats"><div class="picture" style="${pics[i]?'background-image:var(--pic)':''}">${icons[i-8]??''}</div><div>
-  <div class="line boost">${rows[0]}<b>${rows[1]}</b></div><div class="line">Influence<b class="balance">${spark}<span class="roll" id="balance"></span> / ${glyphValue(Math.ceil(price(i)))}</b></div>${meter(i)}
+  <div class="line boost">${label}<b>${mod}</b></div><div class="line">Influence<b class="balance">${spark}<span class="roll" id="balance"></span> / ${glyphValue(Math.ceil(price(i)))}</b></div>${meter(i)}
   <div class="line">Next level<b><time></time></b></div></div></div></div>`;
   refreshDetail();
  }
@@ -167,40 +168,57 @@ export function mountHideout(root,getFence,persist,summary){
  }
  const map=$('#map'),pitch=142;
  const shift=(dx,dy)=>`translate(${dx}px,${dy}px)`;
+ const col=i=>i%3,row=i=>Math.floor(i/3);
+ const pieces=()=>Array.from(map.querySelectorAll('.wire,.fire'));
  let drag;
  map.onpointerdown=e=>{
-  const fire=e.target.closest('.fire');
-  if(!fire||busy||drag||!e.isPrimary||e.button!==0)return;
-  fire.setPointerCapture(e.pointerId);
-  fire.classList.add('lifted');
-  drag={fire,id:e.pointerId,x:e.clientX,y:e.clientY,scale:map.getBoundingClientRect().width/710};
+  const piece=e.target.closest('.fire,.wire');
+  if(!piece||busy||drag||!e.isPrimary||e.button!==0)return;
+  const origin=tiles.indexOf(null),nodes=pieces(),from=nodes.indexOf(piece);
+  if(col(from)!==col(origin)&&row(from)!==row(origin))return;
+  map.setPointerCapture(e.pointerId);
+  for(const node of nodes)node.getAnimations().forEach(a=>a.cancel());
+  nodes[origin].classList.add('lifted');
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,size:map.getBoundingClientRect().width/5,
+   origin,from,nodes,gap:origin,order:nodes.map((_,i)=>i),offsets:[]};
  };
- // Each wire moves one cell, and only while the fire passes over it.
- const travel=(distance,i)=>Math.max(0,Math.min(pitch,distance-i*pitch));
+ // Preview a permutation only. A cancelled gesture never changes income or the save.
+ function swap(to){
+  const {order,gap}=drag;
+  [order[gap],order[to]]=[order[to],order[gap]];
+  drag.gap=to;
+ }
+ function position(i,x,y){
+  const dx=(x-col(i))*pitch,dy=(y-row(i))*pitch;
+  drag.offsets[i]=[dx,dy];
+  drag.nodes[i].style.transform=shift(dx,dy);
+ }
  function preview(e){
-  const dx=(e.clientX-drag.x)/drag.scale,dy=(e.clientY-drag.y)/drag.scale;
-  const gap=tiles.indexOf(null),col=gap%3,row=Math.floor(gap/3);
-  const clamp=(v,cell)=>Math.max(-cell*pitch,Math.min((2-cell)*pitch,v));
-  const across=clamp(dx,col),down=clamp(dy,row);
-  if(Math.hypot(dx,dy)<8)drag.horizontal=undefined;
-  else drag.horizontal??=Math.abs(across)>Math.abs(down);
-  const x=drag.horizontal?Math.sign(across):0,y=drag.horizontal?0:Math.sign(down);
-  const distance=Math.abs(drag.horizontal?across:down);
-  const stride=x+3*y;
-  if(stride!==drag.stride){
-   drag.wires?.forEach(el=>el.style.removeProperty('transform'));
-   drag.wires=[];
-   drag.stride=stride;
+  const {origin,from,order}=drag;
+  const dx=(e.clientX-drag.x)/drag.size,dy=(e.clientY-drag.y)/drag.size;
+  if(from!==origin){
+   // Pull a single emblem or a whole line one cell into the campfire.
+   const x=Math.sign(col(origin)-col(from)),y=Math.sign(row(origin)-row(from));
+   const fraction=Math.max(0,Math.min(1,x*dx+y*dy)),step=x+3*y;
+   for(let i=from;i!==origin;i+=step)position(i,col(i)+x*fraction,row(i)+y*fraction);
+   position(origin,col(origin)+(col(from)-col(origin))*fraction,row(origin)+(row(from)-row(origin))*fraction);
+   if(e.type==='pointerup'&&fraction>=1/3)while(drag.gap!==from)swap(drag.gap-step);
+   return;
   }
-  drag.fire.style.transform=shift(x*distance,y*distance)+' scale(1.04)';
-  for(let i=0;i<Math.ceil(distance/pitch);i++){
-   drag.wires[i]??=$('[data-tile="'+(gap+(i+1)*stride)+'"]');
+  // Re-evaluate the nearest axis at each crossing, including skipped pointer events.
+  const clamp=v=>Math.max(0,Math.min(2,v));
+  const x=clamp(col(origin)+dx),y=clamp(row(origin)+dy);
+  for(;;){
+   const a=x-col(drag.gap),b=y-row(drag.gap);
+   const next=drag.gap+(Math.abs(a)>Math.abs(b)?Math.sign(a):3*Math.sign(b));
+   if(Math.max(Math.abs(a),Math.abs(b))<=.5){
+    order.forEach((tile,i)=>position(tile,col(i),row(i)));
+    if(next!==drag.gap)position(order[next],col(next)-(col(next)-col(drag.gap))*Math.abs(a),row(next)-(row(next)-row(drag.gap))*Math.abs(b));
+    position(origin,x,y);
+    break;
+   }
+   swap(next);
   }
-  drag.wires.forEach((el,i)=>{
-   const amount=travel(distance,i);
-   el.style.transform=shift(-x*amount,-y*amount);
-  });
-  Object.assign(drag,{xStep:x,yStep:y,distance});
  }
  map.onpointermove=e=>{if(e.pointerId===drag?.id)preview(e);};
  function settle(el,dx,dy){
@@ -212,13 +230,26 @@ export function mountHideout(root,getFence,persist,summary){
  function finish(e){
   if(e.pointerId!==drag?.id)return;
   if(e.type==='pointerup')preview(e);
-  const {fire,xStep:x,yStep:y,distance}=drag;
+  const {origin,nodes,offsets,order}=drag;
   drag=null;
-  fire.classList.remove('lifted');
-  fire.style.removeProperty('transform');
-  if(!distance)return;
-  const steps=e.type==='pointerup'?Math.floor(distance/pitch+2/3):0;
-  move(x,y,distance,steps);
+  nodes[origin].classList.remove('lifted');
+  if(!offsets.length)return;
+  const moved=e.type==='pointerup'&&order.some((tile,i)=>tile!==i);
+  if(moved){
+   if(!change(f=>{
+    accrue(f,Date.now());
+    f.hideout.tiles=order.map(i=>f.hideout.tiles[i]);
+    return true;
+   }))return;
+   render();
+  }
+  const targets=moved?pieces():nodes;
+  targets.forEach((node,i)=>{
+   const tile=moved?order[i]:i;
+   if(!offsets[tile])return;
+   const [dx,dy]=offsets[tile];
+   settle(node,dx+(col(tile)-col(i))*pitch,dy+(row(tile)-row(i))*pitch);
+  });
  }
  map.onpointerup=map.onpointercancel=map.onlostpointercapture=finish;
  map.onclick=e=>{
@@ -229,28 +260,13 @@ export function mountHideout(root,getFence,persist,summary){
   const step={ArrowUp:[0,-1],ArrowRight:[1,0],ArrowDown:[0,1],ArrowLeft:[-1,0]}[e.key];
   if(!step||busy||drag||!e.target.matches('.fire'))return;
   e.preventDefault();
-  move(...step,0);
+  const [x,y]=step,gap=tiles.indexOf(null);
+  if(!change(f=>slide(f,gap+x+3*y)))return;
+  render();
+  settle($('.fire'),-x*pitch,-y*pitch);
+  settle($('[data-tile="'+gap+'"]'),x*pitch,y*pitch);
   $('.fire').focus({preventScroll:true});
  };
- function move(x,y,distance,steps=1){
-  const gap=tiles.indexOf(null),stride=x+3*y;
-  if(steps){
-   const now=Date.now();
-   if(!change(f=>{
-    for(let i=1;i<=steps;i++)if(!slide(f,gap+i*stride,now))return false;
-    return true;
-   }))return;
-   render();
-  }
-  const offset=distance-steps*pitch;
-  settle($('.fire'),x*offset,y*offset);
-  for(let i=0;i<Math.max(steps,Math.ceil(distance/pitch));i++){
-   const index=gap+stride*(i<steps?i:i+1);
-   const delta=(i<steps?pitch:0)-travel(distance,i);
-   settle($('[data-tile="'+index+'"]'),x*delta,y*delta);
-  }
- }
-
  // A write failure must leave both the previous routes and investment intact.
  function change(action){
   const fence=getFence();

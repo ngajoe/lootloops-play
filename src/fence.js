@@ -130,22 +130,34 @@ export function tradeAtFence(fence,source,destination,random=Math.random,crew=0)
  const kit=source.kit??0;
  if(!fence.kits[kit])return null;
  const next=structuredClone(fence);
- let count=1,credit=0,pack;
+ let count=1,credit=0;
+ const opened=[];
  if(destination==='stash'){
-  if(spares(fence,kit).length>=fence.inventoryCapacity)return null;
-  let level,tier;
+  const room=fence.inventoryCapacity-spares(fence,kit).length;
+  if(room<=0)return null;
+  function open(level,tier){
+   const pack=rollPack(next.nextPackId++,level,random,{tier,discovery:fence.characterTest?8:fence.prestige,smithy:fence.hideout?.levels[11]});
+   pack.price=packPrice(pack,fence.prestige);
+   pack.owner=kit;
+   next.packs.push(pack);
+   opened.push(pack);
+  }
   if(source.kind==='forge'){
    const status=forgeStatus(fence,kit);
    if(!status.unlocked||!status.tier||status.tier!==source.tier||source.level!==status.level)return null;
    next.stores[kit].started=Date.now();
-   level=status.level;tier=status.tier;
-  }else if(source.kind==='haul'&&frontHaul(fence,kit).count&&frontHaul(fence,kit).level===source.level){
-   level=source.level;
+   open(status.level,status.tier);
+  }else if(source.kind==='haul'){
+   const front=frontHaul(fence,kit);
+   if(!front.count||front.level!==source.level)return null;
+   const haul=haulFor(next,kit);
+   count=Math.min(room,front.total);
+   for(let i=0;i<count;i++){
+    const {level}=frontHaul(next,kit);
+    open(level);
+    if(!--haul[level])delete haul[level];
+   }
   }else return null;
-  pack=rollPack(next.nextPackId++,level,random,{tier,discovery:fence.characterTest?8:fence.prestige,smithy:fence.hideout?.levels[11]});
-  pack.price=packPrice(pack,fence.prestige);
-  pack.owner=kit;
-  next.packs.push(pack);
  }else{
   if(destination!=='forge'&&destination!=='invest')return null;
   const payment=contribution(fence,source,destination==='forge',crew);
@@ -155,13 +167,13 @@ export function tradeAtFence(fence,source,destination,random=Math.random,crew=0)
    if(PACKS.some(p=>p.id===source.id))next.retiredStarters.push(source.id);
    else next.packs=next.packs.filter(p=>p.id!==source.id);
   }
+  if(source.kind==='haul'){
+   const haul=haulFor(next,kit);
+   if(!--haul[source.level])delete haul[source.level];
+  }
   next.progress+=credit;
  }
- if(source.kind==='haul'){
-  const haul=haulFor(next,kit);
-  if(!--haul[source.level])delete haul[source.level];
- }
- return {fence:next,pack,credit,count};
+ return {fence:next,pack:opened[0],opened,credit,count};
 }
 export function retirePack(fence,id){
  return tradeAtFence(fence,{kind:'stash',id},'invest')?.fence??null;

@@ -3,7 +3,7 @@ import {guarded,closeGuards,adventureLocation,heistBoard,heistLock,gem} from './
 import {mountHideout} from './hideout-ui.js';
 import {accrue} from './hideout.js';
 import {startHeist,heistUnlocked,nextGem,nextPressGem,secureGems,pressOn,prestigeReset} from './heist.js';
-import {renderMarket,refreshCharge,animateTrade} from './market.js';
+import {renderMarket,refreshCharge,animateTrade,flipHaul} from './market.js';
 import {startRecording,runRecord,recentRuns,playtestData} from './playtest.js';
 import {openSave} from './save.js';
 import {showUnlockDialog} from './unlock-dialog.js';
@@ -556,7 +556,7 @@ function drawTile(c, tile, size, analysis = {}, ghost = false, invalid = false, 
   }
   c.restore();
 }
-let selectedPack=null,packDrag=null,showingTrade=false;
+let selectedPack=null,packDrag=null,showingTrade=false,haulFlips=0;
 function kitMarkup(index){
  const name=adventurerName(index),ids=fence.kits[index];
  const level=fence.hideout?.levels[index]??0;
@@ -744,6 +744,17 @@ async function transact(source,target,face,origin){
  if(!trade)return;
  trade.upgrade=destination==='forge'&&forgeStatus(trade.fence).index>forgeStatus(fence).index;
  if(!applyTrade(trade.fence,fenceTreasure))return;
+ if(source.kind==='haul'&&destination==='stash'){
+  const list=$('pack-inventory'),ids=new Set(trade.opened.map(p=>p.id));
+  const cards=[...list.querySelectorAll('[data-pack]')].filter(c=>ids.has(+c.dataset.pack));
+  if(!cards.length)return;
+  revealPack(cards[0],list);
+  if(!reducedMotion){
+   haulFlips++;
+   try{await flipHaul(cards);}finally{haulFlips--;}
+  }
+  return;
+ }
  const item=trade.pack?$('pack-inventory').querySelector('[data-pack="'+trade.pack.id+'"]'):$(destination+'-pack');
  if(trade.pack)revealPack(item,$('pack-inventory'));
  if(reducedMotion||!face||!item)return;
@@ -758,7 +769,11 @@ function endPackDrag(e,cancel=false){
  if(dragHost.hasPointerCapture(e.pointerId))dragHost.releasePointerCapture(e.pointerId);
  cancelAnimationFrame(g.frame);g.target?.classList.remove('drop-target');
  g.preview?.remove();g.card.classList.remove('dragging');
- if(!g.moved)return;
+ if(!g.moved){
+  if(!cancel&&g.source.kind==='haul'&&g.card.contains(document.elementFromPoint(e.clientX,e.clientY)))
+   transact(g.source,$('pack-inventory'));
+  return;
+ }
  g.x=e.clientX;g.y=e.clientY;
  const target=cancel?null:dropTarget(g);
  renderFence();
@@ -769,6 +784,9 @@ function endPackDrag(e,cancel=false){
 dragHost.addEventListener('pointerup',e=>endPackDrag(e));
 dragHost.addEventListener('pointercancel',e=>endPackDrag(e,true));
 dragHost.addEventListener('lostpointercapture',e=>endPackDrag(e,true));
+$('haul-pack').onclick=e=>{
+ if(e.detail===0&&!showingTrade)transact({kind:'haul',kit:activeKit,level:frontHaul(fence,activeKit).level},$('pack-inventory'));
+};
 $('invest-pack').onclick=()=>{
  if(selectedPack!==null&&!showingTrade)transact({kind:'stash',id:selectedPack,kit:activeKit},$('invest-pack'));
 };
@@ -901,7 +919,7 @@ const renderLesson=lesson&&tutorial.tutorialDialog(drawTile,action=>{
 });
 let lessonCheck=0;
 function presentLesson(now){
- if(showingTrade||lesson.skipped||$('tutorial').open||pointer||packDrag||document.hidden||!$('app-menu').hidden)return;
+ if(showingTrade||haulFlips||lesson.skipped||$('tutorial').open||pointer||packDrag||document.hidden||!$('app-menu').hidden)return;
  const slot=questSlot;
  const since=slot?slot.elapsed+now-questWall:0;
  if(!lesson.current&&!review&&slot&&tutorial.scenePending(slot,since))return;

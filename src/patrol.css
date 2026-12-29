@@ -76,21 +76,9 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 #heist,#press{--tone:#cabaff;order:3}
 #decisions{flex:none;height:112px;padding:15px;display:flex;justify-content:center;gap:16px}
 #decisions>*{width:49%}
-#unlock:modal{width:570px}
-#unlock img{height:260px;object-fit:cover}
-#unlock .gains,#unlock .gains span,#unlock .doubled{display:flex;align-items:center;justify-content:center;gap:8px}
-#unlock .gains{background:#102127;justify-content:space-evenly;font-size:22px;padding:16px}
-#unlock svg{height:28px;width:28px}
-#unlock .doubled{color:#ffe1a3}
-#unlock form{padding:0 20px 22px}
-#unlock form button{background:#ffd488;width:280px;height:66px;font-size:24px}
 @media(prefers-reduced-motion:no-preference){#title-screen.revealing.prestige-fade{animation-duration:2s}}
 @media(prefers-reduced-motion:reduce){#reset-strip div{animation:none}.guard:after{transition:none}}
 #grand-view .guard:hover:enabled,#venture-view .guard:hover:enabled{background:var(--tone,#a8e4c5)}
-#unlock form{display:flex;justify-content:center}
-#unlock h2{margin:18px auto 8px}
-#unlock p{margin:10px auto 20px}
-#unlock .gains{font-weight:700}
 
 /* Carry the portrait shading across the detail panel behind its controls. */
 #venture-view{--portrait-shade:linear-gradient(#090b1488,transparent 33%,transparent 55%,#080912ef)}

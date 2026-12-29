@@ -41,7 +41,7 @@ svg{width:1em;height:1em;display:inline-block;flex:none}
 #map .selected{filter:drop-shadow(0 0 6px #ffc163aa)}
 #map .selected .face{background:#ffe4a2}
 #map .selected .face::before{inset:5px}
-#map .wire{background:linear-gradient(140deg,#fff6c839,transparent 36%,#02091244 79%,#ffe5ab1f),var(--base);border:2px solid var(--edge);overflow:visible;display:grid;place-items:center;box-shadow:inset 2px 3px 0 #fff7cb42,inset -3px -4px 0 #060d1559,inset 0 0 0 6px #111d2236,0 3px 4px #0008}
+#map .wire{touch-action:none;cursor:grab;background:linear-gradient(140deg,#fff6c839,transparent 36%,#02091244 79%,#ffe5ab1f),var(--base);border:2px solid var(--edge);overflow:visible;display:grid;place-items:center;box-shadow:inset 2px 3px 0 #fff7cb42,inset -3px -4px 0 #060d1559,inset 0 0 0 6px #111d2236,0 3px 4px #0008}
 #map .wire>svg{position:absolute;width:142px;height:142px;left:-5px;top:-5px;overflow:visible}
 .wire>svg path{fill:none;stroke-linecap:butt;stroke-width:15}
 .wire>svg .lip{stroke:color-mix(in srgb,var(--edge) 78%,#fae5b9);transform:translate(1px,1.5px)}
