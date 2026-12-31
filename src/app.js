@@ -451,16 +451,45 @@ function luckyCoin(c,{x,y}){
  c.closePath();c.fillStyle='rgba(255,219,140,.72)';c.fill();
  c.restore();
 }
+// Stagger four glints around the rim, clear of the glyph and wire ports.
+function finishingTouch(c,x,y,w,h,phase){
+  c.save();
+  c.translate(x,y);
+  c.shadowColor='#ffae31';
+  c.shadowBlur=6*c.getTransform().a;
+  for(let i=0;i<4;i++){
+    const shine=(.5+.5*Math.cos(phase+i*Math.PI/2))**3;
+    const r=5+9*shine;
+    c.save();
+    c.translate((i===0||i===3?-1:1)*(w/2-13),(i<2?-1:1)*(h/2-10));
+    c.scale(r*.8,r);
+    c.beginPath();
+    c.moveTo(0,-1);
+    for(let j=0;j<4;j++){
+      c.quadraticCurveTo(.12,-.12,1,0);
+      c.rotate(Math.PI/2);
+    }
+    c.strokeStyle='#703808';c.lineWidth=2/r;c.lineJoin='round';c.stroke();
+    c.fillStyle=shine>.25?'#fffde1':'#ffcf57';
+    c.fill();
+    c.restore();
+  }
+  c.restore();
+}
 function drawTile(c, tile, size, analysis = {}, ghost = false, invalid = false, pulse = 0) {
   const cells = cellsOf(tile), vertical = !tile.cross&&tile.rotation%2;
   c.save(); c.globalAlpha = ghost&&state.field?.layout!=='garden' ? .91 : 1;
   if(analysis.lit?.has(tile.id))pulse=1;
   const active = analysis.enabledTiles?.has(tile.id);
   const hue = GLYPHS[tile.attribute]?.color??'#adb9bc';
+  const glitter=tile.finishingTouch&&!invalid;
+  const phase=glitter&&ghost&&!reducedMotion?performance.now()*Math.PI/1100:0;
+  const w=(vertical||tile.cross?1:2)*size,h=(vertical?2:1)*size;
+  const bx=tile.x*size+w/2,by=tile.y*size+h/2;
   const gardenTile=tile.gardenBonus;
   const surface = invalid ? '#73363c' : ghost ? '#286456' : gardenTile ? '#45275b' : tile.coin&&tile.attribute!=='rest' ? '#50361d' : '#283c42';
   c.beginPath();
-  c.roundRect(tile.x*size+3,tile.y*size+3,(vertical||tile.cross?1:2)*size-6,(vertical?2:1)*size-6,9);
+  c.roundRect(tile.x*size+3,tile.y*size+3,w-6,h-6,9);
   const background=active?`color-mix(in srgb, ${hue} ${13+16*pulse}%, ${surface})`:surface;
   c.fillStyle = background;
   c.fill();
@@ -468,7 +497,7 @@ function drawTile(c, tile, size, analysis = {}, ghost = false, invalid = false, 
   c.lineWidth=1.3;
   if(ghost){
     c.lineWidth=4;
-    c.strokeStyle=invalid?'#ff736d':'#97ffda';
+    c.strokeStyle=invalid?'#ff736d':glitter?'#ffbd41':'#97ffda';
     c.shadowColor=c.strokeStyle;
     c.shadowBlur=12*c.getTransform().a;
   }else if(active){
@@ -479,6 +508,14 @@ function drawTile(c, tile, size, analysis = {}, ghost = false, invalid = false, 
   }
   c.stroke();
   c.shadowBlur=0;
+  if(glitter){
+    const sweep=bx+Math.sin(phase)*w/2;
+    const gold=c.createLinearGradient(sweep-38,tile.y*size,sweep+26,tile.y*size+26);
+    gold.addColorStop(0,'#ffbd41');
+    gold.addColorStop(.5,'#fffbd6');
+    gold.addColorStop(1,'#ffbd41');
+    c.strokeStyle=gold;c.lineWidth=4;c.stroke();
+  }
   if(tile.coin){
     const rest=tile.attribute==='rest';
     c.beginPath();c.arc((tile.x+.5)*size,(tile.y+.5)*size,size*.41,0,Math.PI*2);
@@ -529,9 +566,7 @@ function drawTile(c, tile, size, analysis = {}, ghost = false, invalid = false, 
     if(end?.flow)arrowhead(c,end,wireState(cell,cell.primary,analysis).active,x,y,size);
   }
   // The shared edge is the tile's exact center and always lies on its long wire.
-  const bx=(tile.x+((vertical||tile.cross) ? .5 : 1))*size, by=(tile.y+(vertical?1:.5))*size;
   if(ghost){
-    const w=(vertical||tile.cross?1:2)*size,h=(vertical?2:1)*size;
     c.save();c.translate(bx,by);c.globalAlpha=1;
     c.lineCap='round';c.lineJoin='round';c.beginPath();
     for(const dx of [-1,1])for(const dy of [-1,1]){
@@ -540,8 +575,9 @@ function drawTile(c, tile, size, analysis = {}, ghost = false, invalid = false, 
       c.lineTo(dx*w/2,dy*(h/2-13));
     }
     c.lineWidth=7;c.strokeStyle='#08161c';c.stroke();
-    c.lineWidth=4;c.strokeStyle=invalid?'#ff9692':'#effff7';c.stroke();c.restore();
+    c.lineWidth=4;c.strokeStyle=invalid?'#ff9692':glitter?'#ffdb71':'#effff7';c.stroke();c.restore();
   }
+  if(glitter)finishingTouch(c,bx,by,w,h,phase);
   if(tile.coin){
     const rest=tile.attribute==='rest';
     // A passing trace turns the coin without revealing a future live roll.
@@ -1049,7 +1085,8 @@ function drawBoard(time){
   const {first,last,repeat,visibleTile}=boardCache;
   const focus=!state.hand&&!state.committedAt&&canvas.matches(':focus-visible');
   const animated=tracing&&!reducedMotion&&traces.length>0;
-  if(!dirty&&!animated&&!coinReveal&&overlayCache&&overlayCache.hand===state.hand&&overlayCache.focus===focus&&
+  const glittering=state.hand?.finishingTouch&&validGhost&&!reducedMotion;
+  if(!dirty&&!animated&&!glittering&&!coinReveal&&overlayCache&&overlayCache.hand===state.hand&&overlayCache.focus===focus&&
      overlayCache.x===cursor.x&&overlayCache.y===cursor.y)return;
   overlayCache={hand:state.hand,focus,x:cursor.x,y:cursor.y};
   ctx.setTransform(dpr,0,0,dpr,0,0);
