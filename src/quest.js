@@ -1,7 +1,7 @@
 import {soupRecipe} from './engine.js';
 import {encounter,CARRY_LIMIT,sealedCredit,challenge,SET_SIZE,roundPoints,tuning} from './progression.js';
 
-import {affinities,AFFINITY_BONUS,PASSAGE_BONUS,WRAPPED_LOOP_BONUS,CLOVER_RESIST_SECONDS} from './unlocks.js';
+import {affinityPower,CLOVER_RESIST_SECONDS} from './unlocks.js';
 
 export const TICK_MS = 1000;
 export const RETURN_MS=30000; // Build 31 return trips already underway
@@ -173,12 +173,6 @@ export function scoreKey(key){
   return attackGlyph(key)?'sword':key==='sprint'||key==='exfil'?key:null;
 }
 
-// Keep pack values and stored actions unmodified. Round only the resolved beat.
-function affinityPower(owner,{attribute,value,wrapped,passage}){
-  if(passage && owner==='Flick')value=value*(100+PASSAGE_BONUS)/100;
-  if(wrapped && owner==='Willa')value=value*(100+WRAPPED_LOOP_BONUS)/100;
-  return affinities[owner]===attribute?value*(100+AFFINITY_BONUS)/100:value;
-}
 export function affinityGlyph(owner,action){
   return {...action,value:roundPoints(affinityPower(owner,action))};
 }

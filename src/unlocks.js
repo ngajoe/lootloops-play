@@ -19,6 +19,11 @@ export const GARDEN_BONUS=40;
 export const WRAPPED_LOOP_BONUS=10;
 export const CLOVER_RESIST_SECONDS=180;
 export const affinities=Object.fromEntries(roster.map(([name,,,key])=>[name,key]));
+export function affinityPower(owner,{attribute,value,wrapped,passage}){
+  if(passage && owner==='Flick')value=value*(100+PASSAGE_BONUS)/100;
+  if(wrapped && owner==='Willa')value=value*(100+WRAPPED_LOOP_BONUS)/100;
+  return affinities[owner]===attribute?value*(100+AFFINITY_BONUS)/100:value;
+}
 export const adventurerName=index=>adventurers[index]??`Adventurer ${index+1}`;
 
 // Banners, recruit dialogs and Help share live specialty descriptions.

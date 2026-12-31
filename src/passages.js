@@ -12,7 +12,7 @@ export function passagePreview(state,confirmed,index,site){
  if(!state.awaitingCommit||!state.passages||state.committedAt)return null;
  const passages=state.passages.slice();
  passages[index]=site;
- const next=analyze(state.board,passages);
+ const next=analyze(state.board,passages,{owner:'Flick',previewPassage:true});
  if(!next.valid)return null;
  const before=new Map(confirmed.loops.map(loop=>[route(loop),loop]));
  const added=next.loops.filter(loop=>!before.delete(route(loop)));
@@ -33,10 +33,10 @@ export function drawPassage(c,{index,rotation,x,y},cx,cy,size,analysis){
  c.lineCap='round';
  for(let j=0;j<4;j++){
   const key=portKey(x,y,(j+rotation)%4);
-  const fresh=analysis?.newPorts?.has(key),active=analysis?.activePorts?.has(key);
+  const fresh=analysis?.newPorts?.has(key),active=analysis?.activePorts?.has(key),open=analysis?.extendedPorts?.has(key);
   c.beginPath();c.moveTo(0,-38);c.lineTo(0,-27);
   c.strokeStyle='#061719';c.lineWidth=9;c.stroke();
-  c.strokeStyle=fresh?'#e0fff0':active?'#95ffbf':'#80dfcd';c.lineWidth=fresh?7:5;c.stroke();
+  c.strokeStyle=fresh?'#94ffdb':open?'#ffcf68':active?'#95ffbf':'#80dfcd';c.lineWidth=fresh?7:5;c.stroke();
   c.rotate(Math.PI/2);
  }
  c.shadowColor='#5fface';c.shadowBlur=7;

@@ -1,4 +1,6 @@
 import { bagFromPacks,defaultLoadout } from './packs.js';
+import {affinityPower} from './unlocks.js';
+import {roundPoints,BASE_SNEAK,EXFIL_COST,RUSH_COST} from './progression.js';
 import { GLYPHS } from './glyphs.js';
 // Ports are north, east, south, west. Crossings are two independent wires.
 export const PAIRINGS = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]];
@@ -79,7 +81,29 @@ export const passageMarks=[[0,2,1,3],[1,3,0,2]];
 export function tilePower(tile){
   return Math.round(tile.value*(100+(tile.gardenBonus??0)+(tile.finishingTouch?100:0))/100);
 }
-export function analyze(board,passages=[]) {
+// Compare marginal Focus gains in units of a standard glyph. A run can
+// continue across the lap boundary, just as it does during an expedition.
+function focusGain(actions,owner){
+  const units={sword:BASE_SNEAK,riposte:.75*BASE_SNEAK,distract:.75*BASE_SNEAK,
+    swipe:.7*BASE_SNEAK,exfil:EXFIL_COST,sprint:RUSH_COST,panache:100};
+  let gain=0;
+  for(const [i,focus] of actions.entries()){
+    if(focus.attribute!=='focus')continue;
+    const percent=roundPoints(affinityPower(owner,focus));
+    const key=actions[(i+1)%actions.length].attribute;
+    if(!units[key])continue;
+    for(let j=1;j<actions.length;j++){
+      const action=actions[(i+j)%actions.length];
+      if(action.attribute!==key)break;
+      const value=affinityPower(owner,action);
+      const bonus=roundPoints(value*(1+percent/100))-roundPoints(value);
+      // Estimate coin activations without consulting a future roll.
+      gain+=bonus/units[key]*(focus.coin ? .5 : 1)*(action.coin ? .5 : 1);
+    }
+  }
+  return gain;
+}
+export function analyze(board,passages=[],{owner,previewTile,previewPassage=false}={}) {
   const cells=board.flatMap(cellsOf);
   const occupied=new Map(cells.map(c=>[`${c.x},${c.y}`,c]));
   const seam=new Map();
@@ -120,6 +144,9 @@ export function analyze(board,passages=[]) {
   }
   let valid=true;
   const visited=new Set(),loops=[],activePorts=new Set();
+  const extendedPorts=new Set(),openTips=new Set();
+  const held=previewTile&&new Set(cellsOf(previewTile).flatMap(c=>
+    [0,1,2,3].map(p=>portKey(c.x,c.y,p))));
   // Walk open chains from a free end first. Each crossing pair is independent.
   function walk(first){
     if(visited.has(first))return;
@@ -139,7 +166,14 @@ export function analyze(board,passages=[]) {
       if(entry && alternate.has(exit)!==alternate.has(entry))conflict=true;
     }while(entry && entry!==first);
     if(conflict){valid=false;return;}
-    if(!entry)return;
+    if(!entry){
+      const extended=held&&path.some(k=>held.has(k))&&path.some(k=>!held.has(k));
+      if(extended||(previewPassage&&path.some(k=>links.has(k)))){
+        for(const key of path)extendedPorts.add(key);
+        openTips.add(first);openTips.add(path.at(-1));
+      }
+      return;
+    }
     // Both orientations start in the top-left cell. Prefer east if unrestricted.
     const anchor=path.map(k=>k.split(',').map(Number)).sort((a,b)=>a[1]-b[1]||a[0]-b[0])[0];
     // A winding loop may have no corner. Enter from the west in that case.
@@ -150,7 +184,7 @@ export function analyze(board,passages=[]) {
     const ordered=path.slice(start).concat(path.slice(0,start));
     for(const key of ordered)activePorts.add(key);
     const passage=links.size>0&&ordered.some(port=>links.has(port));
-    loops.push({passage,wrapped:winding!==0,ports:new Set(ordered),path:ordered,startPort:ordered[0],rewards:[]});
+    loops.push({directed:!!orientation,passage,wrapped:winding!==0,ports:new Set(ordered),path:ordered,startPort:ordered[0],rewards:[]});
   }
   for(const key of inside.keys())if(!across.has(key))walk(key);
   for(const key of inside.keys())walk(key);
@@ -163,7 +197,7 @@ export function analyze(board,passages=[]) {
     if(tile.cross)return c.pairs.some(([p])=>activePorts.has(portKey(c.x,c.y,p)));
     return activePorts.has(portKey(c.x, c.y, (1 + tile.rotation) % 4));
   }).map(tile => tile.id));
-  for (const loop of loops) {
+  function collectRewards(loop){
     loop.path.forEach((key, i) => {
       const [x, y, port] = key.split(',').map(Number);
       const [px, py] = loop.path[(i + loop.path.length - 1) % loop.path.length].split(',').map(Number);
@@ -189,9 +223,21 @@ export function analyze(board,passages=[]) {
       if(index>0)loop.rewards=[...loop.rewards.slice(index),...loop.rewards.slice(0,index)];
     }
   }
+  for(const loop of loops){
+    collectRewards(loop);
+    if(loop.directed||!loop.rewards.some(r=>r.attribute==='focus'))continue;
+    // Reverse through the same anchor strand. Re-entering a domino from
+    // its other end changes the reward port as well as the action order.
+    const [a,b,...rest]=loop.path;
+    const reverse={...loop,path:[b,a,...rest.reverse()],startPort:b,rewards:[]};
+    collectRewards(reverse);
+    if(focusGain(reverse.rewards,owner)>focusGain(loop.rewards,owner)+1e-9){
+      Object.assign(loop,reverse);
+    }
+  }
   const totals = Object.fromEntries(Object.keys(ATTRIBUTES).map(k => [k, 0]));
   for(const loop of loops){
     for(const r of loop.rewards)if(r.attribute in totals)totals[r.attribute]+=r.value;
   }
-  return { loops, activePorts, enabledTiles, totals, valid, stations, openEnds: inside.size-across.size };
+  return { loops, activePorts, enabledTiles, totals, valid, stations, extendedPorts, openTips, openEnds: inside.size-across.size };
 }

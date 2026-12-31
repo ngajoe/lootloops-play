@@ -111,15 +111,15 @@ export function coinAdditions(state){
  });
 }
 
-// Only the confirmed analysis drives moving dots and rewards.
-export function ghostPreview(state,confirmed){
+export function ghostPreview(state,confirmed,owner){
  // Do not give away the coin wiring through ghost loop highlights.
  const coins=coinAdditions(state).map(({x,y})=>({x,y}));
- const next=analyze(circuitTiles({...state,board:[...state.board,slotTile(state.field,state.hand)]}));
+ const previewTile=slotTile(state.field,state.hand);
+ const next=analyze(circuitTiles({...state,board:[...state.board,previewTile]}),[],{owner,previewTile});
  if(coins.length)next.coins=coins;
  const added=next.loops.filter(loop=>!confirmed.activePorts.has(loop.startPort));
  // A matching overlay can light up on an already closed route.
- if(!added.length&&!coins.length&&!(state.field?.layout==='garden'&&next.enabledTiles.has(state.hand.id)))return confirmed;
+ if(!next.extendedPorts.size&&!added.length&&!coins.length&&!(state.field?.layout==='garden'&&next.enabledTiles.has(state.hand.id)))return confirmed;
  next.newPorts=new Set(added.flatMap(loop=>loop.path));
  next.lit=new Set(added.flatMap(loop=>loop.rewards.map(reward=>reward.id)));
  return next;
