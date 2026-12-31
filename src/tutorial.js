@@ -41,7 +41,7 @@ export const lessons={
   ["Bring it home","Bramble keeps his five best treasures. Return to bring them home instantly.",BRAMBLE_ART.exfil[0]],
  ]},
  fortress:{title:'The Keep',pages:[
-  ["Watch the Alert meter","Cover lowers Alert. If the meter fills, Bramble gets Spooked! He’ll hide between trips to a lower-level Village until he returns.",CHARACTER_ART.Bramble.fortress.sword[0]],
+  ["Watch the Alert meter","Cover lowers Alert. If it fills, Bramble gets Spooked and goes into Hiding. He’ll stick to a lower level Village, and his Fatigue will grow quickly.",CHARACTER_ART.Bramble.fortress.sword[0]],
  ]},
  fence:{title:'Your Equipment',pages:[
   ["Your Haul","Open treasures to your empty Stash slots, and discard packs you don’t want. You’ll need to empty your Haul before crafting.",'haul'],
@@ -183,7 +183,7 @@ export function lessonText({current,page=0,hero='Bramble',full},prestige){
  if(prestige===1&&current==='heistIntro')return 'Time for Bramble to make a name for himself! Steal one Royal Gem to complete the Grand Heist and grow your empire.';
  if(current==='heist'&&prestige===1)return 'Steal the Gem before the Alert meter fills. Bramble will bring it home automatically.';
  if(current==='capture'&&full)return "Return to secure the Gems you've stolen. Only secured Gems count toward Prestige.";
- if(current==='fortress'&&hero!=='Bramble')return copy.replace('Bramble',hero).replace('He’ll','They’ll');
+ if(current==='fortress'&&hero!=='Bramble')return copy.replace('Bramble',hero).replace('He’ll','They’ll').replace('his Fatigue','their Fatigue');
  return copy.replaceAll('Bramble',hero);
 }
 

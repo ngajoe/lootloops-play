@@ -30,7 +30,7 @@ export function runRecord(q,outcome=q.phase,partialMs=0){
   result:{outcome,departure:q.panicAt!=null?'panic':q.returnTick!=null?'return':null,
     questMs:q.elapsed+partialMs-returnMs,returnMs,ticks:q.returnTick??q.tick,
     defeated:q.defeated,stage:questStage(q),damage:q.damage,heat:pending?pendingHeat(q,partialMs):q.heat,fortressMs:q.fortressMs+pending,
-    villages:q.villages,keeps:q.keeps,alertAt:q.alertAt??null,
+    villages:q.villages,keeps:q.keeps,hidingCount:q.hidingCount??0,alertAt:q.alertAt??null,
     gems:{atRisk:q.gems??0,secured:q.bankedGems??0,lost:q.lostGems??0},
     haul:{...q.haul},earned:q.earned??q.treasure,carried:q.treasure,banked:q.secured,spoils:q.spoils??0,investedSpoils:q.investedSpoils??0}
  };

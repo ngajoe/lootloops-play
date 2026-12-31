@@ -77,7 +77,7 @@ export function longEnd(cell) {
 // the first, so an unrotated pair preserves travel direction.
 export const passageMarks=[[0,2,1,3],[1,3,0,2]];
 export function tilePower(tile){
-  return Math.round(tile.value*(100+(tile.gardenBonus??0))/100);
+  return Math.round(tile.value*(100+(tile.gardenBonus??0)+(tile.finishingTouch?100:0))/100);
 }
 export function analyze(board,passages=[]) {
   const cells=board.flatMap(cellsOf);

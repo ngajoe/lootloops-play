@@ -1,6 +1,6 @@
 import {inFortress} from './quest.js';
 import {adventurerName} from './unlocks.js';
-import {freshState,workshopComplete} from './workshop.js';
+import {freshState,workshopComplete,updateFinishingTouch} from './workshop.js';
 
 export function ventureSummary(slots,unlocked){
   const away=slots.slice(0,unlocked).filter(q=>q&&q.phase!=='home').length;
@@ -26,6 +26,7 @@ export function ensureWorkspaces(workspaces,kits){
     workspaces[i]??={state:freshState(ids),history:[]};
     const session=workspaces[i];
     session.adventurer=adventurerName(i);
+    updateFinishingTouch(session);
     if(session.state.stage==='construction')session.state.packIds=[...ids];
   });
 }

@@ -1,7 +1,7 @@
 import {attributeIcon,glyphValue} from './attribute-icons.js';
 import {adventurers,specialties,prestigeRewards} from './unlocks.js';
 import {heatRate,showingCapture} from './quest.js';
-import {triangle,castle,homeIcon,isSpooked,resistClock} from './venture-ui.js';
+import {triangle,castle,homeIcon,isSpooked,fatigueIcon,resistClock} from './venture-ui.js';
 import {tally,heistUnlocked} from './heist.js';
 import {gemEncounter,heistUnlockLevel} from './progression.js';
 
@@ -31,7 +31,10 @@ export function adventureLocation(q,stage,next){
   markup+=`<div class="place ${kind.toLowerCase()}-place">${icon}${heist?'Gem':'<span class="level-prefix">Lv</span>'+glyphValue(q.level)+' '+kind}</div>
    <div class="challenge-rate">${alertRate(stage)}${preview}${q.phase==='questing'&&q.resistMs?resistClock:''}</div>`;
  }else{
-  markup+=({home:'Home',hiding:'In Hiding',returning:'Returning'})[q.phase]??'';
+  if(q.phase==='hiding'&&!heist&&q.hidingCount){
+   const gain=glyphValue(q.hidingCount);
+   markup+=`In Hiding<div class="hiding-fatigue" role="img" aria-label="+${gain} Fatigue per loop">+${gain} ${fatigueIcon} /loop</div>`;
+  }else markup+=({home:'Home',hiding:'In Hiding',returning:'Returning'})[q.phase]??'';
  }
  if(heist){
   const banked=q.bankedGems!=null,lost=q.lostGems!=null;

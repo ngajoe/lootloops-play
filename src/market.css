@@ -92,7 +92,6 @@ body:has(.parcel.drop-target) .pack-drag{opacity:.18}
 .trade-effect .burn{position:absolute;left:-12px;width:156px;height:22px;transform:rotate(-7deg);background:linear-gradient(white,#fff8ab 26%,#ffbb33 55%,#cc4818 73%,transparent);box-shadow:0 -4px 10px #ffbe55}
 .trade-effect .tag{font-weight:850;font-size:24px;transform:translate(-50%,-50%);border-radius:30px;padding:6px 16px;white-space:nowrap;box-shadow:0 4px 10px #0006;display:flex;align-items:center;gap:5px;background:#10181f;border:2px solid currentColor}
 .trade-effect .spark{clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
-#show-fence.level-ready{background:#342e24}
 #fence-summary .upgrade-level{
  display:inline-flex;align-items:center;gap:3px;padding:0 8px 0 5px;
  border-radius:20px;background:#f3bf75;color:#372110;font-weight:850;line-height:21px
@@ -100,10 +99,17 @@ body:has(.parcel.drop-target) .pack-drag{opacity:.18}
 #fence-summary .upgrade-level svg{transform:rotate(180deg);width:15px;height:15px}
 #show-fence.new-haul{background:#524128;box-shadow:inset 0 0 16px #ffc46b66}
 @keyframes haul-arrived{50%{background-color:#82572a;box-shadow:inset 0 0 24px #ffd38caa}}
-@keyframes hideout-ready{50%{background-color:#51412b;box-shadow:inset 0 0 12px #efb66930}}
+#show-fence.level-ready[aria-selected]{
+ background:#714110;color:#fff3cb;
+ box-shadow:inset 0 0 22px #ffb737b0,inset 0 -4px #ffce67
+}
+#show-fence.level-ready #fence-summary{color:#fff3cb}
+@keyframes hideout-ready{
+ 50%{background-color:#945411;box-shadow:inset 0 0 34px #ffcd58,inset 0 -5px #ffedaa}
+}
 @media (prefers-reduced-motion:no-preference){
- #show-fence.level-ready{animation:hideout-ready 2.6s ease-in-out infinite}
  #show-fence.new-haul{animation:haul-arrived 2s ease-in-out infinite}
+ #show-fence.level-ready{animation:hideout-ready 1.8s ease-in-out infinite}
 }
 .fence-market.no-forge{grid-template-columns:132px 81px 132px;justify-content:center}
 .no-forge .forge{display:none}
@@ -136,8 +142,6 @@ body:has(.parcel.drop-target) .pack-drag{opacity:.18}
 .stock-meter,#haul-slots,.invest-caption strong{display:none}
 #start:disabled{opacity:.8;--tone:#c8cecf;white-space:pre;line-height:26px}
 #start:disabled:after{white-space:pre}
-#bag-builder .kit-power{color:#262016;background:var(--venture-accent);border-radius:22px;padding:0 14px;line-height:34px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.kit-bonus::before{content:"";display:inline-block;width:2px;height:18px;vertical-align:middle;margin:0 10px 3px 4px;background:currentColor;opacity:.55;border-radius:1px}
 #venture-view #bag-builder.personal #bag-content{padding:0}
 #bag-builder.personal #bag-content h2{height:50px}
 #bag-builder.personal #outfit-bag{border-top:0;flex:none}
@@ -147,7 +151,7 @@ body:has(.parcel.drop-target) .pack-drag{opacity:.18}
 #bag-builder.personal #fence-content{margin:0 auto;width:100%;flex:none;padding:0}
 #bag-builder.personal .fence-market{
  grid-template-columns:220px 220px 220px;justify-content:center;column-gap:20px;
- grid-template-rows:50px 28px 174px 16px 32px;row-gap:0;padding:0;
+ grid-template-rows:50px 28px 174px 9px 42px;row-gap:0;padding:0;
  background:linear-gradient(#577273 2px,#22373bba 2px 48px,#577273 48px 50px,transparent 50px)
 }
 .personal .market-title{width:132px;justify-self:center;font:italic 850 22px/32px system-ui}
@@ -160,13 +164,14 @@ body:has(.parcel.drop-target) .pack-drag{opacity:.18}
 .personal .invest-caption strong{display:block;font:800 24px system-ui}
 .personal .invest-caption small{opacity:.75}
 .personal .stock-meter,.personal #haul-slots{grid-row:5;display:flex;align-items:center;justify-self:center}
-.personal #haul-slots{grid-column:2;gap:7px}
+.personal #haul-slots{grid-area:3/2;justify-self:start;flex-direction:column;gap:8px;margin-left:9px}
 #haul-slots i{width:23px;height:28px;border:2px solid #536166;background:#0a1013;border-radius:5px}
 #haul-slots i.filled{background:linear-gradient(#97673a,#704422);border-color:#e0ab72}
 .stock-meter{position:relative;gap:8px}
 .stock-meter svg{width:26px;height:22px;transform:rotate(180deg)}
-#charge{grid-column:1;width:132px;color:#91c9ed;--fill-ink:#78acd0}
-#charge svg{position:absolute;left:-34px}
+.personal #charge{grid-area:3/1;align-self:start;margin-top:7px;pointer-events:none;width:118px;color:#91c9ed;--fill-ink:#78acd0}
+.pack-power{display:none}
+.personal .pack-power:not(:empty){display:block;grid-row:5;justify-self:center;align-self:center}
 #investment{grid-column:3;width:220px;color:#ffda8b;--fill-ink:#d29b46}
 .stock-meter span{flex:1;border:2px solid currentColor;border-radius:16px;text-align:center;white-space:nowrap;
  background:linear-gradient(90deg,var(--fill-ink) var(--fill),black var(--fill));font:750 20px/26px system-ui;

@@ -14,8 +14,15 @@
 .level-prefix{font-size:.74em;display:inline-block;border-bottom:1.5px solid;line-height:1;vertical-align:2px;margin-right:4px}
 .meter{overflow:hidden;border-radius:12px;background:#060f14;box-shadow:0 0 0 1px #ffffff29;height:15px;flex:1}
 .meter i{display:block;width:var(--pct);height:100%;background:linear-gradient(#ffd990,#ce903f);border-radius:inherit}
-#apply{background:linear-gradient(#ffdf91,#e9ab54);color:#251908;border:2px solid #ffe7ad;font:800 22px system-ui;width:170px;height:40px;border-radius:10px}
-#apply:disabled{opacity:.45}
+#apply{display:flex;align-items:center;justify-content:space-between;padding:0 18px;height:42px;border-radius:10px;
+ background:linear-gradient(#ffdf91,#e9ab54);color:#251908;border:2px solid #ffe7ad;font:800 22px system-ui;
+ box-shadow:0 0 12px #ffb23e88,inset 0 -3px #9e622a70;font-variant-numeric:tabular-nums}
+#apply:disabled{opacity:1;background:linear-gradient(90deg,#86551e var(--pct),#171411 var(--pct));color:#ffdf98;border-color:#a48049;box-shadow:inset 0 2px 5px #0006}
+#apply:disabled #upgrade-label{color:#e0c69b}
+#apply:enabled svg circle{fill:#493016}
+#apply:enabled svg path{fill:#ffdc8a}
+#apply:enabled:hover{filter:brightness(1.1)}
+#apply:focus-visible{outline:3px solid #19241e;outline-offset:-5px}
 #funds{font-size:22px;white-space:nowrap}
 #funds,.rate{display:flex;align-items:center;gap:6px}
 svg{width:1em;height:1em;display:inline-block;flex:none}
@@ -76,14 +83,25 @@ svg{width:1em;height:1em;display:inline-block;flex:none}
 #details{--rim:#fdc79b;background:linear-gradient(90deg,#080d1190,transparent 22% 78%,#080d1190),url('../art/runtime/interface/paper.svg'),url('../art/runtime/interface/timber.svg') center top repeat-y #231e1c;flex:1;min-height:266px}
 #details h2{margin:0;height:50px;color:var(--rim);background:linear-gradient(95deg,color-mix(in srgb,var(--rim) 17%,#101c23),#122329cc),url('../art/runtime/interface/headers.svg');border-color:#66828270}
 .rate{margin-left:auto;font:750 23px system-ui;color:#ccf4dd}
-.stats{display:grid;grid-template-columns:152px 1fr;gap:28px;padding:18px 24px;align-items:center}
-.picture{height:152px;border:2px solid var(--rim);border-radius:14px;display:grid;place-items:center;background:radial-gradient(#4d5955,#101921);background-position:var(--pos);background-size:cover}
-& .picture .emblem{width:100px;height:100px}
+#details h2{gap:13px;white-space:nowrap}
+#details h2 small{font:750 19px system-ui;color:#d7e2e1}
+#details h2 .emblem{width:34px;height:34px;margin-right:-6px}
+& .power-chip>span>svg{width:32px;height:32px}
 & .emblem svg{width:100%;height:100%;color:var(--rim)}
-.line{display:flex;justify-content:space-between;align-items:center;color:#e0e8e5;font-size:20px;min-height:47px}
-.line b{color:white}
-.line.boost{font-size:22px;margin-bottom:12px;border-bottom:1px solid #a6b3ad4d;padding-bottom:12px}
-.line.boost b{color:var(--rim)}
+.stats{display:grid;grid-template-rows:120px auto;padding:14px 18px;column-gap:16px}
+.stats:has(.picture){grid-template-columns:144px 1fr}
+.picture{grid-area:1/1/3/2;border:2px solid var(--rim);border-radius:14px;background:var(--pic) var(--pos)/cover}
+.powers{display:flex;flex-direction:column;justify-content:space-evenly;font:800 22px system-ui}
+.powers strong{color:#c2eedb;font-style:italic}
+.patrol-powers{display:flex;justify-content:space-between;padding-bottom:12px}
+.patrol-powers>div{display:grid;gap:5px;text-align:center;color:#eee2d2;font-size:19px}
+.facility-range,.facility-range>div,.heist-power{display:flex;align-items:center}
+.facility-range{justify-content:space-between;padding-right:18px}
+.facility-range>div{gap:14px;text-align:right}
+.facility-range small{display:block;color:#bbcccd;font-size:17px}
+.heist-power{justify-content:center;gap:16px;background:#8b5eb133;color:#dfc4ff;padding:5px;border-radius:10px}
+.influence{border-top:1px solid #bed6db42;padding-top:9px;color:#e0e8e5;font:750 20px system-ui}
+.influence time{margin-left:auto}
 .stats .meter{height:12px;margin:5px 0}
 @media(prefers-reduced-motion:reduce){.fire:after{animation:none}}
 

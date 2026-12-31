@@ -239,7 +239,8 @@ export function installIllustrations(host,states=new Map()){
    const paint=()=>{
     if(latest?.character!==view.character||latest?.overlay?.src!==overlay.src)return;
     const active=latest.overlay;
-    warningImage.src=active.src;warningLabel.textContent=active.label;
+    if(warningImage.getAttribute('src')!==active.src)warningImage.src=active.src;
+    warningLabel.textContent=active.label;
     warning.dataset.kind=active.kind;warning.style.opacity=String(active.opacity);
     warningImage.style.filter=`brightness(${motion.matches?1:1+.55*(1-clamp(active.age/400))})`;
     warningImage.style.transform=`scale(${motion.matches?1:1+.16*(1-clamp(active.age/5000))})`;

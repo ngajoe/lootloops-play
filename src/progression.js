@@ -113,6 +113,9 @@ const meanPrice=Object.values(RARITIES).reduce((total,r,i,all)=>
  total+(r.until-(all[i-1]?.until??0))*r.premium/100,0);
 
 
+// Shared by gameplay and the power indicators. Targets use the opposite gap.
+export const powerScale=gap=>1.1**gap;
+
 function qualityRoll(roll,gap){
   const weights=[55,30,12,3].map((w,i)=>w*1.05**(gap*i));
   let remaining=roll*weights.reduce((sum,w)=>sum+w,0);
@@ -133,7 +136,7 @@ export function rollPack(id,level,random=Math.random,{tier,discovery=1,smithy=le
   const supports=integer(SUPPORT_COPIES);
   // Keep the original budget for pricing. Split boosted power before rounding glyphs.
   const share=integer(rule.share);
-  const power=100+(rule.power-100)*1.1**(smithy-level);
+  const power=100+(rule.power-100)*powerScale(smithy-level);
   const signaturePower=budget*power*share/10000;
   const supportPower=budget*power*(100-share)/(10000*supports);
   const tiles=designTiles(level,signatureType,signatureShape,supportType,supportShape,
@@ -195,9 +198,9 @@ export function gemEncounter(prestige,index=0,facilities,characterTest=false){
 export function encounter(level,boss,occupied=0,facilities){
   const multiplier=1.1**occupied;
   const raw=tuning.target*(boss?2.5:1)*(1+tuning.difficulty/100)**(level-1)*multiplier*
-    (facilities?1.1**(level-facilities[Number(boss)]):1);
+    (facilities?powerScale(level-facilities[Number(boss)]):1);
   const base=30*(1+tuning.heatGrowth/100)**(level-1)*multiplier;
   return {level,boss,index:Number(boss),target:Math.ceil(raw-raw*Number.EPSILON),
-    capacity:facilities?base*1.1**(facilities[2]-level):base,
+    capacity:facilities?base*powerScale(facilities[2]-level):base,
     ...(facilities?{baseCapacity:base}:{})};
 }

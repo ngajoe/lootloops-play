@@ -8,7 +8,7 @@ import {drawGuideTiles} from './field-guide.js';
 import {wireMultiplier} from './progression.js';
 const introductions={
  "Bramble": "Bramble has a knack for relieving the wealthy of their treasure. Help him sneak past the guards by crafting his first circuit.",
- "Pip": "Pip can hold a tile for later while you draw another.",
+ "Pip": specialties.Pip.detail,
  "Clover": "Clover resists half of her Fatigue for 180 seconds. Craft quickly to leave her more time on her adventure!",
  "Willa": "Willa can connect wires across opposite sides of her board. Build loops that circle the entire board to strengthen their glyphs.",
  "Vesper": "Vesper has already laid some plans for her circuit. Match the wires in her garden to strengthen your tiles.",

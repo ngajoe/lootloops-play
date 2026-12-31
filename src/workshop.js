@@ -34,9 +34,16 @@ export const singletonRemaining=state=>!!state.hand?.cross||state.bag.some(tile=
 export const holdKeys=['reserve','reserveRight'];
 export const hasHeldTile=s=>!!(s.reserve||s.reserveRight);
 export const holdsFull=s=>!!(s.reserve&&s.reserveRight);
+// Keep the printed value intact through Hold, undo and save/reload.
+export function updateFinishingTouch({adventurer,state}){
+ if(adventurer==='Pip'&&state.hand&&!state.bag.length&&!hasHeldTile(state)){
+  state.hand.finishingTouch=true;
+ }
+}
 export function storeReserve(session,key){
  const s=session.state;
  if(session.adventurer!=='Pip'||!holdKeys.includes(key)||!s.hand||s[key]||s.committedAt)return false;
+ delete s.hand.finishingTouch;
  s[key]=s.hand;
  s.hand=null;
  session.history.length=0;
@@ -48,6 +55,7 @@ export function drawReserve(session,position,key){
  confirmTile(s);
  s.hand={...s[key],...position};
  delete s[key];
+ updateFinishingTouch(session);
  session.history.length=0;
  return true;
 }
@@ -73,6 +81,7 @@ export function drawFromBag(session, position) {
   // Confirm before revealing the next tile. Saved bag order is the draw order.
   confirmTile(state);
   state.hand={...state.bag.pop(),...position};
+  updateFinishingTouch(session);
   session.history.length=0;
   return true;
 }
@@ -93,6 +102,7 @@ export function placeGhost(session) {
   if(state.committedAt||state.bag.length||hasHeldTile(state))return false;
   if(state.hand){
     if(!legalGhost(state))return false;
+    updateFinishingTouch(session);
     confirmTile(state);
   }else if(!state.awaitingCommit||!state.board.length)return false;
   if(state.hand&&session.adventurer==='Flick'){
@@ -124,7 +134,7 @@ export function undoWorkshop(session) {
   if(session.state.committedAt||!session.state.hand||!session.history.length)return false;
   const ghost=session.history.pop();
   if(ghost.id!==session.state.hand.id){session.history.length=0;return false;}
-  session.state.hand=ghost;return true;
+  session.state.hand=ghost;updateFinishingTouch(session);return true;
 }
 export function discardWorkshop(session,nextPackIds=session.state.packIds){
   if(!workshopComplete(session.state)||session.state.committedAt)return false;
@@ -139,7 +149,7 @@ export function commitBuild(session, timestamp = new Date().toISOString()) {
 export function drawNextTile(session,packIds,position,random=Math.random,stash=[]){
  if(session.state.stage==='construction'){
   if(!validLoadout(packIds,session.adventurer))return false;
-  session.state=freshState(packIds);
+  session.state={...freshState(packIds),personalLevel:session.state.personalLevel??0};
   if(session.adventurer==='Vesper'&&session.layout)session.state.field=session.layout;
   if(!startPuzzle(session,random,stash))return false;
  }

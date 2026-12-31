@@ -617,8 +617,8 @@ body.launching #title-screen::backdrop{background:#101b20}
  border:1px solid #526875;background:#12242f;color:#deebf7;
  font-weight:750;font-variant-numeric:tabular-nums;line-height:1.05;
 }
-.fatigue i{font:1000 1em/1 system-ui;color:#a9bfcf}
-.fatigue sup{font-size:70%;line-height:0}
+:is(.fatigue,.hiding-fatigue) i{font:1000 1em/1 system-ui;color:#a9bfcf}
+:is(.fatigue,.hiding-fatigue) sup{font-size:70%;line-height:0}
 #fatigue-relief{background:#133c37;color:#97ffd6;border-radius:999px;padding:2px 7px;font-size:16px}
 .track-loop,.track-label-spacer{flex:0 0 72px;min-width:0;text-align:center}
 .track-loop .fatigue{max-width:calc(100% - 6px);padding-inline:5px}
@@ -627,7 +627,7 @@ body.launching #title-screen::backdrop{background:#101b20}
 .track-label-spacer{font-size:14px;color:#c5d6df;font-weight:700}
 
 /* The cargo and stage share the original portrait height. */
-#portrait .illustration-warning-label{inset:auto 0 12%;font:italic 1000 40px/1 system-ui;letter-spacing:-1.5px;transform:rotate(-7deg);-webkit-text-stroke:4px #250307;paint-order:stroke fill}
+#portrait .illustration-warning-label{inset:auto 0 32%;width:max-content;margin:auto;font:italic 1000 40px/1 system-ui;letter-spacing:-1.5px;transform:rotate(-7deg);-webkit-text-stroke:4px #250307;paint-order:stroke fill}
 #venture-readout{padding:0}
 #slot-summary{width:100%;font-weight:700}
 .carry{height:47px;display:flex;align-items:flex-start;gap:7px;padding:3px 0 0 3px}
@@ -746,3 +746,18 @@ body.launching #title-screen::backdrop{background:#101b20}
 #soup-track .track-window:after{width:35px;background:linear-gradient(90deg,#553423,transparent)}
 #soup-track .beat{background:none}
 #soup-track .playhead{background:#ffd694}
+
+/* Shared power values for the crew, facilities, equipment and assignments. */
+.power-chip{
+ display:inline-flex;align-items:stretch;position:relative;flex:none;width:128px;height:42px;
+ background:#091418;color:#dfedeb;border:2px solid color-mix(in srgb,var(--power) 75%,#35494c);
+ border-radius:24px;overflow:hidden;box-shadow:0 2px 4px #090b1099;
+ font:850 22px/1 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.6px
+}
+.power-chip.gain{color:#a4f2ce}
+.power-chip.loss{color:#ff997e}
+.power-chip>span{background:var(--power);width:36%;display:grid;place-items:center;color:#101c24}
+.power-chip>span>svg{width:32px;height:32px}
+.power-chip>b{display:grid;place-items:center;flex:1;font:inherit}
+.power-chip.wide{font-size:18px}
+.power-chip.compact{font-size:15px}

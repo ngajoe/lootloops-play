@@ -133,6 +133,7 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 #location .place{font:750 23px/36px system-ui}
 .village-place{color:#9cdbf7}.keep-place{color:#ffd27d}.gem-place{color:#d6adff}
 .challenge-rate{justify-content:space-between;font:750 21px/32px system-ui;font-variant-numeric:tabular-nums}
+.hiding-fatigue{color:#d6adff}
 .challenge-rate .target-rate{width:calc(6ch + 50px)}
 .challenge-rate .target-sneak{width:auto;gap:5px}
 .heist #location{height:192px;display:flex;flex-direction:column}
@@ -167,7 +168,23 @@ body .viewbar button>span:not(.chevron){font:650 22px/30px system-ui;font-varian
 .pack-card>strong,.pack-card>strong:has(.compact-price){grid-template-columns:52px 1fr;padding:0 4px;font:800 17px/22px system-ui;letter-spacing:-.7px}
 .pack-card .pack-price{justify-content:flex-start;font-size:17px;gap:2px}
 .pack-card .pack-price svg{width:18px;height:18px;flex:none}
-#venture-view #prepared-actions{gap:12px;padding:16px 12px;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1fr) minmax(0,1.23fr)}
+#venture-view :is(#prepared-actions,#assignment-powers){
+ display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1fr) minmax(0,1.23fr);
+ column-gap:12px;padding:16px 12px;flex:none
+}
+#assignment-powers{grid-template-rows:repeat(3,48px);row-gap:10px;align-items:center;justify-items:center;
+ background:linear-gradient(110deg,#192d35,#101b21);border-block:1px solid #485962}
+#assignment-powers strong{grid-column:1;justify-self:start;padding-left:10px;color:#e0eeec;font:750 21px system-ui}
+#assignment-powers>.power-chip{width:148px}
+#assignment-powers>.power-chip:last-child{grid-area:3/3}
+.gem-sources{grid-area:1/3/3/4;display:grid;place-items:center;width:100%;height:100%;position:relative;
+ background:#9161bb22;border:1px solid #af81d94d;border-radius:10px}
+.gem-sources .power-chip{width:148px}
+.gem-sources>div{position:absolute;left:6px;display:grid;gap:7px}
+.gem-sources>div:after{content:"";position:absolute;inset:20px -11px 20px 25px;border:3px solid #c8a3e9;border-left:0;border-radius:0 12px 12px 0}
+.gem-sources>div:before{content:"";position:absolute;top:calc(50% - 2px);left:100%;width:28px;height:4px;background:#c8a3e9}
+.gem-sources>div span{display:grid;place-items:center;background:var(--power);width:42px;height:42px;border-radius:50%;z-index:1}
+.gem-sources svg{width:33px;height:33px;color:#101c24}
 #prepared-actions .slot-action,#prepared-actions .guard{min-width:0;width:100%;height:80px}
 #prepared-actions button,#decisions button{height:80px;font-size:22px}
 .slot-action .covered[inert]{transform:translateY(-102%)}

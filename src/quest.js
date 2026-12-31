@@ -90,6 +90,11 @@ export function limitHaul(q){
  }
 }
 function startHiding(q){
+ if(q.assignment==='patrol'){
+   q.hidingCount=(q.hidingCount??0)+1;
+   // Add fatigue on entry. A rest already in progress keeps its duration.
+   for(const loop of q.loops)loop.laps+=q.hidingCount;
+ }
  q.phase='hiding';
  q.remaining=HIDING_MS;
  q.resumeTickMs=q.nextTickMs;

@@ -1,4 +1,4 @@
-import {buildPack,tuning} from './progression.js';
+import {buildPack,powerScale,tuning} from './progression.js';
 
 // Resolve the fixed patterns with the current save's tuning, without consuming a draw.
 function starter(id,...design){
@@ -64,7 +64,7 @@ export function poweredPack(pack,personalLevel){
  return {...pack,tiles:pack.tiles.map(t=>{
   const interval={sprint:10,focus:5,panache:5}[t.attribute];
   const value=interval?(t.rawValue??t.value)+Math.floor(personalLevel/interval)*(t.allocation??1):
-    (t.rawValue??t.value)*1.1**personalLevel;
+    (t.rawValue??t.value)*powerScale(personalLevel);
   return {...t,value:Math.max(1,Math.round(value))};
  })};
 }

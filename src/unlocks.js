@@ -25,7 +25,7 @@ export const adventurerName=index=>adventurers[index]??`Adventurer ${index+1}`;
 // Accents follow the clothing in band-character-designs-v5, lightened for text.
 export const specialties={
   Bramble:{accent:'#ff9480',title:'The Bandit Prince',effect:'Quick Return',live:true},
-  Pip:{accent:'#ffcb68',title:'The Steeplejack',effect:'Tile Hold',live:true},
+  Pip:{accent:'#ffcb68',title:'The Steeplejack',effect:'Tile Hold · +100% Final Tile',live:true},
   Clover:{accent:'#99bcff',title:'The Windwalker',effect:`${CLOVER_RESIST_SECONDS}s Fatigue Resist`,live:true},
   Willa:{accent:'#d2a7eb',title:'The Unshackled',effect:`+${WRAPPED_LOOP_BONUS}% Wrapped Loops`,live:true},
   Vesper:{accent:'#f394b6',title:'The Nightshade',effect:`+${GARDEN_BONUS}% Nightshade Garden`,live:true},
@@ -36,7 +36,7 @@ export const specialties={
 
 const details={
  "Bramble": "Bramble returns home instantly, regardless of his Patrol level.",
- "Pip": "Hold a tile for later use.",
+ "Pip": "Pip can hold a tile for later. His final tile has double power.",
  "Clover": "Clover halves Fatigue gain for 180 seconds, starting when you draw your first tile.",
  "Willa": "Willa’s board wraps horizontally. Loops that travel all the way around the board gain 10% glyph power.",
  "Vesper": "Match the printed wires. Tiles fully inside the garden gain 40% glyph power.",

@@ -1,5 +1,6 @@
 import {adventureRecap,recapMarkup} from './recap.js';
 import {guarded,closeGuards,adventureLocation,heistBoard,heistLock,gem} from './grand-ui.js';
+import {tilePowerChip,preparationPowers} from './power-ui.js';
 import {mountHideout} from './hideout-ui.js';
 import {accrue} from './hideout.js';
 import {startHeist,heistUnlocked,nextGem,nextPressGem,secureGems,pressOn,prestigeReset} from './heist.js';
@@ -7,7 +8,7 @@ import {renderMarket,refreshCharge,animateTrade,flipHaul} from './market.js';
 import {startRecording,runRecord,recentRuns,playtestData} from './playtest.js';
 import {openSave} from './save.js';
 import {showUnlockDialog} from './unlock-dialog.js';
-import {resistClock,resistTime,resistIcon,ventureReadout,carriedTreasure,updateMeter,ventureMeter} from './venture-ui.js';
+import {fatigueIcon,resistClock,resistTime,resistIcon,ventureReadout,carriedTreasure,updateMeter,ventureMeter} from './venture-ui.js';
 import {nightshadeField,gardenMatches,gardenPads,slotTile,circuitTiles,ghostPreview,legalGhost,enclosedGaps} from './crossings.js';
 import {campfire,guideRows,discoverTile,drawGuideTiles} from './field-guide.js';
 import {createPackCard,renderDrawTiles} from './pack-card.js';
@@ -560,8 +561,7 @@ let selectedPack=null,packDrag=null,showingTrade=false,haulFlips=0;
 function kitMarkup(index){
  const name=adventurerName(index),ids=fence.kits[index];
  const level=fence.hideout?.levels[index]??0;
- const bonus=glyphValue(Math.round(100*(1.1**level-1)));
- return `<strong>Kit Bag · ${kitCount(ids,name)} Tiles</strong><span class="kit-power"><span class="level-prefix">Lv</span> ${glyphValue(level)} <span class="kit-bonus">+${bonus}%</span></span>`;
+ return `<strong>Kit Bag · ${kitCount(ids,name)} Tiles</strong>${tilePowerChip(level,specialties[name].accent)}`;
 }
 let bagCache=null;
 function renderBag(){
@@ -589,7 +589,7 @@ function renderBag(){
  const content=$('bag-content');
  content.innerHTML='<h2>'+kitMarkup(activeKit)+'</h2><div class="pack-grid"></div>';
  content.lastElementChild.append(...fence.kits[activeKit].map((id,i)=>{
-  const item=card(kitPack(id,name),i,activeKit);
+  const item=card(kitPack(id,name,fence.hideout?.levels[activeKit]),i,activeKit);
   item.disabled=locked;
   return item;
  }));
@@ -717,7 +717,8 @@ dragHost.addEventListener('pointermove',e=>{
    g.preview.classList.remove('dragging');
    g.preview.tabIndex=-1;
   }else{
-   const pack=g.spare?packById(g.pack):kitPack(g.pack,adventurerName(Number(g.card.dataset.kit)));
+   const kit=Number(g.card.dataset.kit);
+   const pack=g.spare?packById(g.pack):kitPack(g.pack,adventurerName(kit),fence.hideout?.levels[kit]);
    g.preview=createPackCard(pack,drawTile);
   }
   renderFence();
@@ -952,11 +953,7 @@ function drawFrame(time) {
   if(fence.stores&&time>=nextKitRefresh&&!document.hidden&&!packDrag&&$('bag-builder').getClientRects().length){
     nextKitRefresh=time+1000;
     refreshCharge(fence,activeKit);
-    const heading=$('bag-content').firstElementChild;
-    if(heading&&bagCache?.level!==fence.hideout?.levels[activeKit]){
-      heading.innerHTML=kitMarkup(activeKit);
-      bagCache.level=fence.hideout.levels[activeKit];
-    }
+    if(bagCache?.level!==fence.hideout?.levels[activeKit])renderBag();
   }
   if(currentView==='venture'&&!rosterOpen)updateResistance(clockNow);
   if(lesson&&!lesson.skipped&&!commitPhase&&!fence.pendingRewards&&!$('title-screen').open&&clockNow>=lessonCheck){
@@ -1695,6 +1692,9 @@ function renderDetails(){
  $('quest-tracks').hidden=false;
  slotExpanded=mode==='away'&&questSlot?.phase==='questing';
  $('hero').textContent=session.adventurer;
+ const powers=$('assignment-powers');
+ powers.hidden=!prepared||!fence.hideout;
+ if(!powers.hidden)powers.innerHTML=preparationPowers(fence,activeKit);
  if(prepared){
   const target=nextGem(fence,questSlots,session.adventurer);
   const requirement=heistUnlocked(fence)?'—':heistLock(fence);
@@ -1835,13 +1835,19 @@ function updateIllustration(){
    quest:slot,pendingMs:now-questWalls[index],now:performance.now()});
  }
 }
-const fatigueMarkup=(value,index)=>`<span class="fatigue" role="img" aria-label="Fatigue ${glyphValue(value)}"><i aria-hidden="true">Z<sup>z</sup></i><b data-fatigue="${index}">${glyphValue(value)}</b></span>`;
+const fatigueMarkup=(value,index)=>`<span class="fatigue" role="img" aria-label="Fatigue ${glyphValue(value)}">${fatigueIcon}<b data-fatigue="${index}">${glyphValue(value)}</b></span>`;
+function updateFatigue(counter,value){
+ const text=glyphValue(value);
+ if(counter.textContent===text)return;
+ counter.textContent=text;
+ counter.parentElement.setAttribute('aria-label','Fatigue '+text);
+}
 // Keep each step's SVG while it travels across the playhead. Only new or
 // corrected forecasts (e.g. after a fortress clear) need new badge content.
 let trackRows=[],trackRanks,trackStart=1;
 function renderSoupTrack(loop,future,fortress){
   const row=$('soup-track'),strip=row.querySelector('.beat-strip');
-  row.querySelector('[data-fatigue]').textContent=glyphValue(loop.laps);
+  updateFatigue(row.querySelector('[data-fatigue]'),loop.laps);
   const past=loop.recent;
   const markup=[...past,...future].map(a=>'<span class="beat">'+
     badge(a??{attribute:'rest'},a?.attribute==='exfil'&&!fortress)+'</span>').join('');
@@ -1879,10 +1885,7 @@ function renderTracks(q){
   trackStart=!reducedMotion&&trackRows[0].cells.has(start-1)?start-1:start;
   const fortress=inFortress(q);
   for(const {strip,counter,index,cells} of trackRows){
-    if(counter){
-      const laps=glyphValue(q.loops[index].laps);
-      if(counter.textContent!==laps)counter.textContent=laps;
-    }
+    if(counter)updateFatigue(counter,q.loops[index].laps);
     for(const [tick,cell] of cells){
       if(tick>=trackStart&&tick<=end)continue;
       cell.remove();cells.delete(tick);
@@ -1967,7 +1970,9 @@ function syncQuest(now=Date.now()){
  questSlots[activeKit]=questSlot;questWalls[activeKit]=questWall;
  const tick=questSlot?.tick,phase=questSlot?.phase;
  if(fence.hideout&&now>=fence.hideout.next){
+  const before=fence.hideout.levels.slice(8,11);
   accrue(fence,now);
+  if(!questSlot&&workshopComplete(state)&&before.some((n,i)=>n!==fence.hideout.levels[8+i]))renderDetails();
  }
  const previousProgress=fence.progress;
  const changed=resumeSlots(questSlots,questWalls,now,()=>{

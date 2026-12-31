@@ -1,5 +1,6 @@
 import {crewIcon,attributeIcon,glyphValue,sealedPackIcon} from './attribute-icons.js';
 import {rarityName,RARITIES} from './progression.js';
+import {facilityChip} from './power-ui.js';
 import {countdown} from './hideout-ui.js';
 import {cost} from './hideout.js';
 import {contribution,frontHaul,forgeStatus,sealedCredit,spares} from './fence.js';
@@ -45,7 +46,7 @@ function paint(element,html){
 }
 function meter(id,fraction,label){
  const node=$(id);
- if(!node.firstChild)node.innerHTML=cue+'<span></span>';
+ if(!node.firstChild)node.innerHTML=(id==='charge'?'':cue)+'<span></span>';
  node.style.setProperty('--fill',Math.min(100,100*fraction)+'%');
  node.lastChild.textContent=label;
 }
@@ -54,9 +55,11 @@ function chargeMeter(status){
  node.dataset.tier=status.index;
  meter('charge',status.fraction,status.full?'Full':countdown(status.remaining));
 }
+const packLevels=(fence,status)=>[status.level,fence.hideout?.levels[11]].join();
 export function refreshCharge(fence,kit){
  const status=forgeStatus(fence,kit);
- if(+$('charge').dataset.tier!==status.index)renderMarket(fence,null,kit);
+ const node=$('charge');
+ if(+node.dataset.tier!==status.index||node.dataset.levels!==packLevels(fence,status))renderMarket(fence,null,kit);
  else chargeMeter(status);
 }
 export function renderMarket(fence,drag,kit=0){
@@ -96,6 +99,10 @@ export function renderMarket(fence,drag,kit=0){
  $('haul-title').textContent=personal?'Haul':'Haul ×'+glyphValue(front.total);
  if(personal){
   chargeMeter(status);
+  const levels=fence.hideout?.levels;
+  $('charge').dataset.levels=packLevels(fence,status);
+  paint($('forge-power'),levels?facilityChip(levels,3,status.level):'');
+  paint($('haul-power'),levels&&front.count?facilityChip(levels,3,front.level):'');
   meter('investment',fence.progress/goal,glyphValue(Math.floor(fence.progress))+' / '+glyphValue(Math.ceil(goal)));
   const count=Math.min(5,front.total);
   paint($('haul-slots'),'<i class="filled"></i>'.repeat(count)+'<i></i>'.repeat(5-count));
